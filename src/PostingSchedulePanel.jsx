@@ -9,7 +9,14 @@ const MONTH_NAMES_ID = [
 const DAY_NAMES_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 export function formatDateToDDMMYYYY(isoDateStr = "") {
-  const clean = String(isoDateStr || "").trim();
+  if (!isoDateStr) return "";
+  if (isoDateStr instanceof Date && !Number.isNaN(isoDateStr.getTime())) {
+    const dd = String(isoDateStr.getDate()).padStart(2, "0");
+    const mm = String(isoDateStr.getMonth() + 1).padStart(2, "0");
+    const yyyy = isoDateStr.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  const clean = String(isoDateStr).trim();
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
   if (isoMatch) {
     return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
@@ -19,6 +26,13 @@ export function formatDateToDDMMYYYY(isoDateStr = "") {
     const dd = String(dmyMatch[1]).padStart(2, "0");
     const mm = String(dmyMatch[2]).padStart(2, "0");
     return `${dd}/${mm}/${dmyMatch[3]}`;
+  }
+  const parsed = new Date(clean);
+  if (!Number.isNaN(parsed.getTime())) {
+    const dd = String(parsed.getDate()).padStart(2, "0");
+    const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+    const yyyy = parsed.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
   }
   return clean;
 }
@@ -129,6 +143,40 @@ function getPostedFallbackDateObj(order = {}) {
   return null;
 }
 
+function getCardAccentTheme({ posted, reminder }) {
+  if (!posted && reminder?.isOverdue) {
+    return {
+      timeChip: "bg-rose-700 border-rose-800 text-white shadow-2xs",
+      typeChip: "bg-white border-rose-600 text-rose-950 shadow-2xs",
+      typeDot: "bg-rose-600",
+    };
+  }
+  if (!posted && reminder?.isApproaching) {
+    return {
+      timeChip: "bg-amber-600 border-amber-700 text-white shadow-2xs",
+      typeChip: "bg-white border-amber-600 text-amber-950 shadow-2xs",
+      typeDot: "bg-amber-500",
+    };
+  }
+  return {
+    timeChip: "bg-emerald-700 border-emerald-800 text-white shadow-2xs",
+    typeChip: "bg-white border-emerald-600 text-emerald-950 shadow-2xs",
+    typeDot: "bg-emerald-600",
+  };
+}
+
+function getContentTypeLabel(order = {}) {
+  const raw =
+    order?.contentType ||
+    order?.jenisKonten ||
+    order?.contentCategory ||
+    order?.category ||
+    order?.type ||
+    "";
+  const cleaned = String(raw).trim();
+  return cleaned || "Konten Video";
+}
+
 function getScheduleDateStr(order = {}) {
   const direct = String(order?.scheduledDate || "").trim();
   const parsedDirect =
@@ -207,39 +255,43 @@ function getReminderInfo(order, now = new Date()) {
           isOverdue: false,
           isApproaching: true,
           urgent: true,
-          badgeText: `Belum Diposting • ${diffMinutes} Menit Lagi`,
+          badgeText: `Mendekati • ${diffMinutes} Menit Lagi`,
           message: `Segera siapkan postingan! Tersisa ${diffMinutes} menit menuju jam tayang ${timeStr} WIB.`,
         };
       }
       return {
         isOverdue: false,
         isApproaching: false,
-        urgent: true,
-        badgeText: "Belum Diposting",
-        message: `Pengingat: Konten harus diposting pada jam ${timeStr} WIB.`,
+        urgent: false,
+        badgeText: "Terjadwal",
+        message: dateStr > todayStr
+          ? `Terjadwal pada ${formatDateToDDMMYYYY(dateStr)} jam ${timeStr} WIB.`
+          : `Jadwal tayang jam ${timeStr} WIB (masih ${diffMinutes} menit lagi).`,
       };
     }
   }
 
-  if (timeStr) {
+  const isPastDate = Boolean(dateStr && dateStr < todayStr);
+  if (isPastDate) {
     return {
-      isOverdue: false,
+      isOverdue: true,
       isApproaching: false,
       urgent: true,
       badgeText: "Belum Diposting",
-      message: `Pengingat: Konten harus diposting pada jam ${timeStr} WIB.`,
+      message: "URGENT: Tanggal jadwal posting sudah lewat dan konten belum diposting.",
     };
   }
 
-  const isPastDate = Boolean(dateStr && dateStr < todayStr);
   return {
-    isOverdue: isPastDate,
+    isOverdue: false,
     isApproaching: false,
-    urgent: true,
-    badgeText: "Belum Diposting",
-    message: isPastDate
-      ? "URGENT: Tanggal jadwal posting sudah lewat dan konten belum diposting."
-      : "Pengingat: Konten belum diposting, segera cek jam tayang.",
+    urgent: false,
+    badgeText: "Terjadwal",
+    message: timeStr
+      ? `Terjadwal pada jam ${timeStr} WIB.`
+      : dateStr
+      ? `Terjadwal pada tanggal ${dateStr}.`
+      : "Konten terjadwal untuk diposting.",
   };
 }
 
@@ -844,8 +896,13 @@ export default function PostingSchedulePanel({
         </div>
 
         <div className="grid grid-cols-7 gap-1 text-center mb-1">
-          {DAY_NAMES_ID.map((d) => (
-            <span key={d} className="text-[10px] font-bold text-slate-400">
+          {DAY_NAMES_ID.map((d, idx) => (
+            <span
+              key={d}
+              className={`text-[10px] font-bold ${
+                idx === 0 ? "text-rose-500" : "text-slate-400"
+              }`}
+            >
               {d}
             </span>
           ))}
@@ -858,31 +915,52 @@ export default function PostingSchedulePanel({
             }
             const isSelected = cell.dateStr === selectedDate;
             const isToday = cell.dateStr === todayStr;
+            const isSunday = cell.dayOfWeek === 0 || (cell.dateStr ? new Date(`${cell.dateStr}T00:00:00`).getDay() === 0 : false);
+            const isFutureCell = Boolean(cell.dateStr && cell.dateStr > todayStr);
             const hasUnposted = Boolean(cell.stats && cell.stats.unposted > 0);
             const hasAny = Boolean(cell.stats && cell.stats.total > 0);
+            const showAlertRed = !isFutureCell && hasUnposted;
+
+            const baseBgClass = isToday && isSelected
+              ? "bg-sky-600 text-white font-bold shadow-sm"
+              : isSelected
+              ? "bg-emerald-600 text-white font-bold shadow-sm"
+              : isToday
+              ? "bg-sky-100/90 text-sky-900 border border-sky-400 font-bold hover:bg-sky-200/70"
+              : showAlertRed
+              ? "bg-rose-50 text-rose-800 border border-rose-300 font-bold hover:bg-rose-100"
+              : hasAny
+              ? "bg-emerald-50/85 text-emerald-900 border border-emerald-300 font-bold hover:bg-emerald-100"
+              : isSunday
+              ? "hover:bg-rose-50/60 text-rose-600"
+              : "hover:bg-slate-100 text-slate-700";
+
+            const todayRingClass = isToday
+              ? isSelected
+                ? "ring-2 ring-sky-300 ring-offset-1"
+                : "ring-1 ring-sky-300"
+              : "";
+
+            const numberTextClass = isSelected
+              ? "text-white"
+              : isSunday && !showAlertRed && !hasAny && !isToday
+              ? "text-rose-600"
+              : "";
 
             return (
               <button
                 key={cell.dateStr}
                 type="button"
                 onClick={() => setSelectedDate(cell.dateStr)}
-                className={`h-8 rounded-lg flex flex-col items-center justify-center text-[11px] font-semibold transition relative cursor-pointer ${
-                  isSelected
-                    ? "bg-emerald-600 text-white font-bold shadow-sm"
-                    : hasUnposted
-                    ? "bg-rose-50 text-rose-800 border border-rose-300 font-bold hover:bg-rose-100"
-                    : isToday
-                    ? "bg-sky-50 text-sky-800 border border-sky-200 font-bold"
-                    : "hover:bg-slate-100 text-slate-700"
-                }`}
+                className={`h-8 rounded-lg flex flex-col items-center justify-center text-[11px] font-semibold transition relative cursor-pointer ${baseBgClass} ${todayRingClass}`}
               >
-                <span>{cell.day}</span>
+                <span className={numberTextClass}>{cell.day}</span>
                 {hasAny && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
                       isSelected
                         ? "bg-white"
-                        : hasUnposted
+                        : showAlertRed
                         ? "bg-rose-600"
                         : "bg-emerald-500"
                     }`}
@@ -904,19 +982,37 @@ export default function PostingSchedulePanel({
           </span>
         </div>
 
-        {unpostedDayOrders.length > 0 && (
-          <div className="p-2.5 rounded-xl bg-rose-600 text-white shadow-sm space-y-1">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>
-                Pengingat: {unpostedDayOrders.length} konten belum diposting!
-              </span>
+        {unpostedDayOrders.length > 0 && (() => {
+          const overdueCount = unpostedDayOrders.filter((o) => getReminderInfo(o, now).isOverdue).length;
+          if (overdueCount > 0) {
+            return (
+              <div className="p-2.5 rounded-xl bg-rose-600 text-white shadow-sm space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    Pengingat: {overdueCount} konten melewati jadwal posting!
+                  </span>
+                </div>
+                <p className="text-[11px] text-rose-50 leading-snug">
+                  Segera posting konten yang sudah melewati jam tayang agar tidak terlewat.
+                </p>
+              </div>
+            );
+          }
+          return (
+            <div className="p-2.5 rounded-xl bg-emerald-100/90 border border-emerald-300 text-emerald-950 shadow-2xs space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                <Clock className="w-4 h-4 shrink-0 text-emerald-700" />
+                <span>
+                  Terjadwal: {unpostedDayOrders.length} konten akan diposting pada tanggal ini.
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-900/90 leading-snug">
+                Jadwal posting belum terlewati; status berubah kuning saat ≤ 30 menit dan merah jika terlewat.
+              </p>
             </div>
-            <p className="text-[11px] text-rose-50 leading-snug">
-              Segera posting sesuai jam tayang yang sudah ditentukan agar tidak terlewat.
-            </p>
-          </div>
-        )}
+          );
+        })()}
 
         {dayOrders.length === 0 ? (
           <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
@@ -927,6 +1023,9 @@ export default function PostingSchedulePanel({
             {dayOrders.map((ord) => {
               const posted = isOrderPostedStatus(ord);
               const reminder = getReminderInfo(ord, now);
+              const accentTheme = getCardAccentTheme({ posted, reminder });
+              const ordDateStr = getScheduleDateStr(ord) || selectedDate;
+              const isFutureSchedule = !posted && Boolean(ordDateStr && ordDateStr > todayStr);
               const brandLabel = getOrderBrandLabel(ord);
               const timeStr = getScheduleTimeStr(ord);
               const captionText = String(
@@ -940,10 +1039,10 @@ export default function PostingSchedulePanel({
                     posted
                       ? "bg-emerald-50/60 border-emerald-200 text-slate-800"
                       : reminder.isOverdue
-    ? "bg-rose-50/75 border-rose-300 shadow-xs"
-    : reminder.isApproaching
-    ? "bg-amber-50/75 border-amber-300 shadow-xs"
-    : "bg-emerald-50/75 border-emerald-300 shadow-xs"
+                      ? "bg-rose-50/75 border-rose-300 shadow-xs"
+                      : reminder.isApproaching
+                      ? "bg-amber-50/80 border-amber-300 shadow-xs"
+                      : "bg-emerald-50/75 border-emerald-300 shadow-xs"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -953,10 +1052,10 @@ export default function PostingSchedulePanel({
                           {brandLabel}
                         </span>
                         {timeStr && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/90 border border-slate-200 text-[10px] font-bold text-slate-800">
-                            <Clock className="w-3 h-3" />
-                            {timeStr} WIB
-                          </span>
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${accentTheme.timeChip}`}>
+                          <Clock className="w-3 h-3" />
+                          {timeStr} WIB
+                        </span>
                         )}
                       </div>
                       <p className="text-xs font-extrabold text-slate-900 mt-1 truncate">
@@ -968,7 +1067,11 @@ export default function PostingSchedulePanel({
                       className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                         posted
                           ? "bg-emerald-600 text-white"
-                          : "bg-rose-600 text-white animate-pulse"
+                          : reminder.isOverdue
+                          ? "bg-rose-600 text-white animate-pulse"
+                          : reminder.isApproaching
+                          ? "bg-amber-400 text-slate-900 border border-amber-500/50"
+                          : "bg-emerald-600 text-white"
                       }`}
                     >
                       {posted ? (
@@ -976,10 +1079,20 @@ export default function PostingSchedulePanel({
                           <CheckCircle2 className="w-3 h-3" />
                           Sudah Diposting
                         </>
-                      ) : (
+                      ) : reminder.isOverdue ? (
                         <>
                           <AlertTriangle className="w-3 h-3" />
                           Belum Diposting
+                        </>
+                      ) : reminder.isApproaching ? (
+                        <>
+                          <Clock className="w-3 h-3" />
+                          {reminder.badgeText}
+                        </>
+                      ) : (
+                        <>
+                          <Clock className="w-3 h-3" />
+                          Terjadwal
                         </>
                       )}
                     </span>
@@ -989,10 +1102,10 @@ export default function PostingSchedulePanel({
                     <div
                       className={`p-2 rounded-lg text-[11px] font-bold leading-snug ${
                         reminder.isOverdue
-    ? "bg-rose-100/90 border border-rose-300/90 text-rose-900 px-3 py-2 rounded-xl"
-    : reminder.isApproaching
-    ? "bg-amber-100/90 border border-amber-300/90 text-amber-950 px-3 py-2 rounded-xl"
-    : "bg-emerald-100/90 border border-emerald-300/90 text-emerald-950 px-3 py-2 rounded-xl"
+                          ? "bg-rose-100/90 border border-rose-300/90 text-rose-900 px-3 py-2 rounded-xl"
+                          : reminder.isApproaching
+                          ? "bg-amber-100/90 border border-amber-300/90 text-amber-950 px-3 py-2 rounded-xl"
+                          : "bg-emerald-100/90 border border-emerald-300/90 text-emerald-950 px-3 py-2 rounded-xl"
                       }`}
                     >
                       {reminder.message}
@@ -1005,7 +1118,11 @@ export default function PostingSchedulePanel({
                     </p>
                   )}
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-bold ${accentTheme.typeChip}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${accentTheme.typeDot}`} />
+                          {getContentTypeLabel(ord)}
+                        </span>
                     
                     {typeof onSelectOrder === "function" && (
                       <button

@@ -5497,8 +5497,13 @@ function CreativeFlowApp() {
                         
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Deadline</label>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Deadline (DD/MM/YYYY)</label>
                             <input type="date" value={newDeadline} onChange={(e) => setNewDeadline(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                            {newDeadline && (
+                              <p className="mt-1 text-[11px] font-medium text-slate-500">
+                                Format tanggal: <span className="font-bold text-slate-700">{(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(newDeadline).trim()); return m ? `${m[3]}/${m[2]}/${m[1]}` : newDeadline; })()}</span>
+                              </p>
+                            )}
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Prioritas</label>
