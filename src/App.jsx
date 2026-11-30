@@ -726,6 +726,86 @@ function CreativeFlowApp() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState("login");
   const [teamUsers, setTeamUsers] = useState([]);
+  const [onlinePresenceMap, setOnlinePresenceMap] = useState({});
+  const [presenceTick, setPresenceTick] = useState(0);
+
+  useEffect(() => {
+    const tickTimer = setInterval(() => setPresenceTick((t) => t + 1), 10000);
+    let unsub = null;
+    try {
+      unsub = onSnapshot(collection(db, "user_presence"), (snap) => {
+        const nextMap = {};
+        snap.forEach((d) => {
+          const data = d.data() || {};
+          const emailKey = String(data.email || "").trim().toLowerCase();
+          const idKey = String(data.userId || d.id || "").trim().toLowerCase();
+          const seenMs =
+            typeof data.lastSeenMs === "number"
+              ? data.lastSeenMs
+              : data.lastSeen?.toMillis
+              ? data.lastSeen.toMillis()
+              : typeof data.lastSeen === "number"
+              ? data.lastSeen
+              : 0;
+          const payload = {
+            online: Boolean(data.online),
+            lastSeenMs: seenMs,
+          };
+          if (emailKey) nextMap[emailKey] = payload;
+          if (idKey) nextMap[idKey] = payload;
+        });
+        setOnlinePresenceMap(nextMap);
+      });
+    } catch (_) {}
+
+    const userEmail = String(currentUser?.email || "").trim().toLowerCase();
+    const userId = String(currentUser?.docId || currentUser?.id || currentUser?.uid || "").trim();
+    const docKey = (userId || userEmail).replace(/[^a-z0-9._-]/gi, "_");
+
+    const sendHeartbeat = (isOnlineNow) => {
+      if (!docKey) return;
+      const isConnected = typeof navigator !== "undefined" ? navigator.onLine !== false : true;
+      setDoc(
+        doc(db, "user_presence", docKey),
+        {
+          userId: userId || docKey,
+          email: userEmail,
+          name: currentUser?.name || currentUser?.displayName || userEmail,
+          online: Boolean(isOnlineNow && isConnected),
+          lastSeenMs: Date.now(),
+          lastSeen: serverTimestamp(),
+        },
+        { merge: true }
+      ).catch(() => {});
+    };
+
+    sendHeartbeat(true);
+    const hbTimer = setInterval(() => {
+      sendHeartbeat(navigator.onLine !== false);
+    }, 20000);
+
+    const onNetOnline = () => sendHeartbeat(true);
+    const onNetOffline = () => sendHeartbeat(false);
+    const onPageHide = () => sendHeartbeat(false);
+    const onBeforeUnload = () => sendHeartbeat(false);
+
+    window.addEventListener("online", onNetOnline);
+    window.addEventListener("offline", onNetOffline);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
+
+    return () => {
+      clearInterval(tickTimer);
+      clearInterval(hbTimer);
+      window.removeEventListener("online", onNetOnline);
+      window.removeEventListener("offline", onNetOffline);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      sendHeartbeat(false);
+      if (typeof unsub === "function") unsub();
+    };
+  }, [currentUser?.email, currentUser?.docId, currentUser?.id, currentUser?.uid, currentUser?.name, currentUser?.displayName]);
+
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -2855,7 +2935,7 @@ function CreativeFlowApp() {
                 <BrandLogo sizeClass="w-14 h-14" />
                 <div className="text-left">
                   <h1 className="text-[28px] sm:text-[31px] font-bold tracking-tight leading-none">CreativeFlow Studio</h1>
-                  <p className="text-amber-300 text-xs font-medium leading-snug mt-1">Portal Order & Antrean Edit Video Sosial Media Tim</p>
+                  <p className="text-amber-300 text-xs font-medium leading-snug mt-1" style={{ fontSize: "50%" }}>Portal Order & Antrean Edit Video Sosial Media Tim</p>
                 </div>
               </div>
 
@@ -3102,13 +3182,13 @@ function CreativeFlowApp() {
       }}
     >
       <div className="w-full max-w-none py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <aside className="lg:col-span-2 w-full min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-3 lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] overflow-y-auto">
-            <div className="space-y-2.5">
-              <div className="@container flex items-stretch gap-2.5 py-1 pb-2.5 border-b border-slate-100 w-full min-w-0">
+        <aside className="lg:col-span-2 w-full min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2.5 lg:sticky lg:top-3 lg:min-h-[calc(100vh-1.5rem)] h-auto overflow-visible">
+            <div className="space-y-2">
+              <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-slate-100 w-full min-w-0">
                 <div className="w-[clamp(2.35rem,19cqw,3.15rem)] shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>img]:w-full [&>img]:h-full">
                   <BrandLogo sizeClass="w-full h-full aspect-square" />
                 </div>
-                <div className="flex-1 min-w-0 flex flex-col justify-center">
+                <div className="min-w-0 flex flex-col justify-center text-left">
                   <span
                     style={{ fontSize: "clamp(0.85rem, 6.9cqw, 1.2rem)" }}
                     className="block w-full font-bold leading-tight tracking-tight text-slate-900 break-words"
@@ -3116,15 +3196,12 @@ function CreativeFlowApp() {
                     CreativeFlow Studio
                   </span>
                   <p
-                    style={{ fontSize: "clamp(0.62rem, 4.95cqw, 0.86rem)" }}
+                    style={{ fontSize: "clamp(0.40rem, 3.22cqw, 0.56rem)" }}
                     className="block w-full font-medium leading-tight text-slate-500 mt-0.5 break-words"
                   >
                     Portal Order & Antrean Edit
                   </p>
                 </div>
-              </div>
-              <div className="w-full py-1 flex items-center justify-center overflow-visible">
-                <ScheduledCatWidget />
               </div>
 
               <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
@@ -3134,13 +3211,30 @@ function CreativeFlowApp() {
               >
                 Dashboard
               </button>
+
+              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                type="button"
+                onClick={() => setActiveLeftNav("analytics")}
+                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "analytics" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+              >
+                Analytic Performa
+              </button>
+
+              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                type="button"
+                onClick={() => setActiveLeftNav("team")}
+                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "team" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+              >
+                Anggota Tim
+              </button>
             </div>
 
             <div
-              className={`pt-3 border-t border-slate-200/80 space-y-2.5 transition-all duration-200 ${
-                isProfileModalOpen ? "mt-auto pb-1" : ""
-              }`}
+              className="mt-auto pt-2 space-y-2 transition-all duration-200 pb-1"
             >
+              <div className="w-full pt-1 pb-0.5 flex items-center justify-center overflow-visible">
+                <ScheduledCatWidget />
+              </div>
               <div className="rounded-xl bg-white/85 border border-slate-200/70 p-2.5 space-y-2 min-w-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {displayUserPhoto ? (
@@ -3155,16 +3249,10 @@ function CreativeFlowApp() {
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
                       <p
                         title={displayUserName}
-                        className={`font-bold text-slate-900 truncate min-w-0 transition-all ${
-                          String(displayUserName || "").length > 22
-                            ? "text-[10.5px] tracking-tight"
-                            : String(displayUserName || "").length > 15
-                            ? "text-[11px]"
-                            : "text-xs"
-                        }`}
+                        className="font-bold text-slate-900 text-xs break-words leading-snug"
                       >
                         {displayUserName}
                       </p>
@@ -3175,13 +3263,7 @@ function CreativeFlowApp() {
                     {displayUserEmail && (
                       <p
                         title={displayUserEmail}
-                        className={`text-slate-500 truncate mt-0.5 transition-all ${
-                          String(displayUserEmail || "").length > 28
-                            ? "text-[10px] tracking-tight"
-                            : String(displayUserEmail || "").length > 21
-                            ? "text-[10.5px]"
-                            : "text-[11px]"
-                        }`}
+                        className="text-slate-500 text-[10.5px] break-all leading-tight mt-0.5"
                       >
                         {displayUserEmail}
                       </p>
@@ -3252,7 +3334,167 @@ function CreativeFlowApp() {
               <div className="min-h-full bg-transparent shadow-none text-slate-800">
 
                 <main className="bg-transparent w-full max-w-none p-0 space-y-3 shadow-none">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-sky-100">
+            {activeLeftNav === "analytics" && (
+              <div className="space-y-4">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
+                  <h2 className="text-lg font-bold text-slate-900">Analytic Performa</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Ringkasan performa order produksi dan status pengerjaan.</p>
+                </div>
+
+                <div className="bg-white/45 backdrop-blur-md rounded-2xl border border-sky-200 ring-1 ring-inset ring-white/50 shadow-sm p-4 sm:p-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                    <p className="text-[11px] text-slate-500">Total Order</p>
+                    <p className="text-lg font-bold text-slate-900 mt-0.5">{Array.isArray(orders) ? orders.length : 0}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                    <p className="text-[11px] text-slate-500">Siap Posting</p>
+                    <p className="text-lg font-bold text-emerald-700 mt-0.5">
+                      {(Array.isArray(orders) ? orders : []).filter((o) => typeof isOrderReadyToPostStatus === "function" && isOrderReadyToPostStatus(o)).length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                    <p className="text-[11px] text-slate-500">Sudah Diposting</p>
+                    <p className="text-lg font-bold text-sky-700 mt-0.5">
+                      {(Array.isArray(orders) ? orders : []).filter((o) => typeof isOrderPostedStatus === "function" && isOrderPostedStatus(o)).length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                    <p className="text-[11px] text-slate-500">Dalam Proses / Revisi</p>
+                    <p className="text-lg font-bold text-amber-700 mt-0.5">
+                      {(Array.isArray(orders) ? orders : []).filter((o) => ["Proses", "Revisi", "Antrean"].includes(String(o?.status || ""))).length}
+                    </p>
+                  </div>
+                </div>
+                </div>
+              </div>
+            )}
+
+            {activeLeftNav === "team" && (
+              <div className="space-y-4">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
+                  <h2 className="text-lg font-bold text-slate-900">Anggota Tim</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Daftar anggota tim dan peran yang terdaftar.</p>
+                </div>
+
+                {(() => {
+                  const rawMembers = Array.isArray(typeof teamUsers !== "undefined" ? teamUsers : null) ? teamUsers : [];
+                  if (rawMembers.length === 0) {
+                    return (
+                      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 text-center text-xs text-slate-500">
+                        Belum ada anggota tim yang terdaftar.
+                      </div>
+                    );
+                  }
+
+                  const grouped = rawMembers.reduce((acc, member) => {
+                    const roleKey = typeof getRoleLabel === "function"
+                      ? getRoleLabel(member?.role || "Editor")
+                      : (member?.role || "Editor");
+                    if (!acc[roleKey]) acc[roleKey] = [];
+                    acc[roleKey].push(member);
+                    return acc;
+                  }, {});
+
+                  return (
+                    <div className="space-y-4">
+                      {Object.entries(grouped).map(([roleName, members]) => (
+                        <div
+                          key={roleName}
+                          className="bg-white/45 backdrop-blur-md rounded-2xl border border-sky-200 ring-1 ring-inset ring-white/50 shadow-sm p-4 sm:p-5 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-slate-800">{roleName}</h3>
+                            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                              {members.length} anggota
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {members.map((member, idx) => {
+                              const displayName = member?.name || member?.displayName || member?.email || "Anggota Tim";
+                              const isMemberOnline = (() => {
+                                void presenceTick;
+                                const pEmail = String(member?.email || member?.userEmail || "").trim().toLowerCase();
+                                const pId = String(member?.docId || member?.id || member?.uid || "").trim().toLowerCase();
+                                const cEmail = String(currentUser?.email || "").trim().toLowerCase();
+                                const cId = String(currentUser?.docId || currentUser?.id || currentUser?.uid || "").trim().toLowerCase();
+                                const isMe = (pEmail && cEmail && pEmail === cEmail) || (pId && cId && pId === cId);
+                                const rec = (pEmail && onlinePresenceMap[pEmail]) || (pId && onlinePresenceMap[pId]) || null;
+                                return Boolean(isMe || (rec && rec.online && Date.now() - (rec.lastSeenMs || 0) < 75000));
+                              })();
+                              const photoSrc = member?.photoURL || member?.photo || member?.avatar || member?.image || "";
+                              return (
+                                <div
+                                  key={member?.id || member?.uid || member?.email || idx}
+                                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 flex items-center gap-3 min-w-0"
+                                >
+                                  {photoSrc ? (
+                                    <img
+                                      src={photoSrc}
+                                      alt={displayName}
+                                      className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-10 h-10 rounded-full bg-sky-100 border border-sky-200 text-sky-800 font-bold text-xs flex items-center justify-center shrink-0">
+                                      {String(displayName).trim().charAt(0).toUpperCase() || "A"}
+                                    </div>
+                                  )}
+
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <p className="text-xs font-bold text-slate-800 truncate">{displayName}</p>
+                                      {isMemberOnline && (
+                                        <span
+                                          data-online-badge="true"
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: "4px",
+                                            padding: "1px 7px",
+                                            borderRadius: "9999px",
+                                            fontSize: "10px",
+                                            fontWeight: 700,
+                                            backgroundColor: "#ecfdf5",
+                                            color: "#059669",
+                                            border: "1px solid #a7f3d0",
+                                            flexShrink: 0,
+                                          }}
+                                        >
+                                          <span
+                                            style={{
+                                              width: "6px",
+                                              height: "6px",
+                                              borderRadius: "9999px",
+                                              backgroundColor: "#10b981",
+                                              boxShadow: "0 0 0 2px rgba(16, 185, 129, 0.25)",
+                                              display: "inline-block",
+                                            }}
+                                          />
+                                          Online
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 truncate">{member?.email || "-"}</p>
+                                  </div>
+
+                                  <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 shrink-0">
+                                    {roleName}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {activeLeftNav === "dashboard" && (<>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-sky-100" style={{ boxShadow: "0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.05)" }}>
                     <div>
                       <h2 className="text-lg font-bold text-slate-900">Antrean Produksi Video Vertikal (9:16)</h2>
                       <p className="text-xs text-slate-500 mt-0.5">Tersinkronisasi langsung dengan Firestore • Anggota tim terdaftar: {(Array.isArray(teamUsers) ? teamUsers.length : 0)} orang.</p>
@@ -3535,7 +3777,7 @@ function CreativeFlowApp() {
                       return filtered;
                     })();
           
-                    const summaryGridClass = "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4";
+                    const summaryGridClass = "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5";
           
                     if (isPublisherSummaryViewer) {
                       const basePublisherOrders = (Array.isArray(orders) ? orders : []).filter((ord) => {
@@ -3668,7 +3910,7 @@ function CreativeFlowApp() {
                                 Belum ada akun TikTok terdaftar.
                               </div>
                             ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                                 {publisherAccounts.map((acc) => {
                                   const accReadyList = getAccountReadyOrders(acc);
                                   const accKey = acc.docId || acc.id || acc.accountName;
@@ -3814,7 +4056,7 @@ function CreativeFlowApp() {
                                   : "Belum ada order yang siap posting saat ini."}
                               </div>
                             ) : (
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                                 {visiblePublisherOrders.map((ord) => {
                                   const posted = isOrderPostedItem(ord);
                                   return (
@@ -4180,7 +4422,7 @@ function CreativeFlowApp() {
                           </p>
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                           {(Array.isArray(tiktokAccounts) ? tiktokAccounts : []).map((account, idx) => {
                             const accountOrders = (Array.isArray(orders) ? orders : []).filter((ord) =>
                               isOrderMatchedToTiktokAccount(ord, account)
@@ -4335,7 +4577,7 @@ function CreativeFlowApp() {
                                     onClick={() => openTiktokAccountManager(account, "monitoring")}
                                     className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-sky-700 transition cursor-pointer"
                                   >
-                                    <span>Buka akun</span>
+                                    <span className="whitespace-nowrap shrink-0">Buka akun</span>
                                     <ChevronRight className="w-3.5 h-3.5" />
                                   </button>
                                 </div>
@@ -4478,7 +4720,7 @@ function CreativeFlowApp() {
                                 </p>
                               </div>
                             ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                                 {contentTypeCards.map((item) => {
                                   const isSelected =
                                     normType(selectedEditorContentType) === normType(item.label);
@@ -5286,7 +5528,7 @@ function CreativeFlowApp() {
           
                           if (!editorModeActive) {
                             return (
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                           {displayedBrandOrders.map((ord) => {
                             const stLowCard = String(ord?.status || "").trim().toLowerCase();
                             const isPostedCard =
@@ -5428,7 +5670,7 @@ function CreativeFlowApp() {
                                         {grp.items.length} order
                                       </span>
                                     </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                           {displayedBrandOrders.map((ord) => {
                             const stLowCard = String(ord?.status || "").trim().toLowerCase();
                             const isPostedCard =
@@ -5529,6 +5771,7 @@ function CreativeFlowApp() {
                     </section>
                     </>);
                     })()}
+            </>)}
                 </main>
 
                 {isProfileModalOpen && (
@@ -6660,7 +6903,7 @@ function CreativeFlowApp() {
                                   Belum ada konten order yang sesuai dengan filter pada akun ini.
                                 </div>
                               ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                                   {filteredOrders.map((ord) => {
                                     const stCfg = STATUS_CONFIG[ord.status] || {
                                       label: ord.status || "Antrean",
@@ -7137,7 +7380,7 @@ function CreativeFlowApp() {
               setIsWaModalOpen((prev) => !prev);
             }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm cursor-pointer shrink-0">
               <Bell className="w-3.5 h-3.5 text-amber-600" />
-              <span>Notif WA</span>
+              <span className="whitespace-nowrap shrink-0">Notif WA</span>
               <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">{Array.isArray(waLogs) ? waLogs.filter((l) => !(Array.isArray(readWaLogIds) && readWaLogIds.includes(l.id))).length : 0}</span>
             </button>
           </div>
@@ -7683,7 +7926,7 @@ function ScheduledCatWidget() {
         .cf-wave-slide { animation: cfWaveSlide 2.6s ease-in-out infinite; }
       `}</style>
 
-      <svg viewBox="0 0 96 68" className="w-44 h-32 sm:w-52 sm:h-36 max-w-full" fill="none" aria-label={sceneKey}>
+      <svg viewBox="0 0 96 68" preserveAspectRatio={(sceneKey === "watch_cinema" || sceneKey === "sleep_work_dream") ? "none" : "xMidYMid meet"} className="w-full h-44 sm:h-52 max-w-full rounded-xl overflow-hidden" fill="none" aria-label={sceneKey}>
         <defs>
           <linearGradient id="cfFurGrad" x1="18" y1="12" x2="58" y2="59" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#fbbf24" />
@@ -7705,37 +7948,72 @@ function ScheduledCatWidget() {
           </linearGradient>
         </defs>
 
-        {sceneKey === "play_ball" && (
-          <g>
-            <ellipse cx="47" cy="60.5" rx="34" ry="3.8" fill="#78350f" opacity="0.16" />
-            <g className="cf-real-tail">
-              <path d="M25 52 C14 52, 9 43, 13 33 C15 28, 20 27, 22 30 C24 33, 19 36, 17 40 C15 45, 19 48, 25 48 Z" fill="url(#cfFurGrad)" />
-              <path d="M13.5 39 C15.5 39.5, 17 41, 17.5 42.5" stroke="#7c2d12" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
-            </g>
-            <g className="cf-breath-torso">
-              <path d="M24 57 C23 41, 29 33, 39.5 33 C50 33, 55 41, 54 57 Z" fill="url(#cfFurGrad)" />
-              <path d="M33 57 C33 45, 36.5 39.5, 40.5 39.5 C44.5 39.5, 47.5 45, 47.5 57 Z" fill="url(#cfChestGrad)" />
-              <path d="M26 42 Q29 43 32 42" stroke="#7c2d12" strokeWidth="1.2" strokeLinecap="round" opacity="0.45" />
-              <path d="M25 47 Q28.5 48 31.5 47" stroke="#7c2d12" strokeWidth="1.2" strokeLinecap="round" opacity="0.45" />
-            </g>
-            <ellipse cx="29.5" cy="57.5" rx="5.5" ry="2.6" fill="#9a3412" />
-            <ellipse cx="36" cy="58" rx="4.2" ry="2.2" fill="url(#cfChestGrad)" />
-            <g className="cf-real-head">
-              <CatBaseHead mood="happy" x={40} y={27.5} scale={1} />
-            </g>
-            <g className="cf-real-paw">
-              <path d="M48 39 C54.5 41.5, 59 45, 62.5 49" stroke="url(#cfFurGrad)" strokeWidth="4.6" strokeLinecap="round" />
-              <ellipse cx="63.5" cy="50" rx="3.4" ry="2.5" fill="url(#cfChestGrad)" />
-            </g>
-            <g className="cf-real-yarn">
-              <circle cx="72" cy="51.5" r="7.5" fill="url(#cfYarnGrad)" />
-              <path d="M65.5 48.5 Q72 52 78.5 49" stroke="#fecaca" strokeWidth="1.25" strokeLinecap="round" />
-              <path d="M66.5 55 Q72 51.5 77.5 55.5" stroke="#fecaca" strokeWidth="1.25" strokeLinecap="round" />
-            </g>
-          </g>
+{sceneKey === "play_ball" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+      
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/play_ball.gif"
+                alt="Play ball cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
 
-        {(sceneKey === "work_energetic" || sceneKey === "work_hungry_food" || sceneKey === "work_sleepy_home") && (
+        {sceneKey === "work_energetic" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/work_energetic.gif"
+                alt="Work energetic cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
+        )}
+
+        {(sceneKey === "work_hungry_food" || sceneKey === "work_sleepy_home") && (
           <g>
             <ellipse cx="48" cy="60.5" rx="36" ry="3.5" fill="#475569" opacity="0.16" />
             <rect x="18" y="53" width="60" height="3.2" rx="1.6" fill="#64748b" />
@@ -7762,114 +8040,262 @@ function ScheduledCatWidget() {
               <circle cx="52" cy="49.5" r="2.8" fill="url(#cfChestGrad)" stroke="#b45309" strokeWidth="1.1" />
             </g>
 
-            {sceneKey === "work_hungry_food" && (
-              <g className="cf-food-orbit">
-                <circle cx="40" cy="4.5" r="2.7" fill="#f97316" />
-                <circle cx="47.5" cy="11" r="2.5" fill="#ef4444" />
-                <circle cx="32.5" cy="11" r="2.5" fill="#eab308" />
-              </g>
-            )}
+{sceneKey === "work_hungry_food" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/work_hungry_food.gif"
+                alt="Work hungry food cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
+        )}
 
-            {sceneKey === "work_sleepy_home" && (
-              <g className="cf-dream-float">
-                <path d="M18 17 L22 13 L26 17 L26 22 L18 22 Z" fill="#fef08a" stroke="#b45309" strokeWidth="1.1" />
-                <path d="M20.5 22 L20.5 18.5 L23.5 18.5 L23.5 22" fill="#b45309" />
-                <text x="53" y="16" fill="#475569" fontSize="6.5" fontWeight="700">Zzz</text>
-              </g>
-            )}
+{sceneKey === "work_sleepy_home" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/work_sleepy_home.gif"
+                alt="Work sleepy home cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
+        )}
           </g>
         )}
 
-        {sceneKey === "eat_greedy_happy" && (
-          <g>
-            <ellipse cx="48" cy="60.5" rx="35" ry="3.5" fill="#78350f" opacity="0.16" />
-            <g className="cf-real-tail">
-              <path d="M22 52 C12 52, 9 43, 14 35" stroke="url(#cfFurGrad)" strokeWidth="4" strokeLinecap="round" />
-            </g>
-            <g className="cf-eat-chomp">
-              <path d="M23 57 C22 42, 28 35, 38 35 C47 35, 51 42, 50 57 Z" fill="url(#cfFurGrad)" />
-              <CatBaseHead mood="eat" x={41} y={29} scale={0.98} />
-            </g>
-            <path d="M53 50 L73 50 L70 58 L56 58 Z" fill="#ea580c" />
-            <ellipse cx="63" cy="50" rx="10" ry="2.6" fill="#fed7aa" />
-            <circle cx="60" cy="49" r="2" fill="#dc2626" />
-            <circle cx="65" cy="49" r="2" fill="#d97706" />
-            <path d="M56 14 L57.5 17 L60.5 18.5 L57.5 20 L56 23 L54.5 20 L51.5 18.5 L54.5 17 Z" fill="#fbbf24" />
-          </g>
+{sceneKey === "eat_greedy_happy" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/eat_greedy_happy.gif"
+                alt="Eat greedy happy cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
 
-        {sceneKey === "sleep_work_dream" && (
-          <g>
-            <ellipse cx="48" cy="59.5" rx="35" ry="3.2" fill="#334155" opacity="0.14" />
-            <rect x="16" y="45" width="64" height="13" rx="5" fill="#dbeafe" stroke="#60a5fa" strokeWidth="1.2" />
-            <rect x="19" y="42" width="18" height="7" rx="3" fill="#ffffff" stroke="#94a3b8" strokeWidth="1" />
-            <g className="cf-breath-torso">
-              <ellipse cx="47" cy="46.5" rx="18" ry="7.5" fill="url(#cfFurGrad)" />
-              <path d="M35 45.5 Q47 42.5 59 45.5" stroke="#fde68a" strokeWidth="1.2" opacity="0.5" fill="none" />
-            </g>
-            <CatBaseHead mood="sleepy" x={29} y={42.5} scale={0.92} />
-            <g className="cf-dream-float">
-              <ellipse cx="66" cy="21" rx="13" ry="8.5" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.2" />
-              <rect x="61" y="17.5" width="10" height="6.5" rx="1" fill="#0f172a" />
-              <rect x="62.2" y="18.7" width="7.6" height="4.2" fill="url(#cfScreenGlow)" />
-              <text x="48" y="14" fill="#4f46e5" fontSize="6.5" fontWeight="700">z z Z</text>
-            </g>
-          </g>
+{sceneKey === "sleep_work_dream" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/sleep_work_dream.gif"
+                alt="Sleep work dream cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
 
-        {sceneKey === "commute_grumpy" && (
-          <g className="cf-walk-bob">
-            <ellipse cx="48" cy="60.5" rx="35" ry="3.5" fill="#475569" opacity="0.16" />
-            <path d="M26 55 C25 41, 31 34, 40 34 C49 34, 53 41, 52 55 Z" fill="url(#cfFurGrad)" />
-            <path d="M33 54 L30 59.5 M46 54 L49 59.5" stroke="#9a3412" strokeWidth="3.5" strokeLinecap="round" />
-            <rect x="21" y="40" width="8" height="10" rx="2" fill="#334155" />
-            <CatBaseHead mood="grumpy" x={41} y={26.5} scale={0.98} />
-            <path d="M56 21 C56 21, 58.5 24.5, 58.5 26.2 C58.5 27.6, 57.4 28.6, 56 28.6 C54.6 28.6, 53.5 27.6, 53.5 26.2 C53.5 24.5, 56 21, 56 21 Z" fill="#0ea5e9" />
-            <path d="M25 24 C25 24, 27 26.8, 27 28.2 C27 29.3, 26.1 30.2, 25 30.2 C23.9 30.2, 23 29.3, 23 28.2 C23 26.8, 25 24, 25 24 Z" fill="#0ea5e9" />
-          </g>
+{sceneKey === "commute_grumpy" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/commute_grumpy.gif"
+                alt="Commute grumpy cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
 
-        {sceneKey === "beach_vacation" && (
-          <g>
-            <rect x="10" y="45" width="76" height="15" rx="6" fill="#fde68a" />
-            <path className="cf-wave-slide" d="M12 45 Q24 41 36 45 T60 45 T84 45" stroke="#0284c7" strokeWidth="2.5" fill="none" />
-            <circle cx="74" cy="16" r="6.5" fill="#eab308" />
-            <line x1="63" y1="22" x2="63" y2="48" stroke="#78350f" strokeWidth="1.6" />
-            <path d="M51 23 Q63 12 75 23 Z" fill="#e11d48" />
-            <g className="cf-breath-torso">
-              <ellipse cx="38" cy="48.5" rx="13" ry="5.5" fill="url(#cfFurGrad)" />
-            </g>
-            <CatBaseHead mood="happy" x={30} y={42.5} scale={0.9} />
-          </g>
+{sceneKey === "beach_vacation" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/beach_vacation.gif"
+                alt="Beach vacation cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
 
-        {sceneKey === "watch_cinema" && (
-          <g>
-            <rect x="22" y="10" width="52" height="24" rx="2.5" fill="#090d16" stroke="#334155" strokeWidth="1.5" />
-            <circle cx="48" cy="22" r="6" fill="#0284c7" opacity="0.88" />
-            <polygon points="46.5,19.5 51.5,22 46.5,24.5" fill="#ffffff" />
-            <g className="cf-breath-torso">
-              <path d="M27 58 C26 45, 31 39, 39 39 C47 39, 51 45, 50 58 Z" fill="url(#cfFurGrad)" />
-            </g>
-            <CatBaseHead mood="happy" x={39} y={33} scale={0.9} />
-            <polygon points="52,48 63,48 61,58 54,58" fill="#dc2626" />
-            <circle cx="55" cy="46.5" r="2" fill="#fde047" />
-            <circle cx="57.5" cy="45.5" r="2.2" fill="#ffffff" />
-            <circle cx="60.5" cy="46.5" r="2" fill="#fde047" />
-          </g>
+{sceneKey === "watch_cinema" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/watch_cinema.gif"
+                alt="Watch cinema cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
 
-        {sceneKey === "jog_park" && (
-          <g className="cf-walk-bob">
-            <ellipse cx="48" cy="60" rx="36" ry="3.5" fill="#4ade80" opacity="0.4" />
-            <circle cx="20" cy="24" r="8.5" fill="#16a34a" opacity="0.35" />
-            <rect x="18.8" y="31" width="2.4" height="10" fill="#78350f" opacity="0.55" />
-            <circle cx="76" cy="26" r="7.5" fill="#15803d" opacity="0.35" />
-            <rect x="75" y="32" width="2.2" height="9" fill="#78350f" opacity="0.55" />
-            <path d="M29 53 C29 41, 35 35, 44 35 C52 35, 56 41, 55 53 Z" fill="url(#cfFurGrad)" />
-            <path d="M35 53 L28 59 M48 53 L56 58.5" stroke="#9a3412" strokeWidth="3.5" strokeLinecap="round" />
-            <CatBaseHead mood="happy" x={45} y={27} scale={0.96} />
-          </g>
+{sceneKey === "jog_park" && (
+          <foreignObject x="0" y="0" width="96" height="68">
+            <div
+              xmlns="http://www.w3.org/1999/xhtml"
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                borderRadius: "0px",
+              }}
+            >
+              <img
+                src="/cat-scenes/jog_park.gif"
+                alt="Jog park cat"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                  filter: "contrast(1.14) brightness(1.04)",
+                  mixBlendMode: "multiply",
+                  WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                  maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
+                }}
+              />
+            </div>
+          </foreignObject>
         )}
       </svg>
     </div>
