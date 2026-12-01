@@ -3232,7 +3232,7 @@ function CreativeFlowApp() {
             <div
               className="mt-auto pt-2 space-y-2 transition-all duration-200 pb-1"
             >
-              <div className="w-full pt-1 pb-0.5 flex items-center justify-center overflow-visible">
+              <div className="w-full pt-1 pb-0.5 hidden md:flex items-center justify-center overflow-visible">
                 <ScheduledCatWidget />
               </div>
               <div className="rounded-xl bg-white/85 border border-slate-200/70 p-2.5 space-y-2 min-w-0">
@@ -3602,21 +3602,99 @@ function CreativeFlowApp() {
                       summaryRoleText.includes("social media") ||
                       summaryRoleText === "smm" ||
                       summaryRoleText === "sosmed";
+                    const isBmSummaryViewer =
+                      Boolean(typeof isBrandManager !== "undefined" && isBrandManager) ||
+                      summaryRoleText.includes("brand_manager") ||
+                      summaryRoleText.includes("brand manager") ||
+                      summaryRoleText === "bm";
+
+                    const hasPostingSchedule = (ord) =>
+                      Boolean(
+                        String(ord?.scheduledDate || "").trim() ||
+                          String(ord?.scheduledAt || "").trim()
+                      );
+
+                    const isReadyToScheduleItem = (ord) => {
+                      if (isPostedItem(ord)) return false;
+                      const st = String(ord?.status || "").trim();
+                      return st === "Siap Posting" || st === "Selesai";
+                    };
           
                     const reviewOnlyCount = allOrders.filter((ord) => {
                       if (isPostedItem(ord)) return false;
                       const st = String(ord?.status || "").trim();
                       return st === "Kurasi BM" || st === "Review";
                     }).length;
-                    const readyOnlyCount = allOrders.filter((ord) => {
-                      if (isPostedItem(ord)) return false;
-                      const st = String(ord?.status || "").trim();
-                      return st === "Siap Posting" || st === "Selesai";
-                    }).length;
+                    const readyOnlyCount = allOrders.filter(isReadyToScheduleItem).length;
+                    const unscheduledReadyCount = allOrders.filter(
+                      (ord) => isReadyToScheduleItem(ord) && !hasPostingSchedule(ord)
+                    ).length;
+                    const scheduledReadyCount = allOrders.filter(
+                      (ord) => isReadyToScheduleItem(ord) && hasPostingSchedule(ord)
+                    ).length;
                     const reviewOrReadyCount = reviewOnlyCount + readyOnlyCount;
                     const alreadyPostedCount = allOrders.filter((ord) => isPostedItem(ord)).length;
           
-                    const summaryCardsConfig = isSmmSummaryViewer
+                    const summaryCardsConfig = isBmSummaryViewer
+                      ? [
+                          {
+                            key: "total",
+                            title: "Total Order",
+                            count: totalOrderCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-slate-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-slate-500",
+                            valueClass: "text-2xl font-bold text-slate-900 mt-1",
+                          },
+                          {
+                            key: "queue",
+                            title: "Dalam Antrean",
+                            count: queueCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-sky-200 hover:border-sky-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-sky-700",
+                            valueClass: "text-2xl font-bold text-sky-800 mt-1",
+                          },
+                          {
+                            key: "work_revision",
+                            title: "Dikerjakan / Revisi",
+                            count: workOrRevisionCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-amber-200 hover:border-amber-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-amber-700",
+                            valueClass: "text-2xl font-bold text-amber-800 mt-1",
+                          },
+                          {
+                            key: "review_only",
+                            title: "Review",
+                            count: reviewOnlyCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-teal-200 hover:border-teal-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-teal-700",
+                            valueClass: "text-2xl font-bold text-teal-800 mt-1",
+                          },
+                          {
+                            key: "unscheduled_ready",
+                            title: "Postingan Belum Dijadwalkan",
+                            count: unscheduledReadyCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-rose-200 hover:border-rose-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-rose-700",
+                            valueClass: "text-2xl font-bold text-rose-800 mt-1",
+                          },
+                          {
+                            key: "scheduled_ready",
+                            title: "Postingan Sudah Dijadwalkan",
+                            count: scheduledReadyCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-emerald-200 hover:border-emerald-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-emerald-700",
+                            valueClass: "text-2xl font-bold text-emerald-800 mt-1",
+                          },
+                          {
+                            key: "posted",
+                            title: "Sudah Posting",
+                            count: alreadyPostedCount,
+                            cardClass: "bg-white p-4 rounded-2xl border border-violet-200 hover:border-violet-400 transition text-left cursor-pointer",
+                            labelClass: "text-xs font-medium text-violet-700",
+                            valueClass: "text-2xl font-bold text-violet-800 mt-1",
+                          },
+                        ]
+                      : isSmmSummaryViewer
                       ? [
                           {
                             key: "total",
@@ -3748,6 +3826,10 @@ function CreativeFlowApp() {
                             return !posted && (st === "Kurasi BM" || st === "Review");
                           if (activeCardCfg.key === "ready_only")
                             return !posted && (st === "Siap Posting" || st === "Selesai");
+                          if (activeCardCfg.key === "unscheduled_ready")
+                            return !posted && (st === "Siap Posting" || st === "Selesai") && !hasPostingSchedule(order);
+                          if (activeCardCfg.key === "scheduled_ready")
+                            return !posted && (st === "Siap Posting" || st === "Selesai") && hasPostingSchedule(order);
                           if (activeCardCfg.key === "review_ready")
                             return !posted && (st === "Kurasi BM" || st === "Review" || st === "Siap Posting" || st === "Selesai");
                           if (activeCardCfg.key === "posted") return posted;
@@ -3777,7 +3859,9 @@ function CreativeFlowApp() {
                       return filtered;
                     })();
           
-                    const summaryGridClass = "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5";
+                    const summaryGridClass = isBmSummaryViewer
+                      ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3"
+                      : "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5";
           
                     if (isPublisherSummaryViewer) {
                       const basePublisherOrders = (Array.isArray(orders) ? orders : []).filter((ord) => {
@@ -7368,7 +7452,8 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className="lg:col-span-3 w-full min-w-0 lg:sticky lg:top-3 lg:h-[calc(100vh-1.5rem)] flex flex-col gap-2.5">
+        <div className="lg:col-span-3 w-full min-w-0 lg:sticky lg:top-3 lg:self-start">
+          <div className="w-full pb-4 lg:pb-6 flex flex-col gap-2.5">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>
             <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={(e) => {
@@ -7384,7 +7469,7 @@ function CreativeFlowApp() {
               <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">{Array.isArray(waLogs) ? waLogs.filter((l) => !(Array.isArray(readWaLogIds) && readWaLogIds.includes(l.id))).length : 0}</span>
             </button>
           </div>
-          <div className="flex-1 min-h-0 flex flex-col [&>div]:h-full [&>div]:flex-1 [&>div]:min-h-0">
+          <div className="w-full flex flex-col">
           <PostingSchedulePanel
             orders={typeof orders !== "undefined" ? orders : []}
             canEditSchedule={Boolean(isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role)))}
@@ -7396,6 +7481,7 @@ function CreativeFlowApp() {
               if (typeof setSelectedOrderId === "function") setSelectedOrderId(targetOrderId);
             }}
           />
+          </div>
           </div>
         </div>
       </div>

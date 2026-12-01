@@ -159,9 +159,9 @@ function getCardAccentTheme({ posted, reminder }) {
     };
   }
   return {
-    timeChip: "bg-emerald-700 border-emerald-800 text-white shadow-2xs",
-    typeChip: "bg-white border-emerald-600 text-emerald-950 shadow-2xs",
-    typeDot: "bg-emerald-600",
+    timeChip: "bg-slate-700 border-slate-800 text-white shadow-2xs",
+    typeChip: "bg-white border-slate-400 text-slate-800 shadow-2xs",
+    typeDot: "bg-slate-600",
   };
 }
 
@@ -263,9 +263,9 @@ function getReminderInfo(order, now = new Date()) {
         isOverdue: false,
         isApproaching: false,
         urgent: false,
-        badgeText: "Terjadwal",
+        badgeText: "Rencana",
         message: dateStr > todayStr
-          ? `Terjadwal pada ${formatDateToDDMMYYYY(dateStr)} jam ${timeStr} WIB.`
+          ? `Rencana posting pada ${formatDateToDDMMYYYY(dateStr)} jam ${timeStr} WIB.`
           : `Jadwal tayang jam ${timeStr} WIB (masih ${diffMinutes} menit lagi).`,
       };
     }
@@ -288,9 +288,9 @@ function getReminderInfo(order, now = new Date()) {
     urgent: false,
     badgeText: "Terjadwal",
     message: timeStr
-      ? `Terjadwal pada jam ${timeStr} WIB.`
+      ? `Rencana posting pada jam ${timeStr} WIB.`
       : dateStr
-      ? `Terjadwal pada tanggal ${dateStr}.`
+      ? `Rencana posting pada tanggal ${dateStr}.`
       : "Konten terjadwal untuk diposting.",
   };
 }
@@ -847,7 +847,7 @@ export default function PostingSchedulePanel({
   };
 
   return (
-    <aside className="w-full rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-4">
+    <aside className="w-full min-h-[calc(100vh-5.5rem)] rounded-2xl bg-white border border-slate-200 shadow-sm p-4 flex flex-col justify-between space-y-4">
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
@@ -972,7 +972,7 @@ export default function PostingSchedulePanel({
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-3 space-y-2.5">
+      <div className="border-t border-slate-100 pt-3 flex-1 flex flex-col space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-extrabold text-slate-900">
             Catatan {selectedDate === todayStr ? "Hari Ini" : formatDateToDDMMYYYY(selectedDate)}
@@ -1000,14 +1000,14 @@ export default function PostingSchedulePanel({
             );
           }
           return (
-            <div className="p-2.5 rounded-xl bg-emerald-100/90 border border-emerald-300 text-emerald-950 shadow-2xs space-y-1">
+            <div className="p-2.5 rounded-xl bg-slate-100/95 border border-slate-300 text-slate-800 shadow-2xs space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                <Clock className="w-4 h-4 shrink-0 text-emerald-700" />
+                <Clock className="w-4 h-4 shrink-0 text-slate-600" />
                 <span>
-                  Terjadwal: {unpostedDayOrders.length} konten akan diposting pada tanggal ini.
+                  Rencana: {unpostedDayOrders.length} konten akan di posting hari ini
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-900/90 leading-snug">
+              <p className="text-[11px] text-slate-600 leading-snug">
                 Jadwal posting belum terlewati; status berubah kuning saat ≤ 30 menit dan merah jika terlewat.
               </p>
             </div>
@@ -1015,11 +1015,11 @@ export default function PostingSchedulePanel({
         })()}
 
         {dayOrders.length === 0 ? (
-          <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+          <div className="flex-1 min-h-[220px] flex items-center justify-center p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
             Belum ada konten terjadwal pada tanggal <span className="font-semibold">{formatDateToDDMMYYYY(selectedDate)}</span>.
           </div>
         ) : (
-          <div className="space-y-2 max-h-[640px] overflow-y-auto pr-0.5">
+          <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
             {dayOrders.map((ord) => {
               const posted = isOrderPostedStatus(ord);
               const reminder = getReminderInfo(ord, now);
@@ -1042,7 +1042,7 @@ export default function PostingSchedulePanel({
                       ? "bg-rose-50/75 border-rose-300 shadow-xs"
                       : reminder.isApproaching
                       ? "bg-amber-50/80 border-amber-300 shadow-xs"
-                      : "bg-emerald-50/75 border-emerald-300 shadow-xs"
+                      : "bg-slate-100/80 border-slate-300 shadow-xs"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1071,7 +1071,7 @@ export default function PostingSchedulePanel({
                           ? "bg-rose-600 text-white animate-pulse"
                           : reminder.isApproaching
                           ? "bg-amber-400 text-slate-900 border border-amber-500/50"
-                          : "bg-emerald-600 text-white"
+                          : "bg-slate-600 text-white"
                       }`}
                     >
                       {posted ? (
@@ -1092,7 +1092,7 @@ export default function PostingSchedulePanel({
                       ) : (
                         <>
                           <Clock className="w-3 h-3" />
-                          Terjadwal
+                          Rencana
                         </>
                       )}
                     </span>
@@ -1105,7 +1105,7 @@ export default function PostingSchedulePanel({
                           ? "bg-rose-100/90 border border-rose-300/90 text-rose-900 px-3 py-2 rounded-xl"
                           : reminder.isApproaching
                           ? "bg-amber-100/90 border border-amber-300/90 text-amber-950 px-3 py-2 rounded-xl"
-                          : "bg-emerald-100/90 border border-emerald-300/90 text-emerald-950 px-3 py-2 rounded-xl"
+                          : "bg-slate-200/80 border border-slate-300 text-slate-800 px-3 py-2 rounded-xl"
                       }`}
                     >
                       {reminder.message}
