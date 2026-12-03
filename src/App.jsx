@@ -1344,6 +1344,21 @@ function CreativeFlowApp() {
           : prev
       );
     }
+
+    const mergedReadyOrder = { ...targetOrd, ...patchFields };
+    await dispatchWorkflowWaNotifications({
+      eventType: "ready_to_post",
+      order: mergedReadyOrder,
+      teamMembers: typeof teamUsers !== "undefined" ? teamUsers : [],
+      actor: typeof currentUser !== "undefined" ? currentUser : {},
+      videoUrl:
+        mergedReadyOrder.videoUrl ||
+        mergedReadyOrder.previewUrl ||
+        mergedReadyOrder.resultUrl ||
+        "",
+      note: scheduledCaption || mergedReadyOrder.briefNote || mergedReadyOrder.brief || "",
+      sendFn: sendWorkflowWaViaApi,
+    });
   };
 
   const handleSaveScheduleUpdate = async ({ scheduledDate, scheduledTime, scheduledCaption }) => {

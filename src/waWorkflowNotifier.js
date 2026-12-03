@@ -245,15 +245,24 @@ export function formatWorkflowWaMessage({
   }
 
   if (eventType === "ready_to_post") {
+    const rawSchedDate = String(order.scheduledDate || "").trim();
+    const rawSchedTime = String(order.scheduledTime || "").trim();
+    const scheduleLabel = rawSchedDate
+      ? `${rawSchedDate}${rawSchedTime ? ` pukul ${rawSchedTime} WIB` : ""}`
+      : "Belum dijadwalkan";
+    const postingNote =
+      String(order.scheduledCaption || note || order.briefNote || order.brief || "-").trim() || "-";
+
     return (
       buildHeader(recipientName, "[CreativeFlow] Video Siap Posting") +
       `• *Order:* ${orderTitle}\n` +
       `• *Brand/Produk:* ${brandName}\n` +
       `• *Status:* ${ORDER_STATUSES.READY_TO_POST}\n` +
       `• *Disetujui oleh:* ${actorName}\n` +
+      `• *Jadwal Rencana Posting:* ${scheduleLabel}\n` +
       `• *Link Video Final:* ${cleanVideoUrl}\n` +
-      `• *Catatan Publikasi:* ${briefNote}\n\n` +
-      `Video sudah lolos review dan siap diposting oleh Publisher.`
+      `• *Catatan Posting / Caption:*\n${postingNote}\n\n` +
+      `Video sudah lolos kurasi BM dan siap diposting oleh Publisher sesuai jadwal.`
     );
   }
 
