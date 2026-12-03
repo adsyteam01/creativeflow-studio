@@ -144,14 +144,21 @@ function getPostedFallbackDateObj(order = {}) {
 }
 
 function getCardAccentTheme({ posted, reminder }) {
-  if (!posted && reminder?.isOverdue) {
+  if (posted) {
+    return {
+      timeChip: "bg-emerald-700 border-emerald-800 text-white shadow-2xs",
+      typeChip: "bg-emerald-50/90 border-emerald-400 text-emerald-900 shadow-2xs",
+      typeDot: "bg-emerald-600",
+    };
+  }
+  if (reminder?.isOverdue) {
     return {
       timeChip: "bg-rose-700 border-rose-800 text-white shadow-2xs",
       typeChip: "bg-white border-rose-600 text-rose-950 shadow-2xs",
       typeDot: "bg-rose-600",
     };
   }
-  if (!posted && reminder?.isApproaching) {
+  if (reminder?.isApproaching) {
     return {
       timeChip: "bg-amber-600 border-amber-700 text-white shadow-2xs",
       typeChip: "bg-white border-amber-600 text-amber-950 shadow-2xs",
@@ -250,13 +257,23 @@ function getReminderInfo(order, now = new Date()) {
           message: `URGENT: Harus segera diposting! Jadwal tayang jam ${timeStr} WIB.`,
         };
       }
+      const safeMinutes = Math.max(0, diffMinutes);
+      const hoursPart = Math.floor(safeMinutes / 60);
+      const minsPart = safeMinutes % 60;
+      const countdownLabel =
+        hoursPart > 0
+          ? minsPart > 0
+            ? `${hoursPart} jam ${minsPart} menit`
+            : `${hoursPart} jam`
+          : `${minsPart} menit`;
+
       if (diffMinutes <= 30) {
         return {
           isOverdue: false,
           isApproaching: true,
           urgent: true,
-          badgeText: `Mendekati • ${diffMinutes} Menit Lagi`,
-          message: `Segera siapkan postingan! Tersisa ${diffMinutes} menit menuju jam tayang ${timeStr} WIB.`,
+          badgeText: `Mendekati • ${countdownLabel} Lagi`,
+          message: `Segera siapkan postingan! Tersisa ${countdownLabel} menuju jam tayang ${timeStr} WIB.`,
         };
       }
       return {
@@ -266,7 +283,7 @@ function getReminderInfo(order, now = new Date()) {
         badgeText: "Rencana",
         message: dateStr > todayStr
           ? `Rencana posting pada ${formatDateToDDMMYYYY(dateStr)} jam ${timeStr} WIB.`
-          : `Jadwal tayang jam ${timeStr} WIB (masih ${diffMinutes} menit lagi).`,
+          : `Jadwal tayang jam ${timeStr} WIB (masih ${countdownLabel} lagi).`,
       };
     }
   }
@@ -921,6 +938,7 @@ export default function PostingSchedulePanel({
             const hasAny = Boolean(cell.stats && cell.stats.total > 0);
             const showAlertRed = !isFutureCell && hasUnposted;
 
+            const isFutureScheduled = isFutureCell && hasAny;
             const baseBgClass = isToday && isSelected
               ? "bg-sky-600 text-white font-bold shadow-sm"
               : isSelected
@@ -929,6 +947,8 @@ export default function PostingSchedulePanel({
               ? "bg-sky-100/90 text-sky-900 border border-sky-400 font-bold hover:bg-sky-200/70"
               : showAlertRed
               ? "bg-rose-50 text-rose-800 border border-rose-300 font-bold hover:bg-rose-100"
+              : isFutureScheduled
+              ? "bg-slate-100 text-slate-700 border border-slate-300 font-bold hover:bg-slate-200/80"
               : hasAny
               ? "bg-emerald-50/85 text-emerald-900 border border-emerald-300 font-bold hover:bg-emerald-100"
               : isSunday
@@ -962,6 +982,8 @@ export default function PostingSchedulePanel({
                         ? "bg-white"
                         : showAlertRed
                         ? "bg-rose-600"
+                        : isFutureScheduled
+                        ? "bg-slate-500"
                         : "bg-emerald-500"
                     }`}
                   />
@@ -1037,7 +1059,7 @@ export default function PostingSchedulePanel({
                   key={ord.docId || ord.id || ord.title}
                   className={`p-3 rounded-xl border-2 transition space-y-1.5 ${
                     posted
-                      ? "bg-emerald-50/60 border-emerald-200 text-slate-800"
+                      ? "bg-emerald-50/80 border-emerald-300 text-emerald-950"
                       : reminder.isOverdue
                       ? "bg-rose-50/75 border-rose-300 shadow-xs"
                       : reminder.isApproaching
