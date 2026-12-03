@@ -131,8 +131,12 @@ function toValidDate(val) {
 function getPostedFallbackDateObj(order = {}) {
   if (!isOrderPostedStatus(order)) return null;
   const candidates = [
+    order?.postedAtMs,
     order?.postedAt,
+    order?.postedAtIso,
     order?.publishedAt,
+    order?.uploadedAt,
+    order?.gudangPostedAt,
     order?.updatedAt,
     order?.createdAt,
   ];
