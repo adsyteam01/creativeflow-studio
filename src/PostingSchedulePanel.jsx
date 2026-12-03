@@ -189,6 +189,13 @@ function getContentTypeLabel(order = {}) {
 }
 
 function getScheduleDateStr(order = {}) {
+  if (isOrderPostedStatus(order)) {
+    const postedFallback = getPostedFallbackDateObj(order);
+    if (postedFallback) {
+      return getLocalDateStr(postedFallback);
+    }
+  }
+
   const direct = String(order?.scheduledDate || "").trim();
   const parsedDirect =
     parseDDMMYYYYToISO(direct) ||
