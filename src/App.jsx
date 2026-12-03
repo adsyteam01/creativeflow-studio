@@ -1253,12 +1253,50 @@ function CreativeFlowApp() {
     if (!canMarkPosted(currentUser?.role)) return;
     setPostingOrderDocId(order.docId);
     try {
-      await updateDoc(doc(db, "orders", order.docId), {
+      const postedNowMs = Date.now();
+      const publisherLabel =
+        String(
+          currentUser?.name ||
+            currentUser?.displayName ||
+            currentUser?.fullName ||
+            currentUser?.email ||
+            ""
+        ).trim() || "Publisher";
+      const publisherUid = String(
+        currentUser?.uid || currentUser?.userId || currentUser?.id || currentUser?.docId || ""
+      ).trim();
+      const publisherEmail = String(currentUser?.email || "").trim().toLowerCase();
+
+      const postedPatch = {
         status: ORDER_STATUSES.POSTED,
         isPosted: true,
-        postedAtMs: Date.now(),
+        postedAtMs: postedNowMs,
+        postedAtIso: new Date(postedNowMs).toISOString(),
         postedAt: serverTimestamp(),
-      });
+        postedBy: publisherLabel,
+        postedByName: publisherLabel,
+        postedByUid: publisherUid,
+        postedByEmail: publisherEmail,
+      };
+
+      await updateDoc(doc(db, "orders", order.docId), postedPatch);
+      if (typeof setOrders === "function") {
+        setOrders((prev) =>
+          (Array.isArray(prev) ? prev : []).map((item) => {
+            const match =
+              (order.docId && item.docId === order.docId) ||
+              (order.id && item.id === order.id);
+            return match ? { ...item, ...postedPatch } : item;
+          })
+        );
+      }
+      if (typeof setSelectedOrder === "function") {
+        setSelectedOrder((prev) =>
+          prev && ((order.docId && prev.docId === order.docId) || (order.id && prev.id === order.id))
+            ? { ...prev, ...postedPatch }
+            : prev
+        );
+      }
       await dispatchWorkflowWaNotifications({
         eventType: "posted_completed",
         order: { ...order, status: ORDER_STATUSES.POSTED, isPosted: true },
@@ -6512,11 +6550,60 @@ function CreativeFlowApp() {
                                 </>
                               )}
           
-                              {selectedOrder.status === "Sudah Diposting" && (
-                                <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-800 font-medium">
-                                  Konten telah dipublikasikan dan berstatus <span className="font-bold">Sudah Diposting</span>.
-                                </div>
-                              )}
+                              {selectedOrder.status === "Sudah Diposting" && (() => {
+                                const rawPostedAt =
+                                  selectedOrder.postedAtMs ||
+                                  selectedOrder.postedAtIso ||
+                                  selectedOrder.postedAt ||
+                                  "";
+                                let postedDateObj = null;
+                                if (typeof rawPostedAt === "number") {
+                                  postedDateObj = new Date(rawPostedAt);
+                                } else if (rawPostedAt && typeof rawPostedAt.toDate === "function") {
+                                  postedDateObj = rawPostedAt.toDate();
+                                } else if (rawPostedAt && typeof rawPostedAt.seconds === "number") {
+                                  postedDateObj = new Date(rawPostedAt.seconds * 1000);
+                                } else if (rawPostedAt) {
+                                  postedDateObj = new Date(rawPostedAt);
+                                }
+                                const validPostedDate =
+                                  postedDateObj && !Number.isNaN(postedDateObj.getTime())
+                                    ? postedDateObj
+                                    : null;
+                                const formattedPostedTime = validPostedDate
+                                  ? `${String(validPostedDate.getDate()).padStart(2, "0")}/${String(
+                                      validPostedDate.getMonth() + 1
+                                    ).padStart(2, "0")}/${validPostedDate.getFullYear()} ${String(
+                                      validPostedDate.getHours()
+                                    ).padStart(2, "0")}:${String(validPostedDate.getMinutes()).padStart(
+                                      2,
+                                      "0"
+                                    )} WIB`
+                                  : "";
+                                const postedActorLabel = String(
+                                  selectedOrder.postedBy ||
+                                    selectedOrder.postedByName ||
+                                    selectedOrder.publisherName ||
+                                    ""
+                                ).trim();
+
+                                return (
+                                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                                    <div className="font-semibold">
+                                      Konten telah dipublikasikan dan berstatus <span className="font-bold">Sudah Diposting</span>.
+                                    </div>
+                                    <div className="text-[11px] text-emerald-800">
+                                      Diklik posting oleh <span className="font-bold">{postedActorLabel || "Publisher"}</span>
+                                      {formattedPostedTime ? (
+                                        <>
+                                          {" "}pada <span className="font-bold">{formattedPostedTime}</span>
+                                        </>
+                                      ) : null}
+                                      .
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           ) : (
                             /* PANEL UNTUK BRAND MANAGER & Brand Manager */
