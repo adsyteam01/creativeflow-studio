@@ -292,8 +292,38 @@ export function resolveWorkflowRecipients({
   if (!ALLOWED_WA_EVENTS.includes(eventType)) return [];
 
   const members = Array.isArray(teamMembers) ? teamMembers : [];
-  const byRole = (targetRole) =>
-    members.filter((m) => normalizeWorkflowRole(m?.role) === targetRole);
+  const collectRoleValues = (member = {}) => {
+    const rawList = [
+      member?.role,
+      member?.userRole,
+      member?.workflowRole,
+      ...(Array.isArray(member?.roles) ? member.roles : []),
+    ];
+    return rawList
+      .map((v) => String(v || "").trim().toLowerCase())
+      .filter(Boolean);
+  };
+
+  const isPublisherMember = (member = {}) => {
+    if (normalizeWorkflowRole(member?.role) === WORKFLOW_ROLES.PUBLISHER) return true;
+    const roleVals = collectRoleValues(member);
+    return roleVals.some(
+      (r) =>
+        normalizeWorkflowRole(r) === WORKFLOW_ROLES.PUBLISHER ||
+        r.includes("publisher") ||
+        r === "pub" ||
+        r.includes("penerbit") ||
+        r.includes("smm") ||
+        r.includes("social media")
+    );
+  };
+
+  const byRole = (targetRole) => {
+    if (targetRole === WORKFLOW_ROLES.PUBLISHER) {
+      return members.filter((m) => isPublisherMember(m));
+    }
+    return members.filter((m) => normalizeWorkflowRole(m?.role) === targetRole);
+  };
 
   const actorKey = String(actorId || "").trim().toLowerCase();
   const notActor = (m) => {
