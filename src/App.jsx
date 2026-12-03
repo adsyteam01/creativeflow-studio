@@ -1254,18 +1254,33 @@ function CreativeFlowApp() {
     setPostingOrderDocId(order.docId);
     try {
       const postedNowMs = Date.now();
+      const publisherUid = String(
+        currentUser?.uid || currentUser?.userId || currentUser?.id || currentUser?.docId || ""
+      ).trim();
+      const publisherEmail = String(currentUser?.email || "").trim().toLowerCase();
+      const matchedTeamMember = Array.isArray(typeof teamUsers !== "undefined" ? teamUsers : null)
+        ? teamUsers.find((m) => {
+            const mIds = [m?.uid, m?.userId, m?.id, m?.docId]
+              .map((v) => String(v || "").trim())
+              .filter(Boolean);
+            const mEmail = String(m?.email || "").trim().toLowerCase();
+            return (publisherUid && mIds.includes(publisherUid)) || (publisherEmail && mEmail === publisherEmail);
+          })
+        : null;
+      const emailPrefix = publisherEmail && publisherEmail.includes("@")
+        ? publisherEmail.split("@")[0]
+        : "";
       const publisherLabel =
         String(
           currentUser?.name ||
             currentUser?.displayName ||
             currentUser?.fullName ||
-            currentUser?.email ||
+            matchedTeamMember?.name ||
+            matchedTeamMember?.displayName ||
+            matchedTeamMember?.fullName ||
+            emailPrefix ||
             ""
         ).trim() || "Publisher";
-      const publisherUid = String(
-        currentUser?.uid || currentUser?.userId || currentUser?.id || currentUser?.docId || ""
-      ).trim();
-      const publisherEmail = String(currentUser?.email || "").trim().toLowerCase();
 
       const postedPatch = {
         status: ORDER_STATUSES.POSTED,
@@ -6580,12 +6595,62 @@ function CreativeFlowApp() {
                                       "0"
                                     )} WIB`
                                   : "";
-                                const postedActorLabel = String(
+                                const rawPostedActor = String(
                                   selectedOrder.postedBy ||
                                     selectedOrder.postedByName ||
                                     selectedOrder.publisherName ||
                                     ""
                                 ).trim();
+                                const rawPostedEmail = String(
+                                  selectedOrder.postedByEmail ||
+                                    selectedOrder.publisherEmail ||
+                                    ""
+                                )
+                                  .trim()
+                                  .toLowerCase();
+                                const rawPostedUid = String(
+                                  selectedOrder.postedByUid ||
+                                    selectedOrder.publisherUid ||
+                                    ""
+                                ).trim();
+                                const matchedPostedMember = Array.isArray(
+                                  typeof teamUsers !== "undefined" ? teamUsers : null
+                                )
+                                  ? teamUsers.find((m) => {
+                                      const mIds = [m?.uid, m?.userId, m?.id, m?.docId]
+                                        .map((v) => String(v || "").trim())
+                                        .filter(Boolean);
+                                      const mEmail = String(m?.email || "").trim().toLowerCase();
+                                      const mName = String(
+                                        m?.name || m?.displayName || m?.fullName || ""
+                                      )
+                                        .trim()
+                                        .toLowerCase();
+                                      return (
+                                        (rawPostedUid && mIds.includes(rawPostedUid)) ||
+                                        (rawPostedEmail && mEmail === rawPostedEmail) ||
+                                        (rawPostedActor && mName === rawPostedActor.toLowerCase())
+                                      );
+                                    })
+                                  : null;
+                                const resolvedTeamName = String(
+                                  matchedPostedMember?.name ||
+                                    matchedPostedMember?.displayName ||
+                                    matchedPostedMember?.fullName ||
+                                    ""
+                                ).trim();
+                                const postedEmailPrefix =
+                                  rawPostedEmail && rawPostedEmail.includes("@")
+                                    ? rawPostedEmail.split("@")[0]
+                                    : "";
+                                const postedActorLabel =
+                                  resolvedTeamName ||
+                                  (rawPostedActor && rawPostedActor.toLowerCase() !== "publisher"
+                                    ? rawPostedActor
+                                    : "") ||
+                                  postedEmailPrefix ||
+                                  rawPostedActor ||
+                                  "Publisher";
 
                                 return (
                                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
