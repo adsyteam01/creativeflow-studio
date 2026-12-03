@@ -6643,12 +6643,28 @@ function CreativeFlowApp() {
                                   rawPostedEmail && rawPostedEmail.includes("@")
                                     ? rawPostedEmail.split("@")[0]
                                     : "";
+                                const rolePublisherMember = Array.isArray(
+                                  typeof teamUsers !== "undefined" ? teamUsers : null
+                                )
+                                  ? teamUsers.find((m) => {
+                                      const r = String(m?.role || m?.userRole || "").toLowerCase();
+                                      return r.includes("publisher") || r.includes("smm");
+                                    })
+                                  : null;
+                                const rolePublisherName = String(
+                                  rolePublisherMember?.name ||
+                                    rolePublisherMember?.displayName ||
+                                    rolePublisherMember?.fullName ||
+                                    ""
+                                ).trim();
+
                                 const postedActorLabel =
                                   resolvedTeamName ||
                                   (rawPostedActor && rawPostedActor.toLowerCase() !== "publisher"
                                     ? rawPostedActor
                                     : "") ||
                                   postedEmailPrefix ||
+                                  rolePublisherName ||
                                   rawPostedActor ||
                                   "Publisher";
 
