@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, Search, Clock, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, Smartphone, ChevronRight, Database, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2 } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
@@ -8,6 +8,8 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole,
   getRoleLabel, validateOrderTransition, canViewAllTiktokAccounts, canCreateTiktokAccount, canEditTiktokCard, canCreateOrder, canCurateOrder, canMarkPosted } from "./workflowRules.js";
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
+import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
+import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
   const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
   if (!cleanPhone) return;
@@ -21,7 +23,6 @@ const sendWorkflowWaViaApi = async ({ phone, message }) => {
     throw new Error(data?.error || `HTTP ${res.status}`);
   }
 };
-const BRAND_LOGO_URL = "/Logo_3.jpeg";
 function isOrderVisibleToCurrentEditor(order, editorUser) {
   if (!order || !editorUser) return false;
   const edName = String(editorUser?.name || editorUser?.fullName || "").trim().toLowerCase();
@@ -516,7 +517,7 @@ class AppErrorBoundary extends React.Component {
             <pre className="text-xs bg-slate-950 p-3 rounded-xl overflow-x-auto text-rose-200 whitespace-pre-wrap">
               {String(this.state.error?.stack || this.state.error?.message || this.state.error)}
             </pre>
-            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+            <button
               type="button"
               onClick={() => this.setState({ error: null })}
               className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-xs font-semibold cursor-pointer"
@@ -725,6 +726,8 @@ function CreativeFlowApp() {
   const [editWaNumber, setEditWaNumber] = useState("");
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState("login");
+  const [devPreviewRole, setDevPreviewRole] = useState(null);
+  const devPreviewRoleRef = useRef(null);
   const [teamUsers, setTeamUsers] = useState([]);
   const [onlinePresenceMap, setOnlinePresenceMap] = useState({});
   const [presenceTick, setPresenceTick] = useState(0);
@@ -942,6 +945,7 @@ function CreativeFlowApp() {
   const [sendingReset, setSendingReset] = useState(false);
 
   const [orders, setOrders] = useState([]);
+  const [preProductionScripts, setPreProductionScripts] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua");
   const [platformFilter, setPlatformFilter] = useState("Semua");
@@ -950,6 +954,7 @@ function CreativeFlowApp() {
   const [batchCount, setBatchCount] = useState(1);
   const [newTitle, setNewTitle] = useState("");
   const [newPlatform, setNewPlatform] = useState("TikTok");
+  const [newYellowBasket, setNewYellowBasket] = useState("dengan_keranjang");
   const [newBrief, setNewBrief] = useState("");
   const [newRawFootageUrl, setNewRawFootageUrl] = useState("");
   const [newReferenceUrl, setNewReferenceUrl] = useState("");
@@ -1558,6 +1563,197 @@ function CreativeFlowApp() {
     } finally {
       setSubmittingAuth(false);
     }
+  };
+
+  const handleSendPasswordReset = async (e) => {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    setResetError("");
+    setResetMessage("");
+    const emailVal = String(resetEmail || "").trim();
+    if (!emailVal) {
+      setResetError("Email wajib diisi.");
+      return;
+    }
+    setSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, emailVal);
+      setResetMessage(`Tautan reset kata sandi telah dikirim ke ${emailVal}. Periksa kotak masuk atau folder spam.`);
+    } catch (err) {
+      console.error("Gagal mengirim email reset password:", err);
+      setResetError(err?.message || "Gagal mengirim tautan reset kata sandi. Periksa kembali email kamu.");
+    } finally {
+      setSendingReset(false);
+    }
+  };
+
+  const enterDevPreview = (role) => {
+    if (!import.meta.env.DEV) return;
+    const isAlreadyInPreview = Boolean(devPreviewRoleRef.current);
+    devPreviewRoleRef.current = role;
+    setDevPreviewRole(role);
+    setCurrentUser(getDevPreviewUser(role));
+    if (!isAlreadyInPreview) {
+      setTeamUsers(DEV_PREVIEW_TEAM_USERS);
+      setTiktokAccounts(DEV_PREVIEW_TIKTOK_ACCOUNTS);
+      setOrders(createDevPreviewOrders());
+      setPreProductionScripts(createDevPreviewScripts());
+    }
+    setAuthLoading(false);
+    setSelectedOrderId(null);
+  };
+
+  const exitDevPreview = () => {
+    if (!import.meta.env.DEV) return;
+    devPreviewRoleRef.current = null;
+    setDevPreviewRole(null);
+    setCurrentUser(null);
+    setTeamUsers([]);
+    setOrders([]);
+    setPreProductionScripts([]);
+    setSelectedOrderId(null);
+  };
+
+  const updateScriptRecord = async (scriptObj, patch) => {
+    const targetId = scriptObj?.docId || scriptObj?.id;
+    if (!targetId) return;
+    const nextPatch = { ...patch, updatedAtMs: Date.now() };
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setPreProductionScripts((prev) =>
+        (Array.isArray(prev) ? prev : []).map((s) =>
+          (s.docId || s.id) === targetId ? { ...s, ...nextPatch } : s
+        )
+      );
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+      await updateDoc(doc(db, "preProductionScripts", String(targetId)), nextPatch);
+    }
+  };
+
+  const handleSavePreProdScript = async ({ existingId, payload }) => {
+    const nowMs = Date.now();
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      if (existingId) {
+        setPreProductionScripts((prev) =>
+          (Array.isArray(prev) ? prev : []).map((s) =>
+            (s.docId || s.id) === existingId ? { ...s, ...payload, updatedAtMs: nowMs } : s
+          )
+        );
+      } else {
+        const newId = `SCR-DEV-${nowMs}`;
+        setPreProductionScripts((prev) => [
+          { docId: newId, id: newId, ...payload, takeStatusByBrand: {}, createdAtMs: nowMs, updatedAtMs: nowMs },
+          ...(Array.isArray(prev) ? prev : []),
+        ]);
+      }
+      return;
+    }
+    if (typeof db !== "undefined") {
+      if (existingId) {
+        await updateDoc(doc(db, "preProductionScripts", String(existingId)), {
+          ...payload,
+          updatedAtMs: nowMs,
+        });
+      } else {
+        await addDoc(collection(db, "preProductionScripts"), {
+          id: `SCR-${nowMs}`,
+          ...payload,
+          takeStatusByBrand: {},
+          createdAtMs: nowMs,
+          updatedAtMs: nowMs,
+        });
+      }
+    }
+  };
+
+  const handleApprovePreProdScript = async (scriptObj, shootDate) => {
+    if (!isBrandManager) return;
+    await updateScriptRecord(scriptObj, {
+      status: SCRIPT_STATUSES.APPROVED_SHOOT,
+      shootDate,
+      revisionNote: "",
+      approvedBy: currentUser?.name || currentUser?.email || "Brand Manager",
+    });
+  };
+
+  const handleRequestRevisionPreProdScript = async (scriptObj, note) => {
+    if (!isBrandManager) return;
+    await updateScriptRecord(scriptObj, {
+      status: SCRIPT_STATUSES.REVISION,
+      revisionNote: note,
+    });
+  };
+
+  const handleTogglePreProdTakeBrand = async (scriptObj, brand, nextVal) => {
+    const brands = Array.isArray(scriptObj?.selectedBrands) ? scriptObj.selectedBrands : [];
+    const nextTakeMap = { ...(scriptObj?.takeStatusByBrand || {}), [brand]: nextVal };
+    const allDone = brands.length > 0 && brands.every((b) => Boolean(nextTakeMap[b]));
+    const nextStatus = allDone
+      ? SCRIPT_STATUSES.DONE_TAKE
+      : scriptObj?.status === SCRIPT_STATUSES.DONE_TAKE
+      ? SCRIPT_STATUSES.APPROVED_SHOOT
+      : scriptObj?.status;
+    await updateScriptRecord(scriptObj, {
+      takeStatusByBrand: nextTakeMap,
+      ...(nextStatus ? { status: nextStatus } : {}),
+    });
+  };
+
+  const handleUpdatePreProdRawFootage = async (scriptObj, brand, rawUrl) => {
+    const cleanUrl = String(rawUrl || "").trim();
+    const nextRawMap = {
+      ...(scriptObj?.rawFootageByBrand || {}),
+      [brand]: cleanUrl,
+    };
+    await updateScriptRecord(scriptObj, {
+      rawFootageByBrand: nextRawMap,
+      ...(cleanUrl ? { rawFootageUrl: cleanUrl } : {}),
+    });
+  };
+
+  const handleDeletePreProdScript = async (scriptObj) => {
+    const targetId = scriptObj?.docId || scriptObj?.id;
+    if (!targetId) return;
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setPreProductionScripts((prev) =>
+        (Array.isArray(prev) ? prev : []).filter((s) => (s.docId || s.id) !== targetId)
+      );
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof deleteDoc === "function") {
+      await deleteDoc(doc(db, "preProductionScripts", String(targetId)));
+    }
+  };
+
+  const handleSendScriptToOrder = (scriptObj, brandName) => {
+    if (!scriptObj) return;
+    const list = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
+    const matchedAcc = list.find(
+      (a) =>
+        String(a?.brandName || "").trim().toLowerCase() === String(brandName || "").trim().toLowerCase() ||
+        String(a?.accountName || "").trim().toLowerCase().includes(String(brandName || "").trim().toLowerCase())
+    );
+    const accName = matchedAcc?.accountName || brandName || "";
+    const scriptText = String(scriptObj.scriptsByBrand?.[brandName] || "").trim();
+    const metaLines = [
+      scriptObj.location ? `Lokasi: ${scriptObj.location}` : "",
+      scriptObj.talentCount ? `Talent: ${scriptObj.talentCount} orang` : "",
+      scriptObj.shootDate ? `Tanggal Take: ${scriptObj.shootDate}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+    const combinedBrief = [metaLines, scriptText].filter(Boolean).join("\n\n");
+
+    setNewTitle(`${scriptObj.title} (${brandName})`);
+    setNewBrand(accName);
+    setSelectedOrderAccounts(accName ? [accName] : []);
+    if (scriptObj.category) setNewContentType(scriptObj.category);
+    setNewBrief(combinedBrief);
+    setNewReferenceUrl(scriptObj.referenceUrl || "");
+    const brandRawUrl =
+      String(scriptObj.rawFootageByBrand?.[brandName] || scriptObj.rawFootageUrl || "").trim();
+    setNewRawFootageUrl(brandRawUrl);
+    setIsNewOrderOpen(true);
   };
 
   const handleRegister = async (e) => {
@@ -2379,6 +2575,7 @@ function CreativeFlowApp() {
         auth,
         async (user) => {
           if (!active) return;
+          if (import.meta.env.DEV && devPreviewRoleRef.current) return;
           try {
             if (!user) {
               setCurrentUser(null);
@@ -2445,7 +2642,7 @@ function CreativeFlowApp() {
   }, [currentUser]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || (import.meta.env.DEV && currentUser?.isDevPreview)) return;
     let unsubOrders = null;
     let unsubTiktok = null;
 
@@ -2556,10 +2753,29 @@ function CreativeFlowApp() {
       console.error("Gagal pasang listener teamUsers:", err);
     }
 
+    let unsubScripts = null;
+    try {
+      unsubScripts = onSnapshot(
+        collection(db, "preProductionScripts"),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({ docId: d.id, id: d.id, ...d.data() }))
+            .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+          setPreProductionScripts(rows);
+        },
+        (err) => {
+          console.error("Listener preProductionScripts error:", err);
+        }
+      );
+    } catch (err) {
+      console.error("Gagal pasang listener preProductionScripts:", err);
+    }
+
     return () => {
       if (typeof unsubOrders === "function") unsubOrders();
       if (typeof unsubTiktok === "function") unsubTiktok();
       if (typeof usersUnsub === "function") usersUnsub();
+      if (typeof unsubScripts === "function") unsubScripts();
     };
   }, [currentUser]);
 
@@ -2718,6 +2934,8 @@ function CreativeFlowApp() {
             platform: "TikTok",
             contentType: cleanType,
             type: cleanType,
+            yellowBasketType: newYellowBasket === "tanpa_keranjang" ? "tanpa_keranjang" : "dengan_keranjang",
+            hasYellowBasket: newYellowBasket !== "tanpa_keranjang",
             brief: String(typeof newBrief !== "undefined" ? newBrief : "").trim(),
             rawFootageUrl: String(typeof newRawFootageUrl !== "undefined" ? newRawFootageUrl : "").trim(),
             referenceUrl: String(typeof newReferenceUrl !== "undefined" ? newReferenceUrl : "").trim(),
@@ -2733,7 +2951,9 @@ function CreativeFlowApp() {
             createdAt: new Date().toISOString(),
           };
 
-          if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
+          if (import.meta.env.DEV && currentUser?.isDevPreview) {
+            itemOrder.docId = itemOrder.id;
+          } else if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
             const docRef = await addDoc(collection(db, "orders"), itemOrder);
             itemOrder.docId = docRef.id;
             if (import.meta.env.DEV) console.info("[CF_ORDER_SAVED] tersimpan ke Firestore orders:", docRef.id, itemOrder.id);
@@ -2745,21 +2965,26 @@ function CreativeFlowApp() {
       const newOrderItem = createdOrders[0] || null;
       if (!newOrderItem) return;
 
-      for (const createdItem of createdOrders) {
-        await dispatchWorkflowWaNotifications({
-          eventType: "order_created",
-          order: createdItem,
-          teamMembers: typeof teamUsers !== "undefined" ? teamUsers : [],
-          actor: typeof currentUser !== "undefined" ? currentUser : {},
-          note: createdItem.brief || "",
-          sendFn: sendWorkflowWaViaApi,
-        });
+      if (import.meta.env.DEV && currentUser?.isDevPreview) {
+        setOrders((prev) => [...createdOrders, ...(Array.isArray(prev) ? prev : [])]);
+      } else {
+        for (const createdItem of createdOrders) {
+          await dispatchWorkflowWaNotifications({
+            eventType: "order_created",
+            order: createdItem,
+            teamMembers: typeof teamUsers !== "undefined" ? teamUsers : [],
+            actor: typeof currentUser !== "undefined" ? currentUser : {},
+            note: createdItem.brief || "",
+            sendFn: sendWorkflowWaViaApi,
+          });
+        }
       }
 
       if (typeof setNewTitle === "function") setNewTitle("");
       setSelectedOrderAccounts([]);
       if (typeof setBatchCount === "function") setBatchCount(1);
       if (typeof setNewContentType === "function") setNewContentType("");
+      setNewYellowBasket("dengan_keranjang");
       if (typeof setNewBrief === "function") setNewBrief("");
       if (typeof setNewRawFootageUrl === "function") setNewRawFootageUrl("");
       if (typeof setNewReferenceUrl === "function") setNewReferenceUrl("");
@@ -2997,26 +3222,45 @@ function CreativeFlowApp() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-amber-50 text-slate-800 flex items-center justify-center p-4" style={{ backgroundImage: "linear-gradient(135deg, rgba(186, 230, 253, 0.45) 0%, rgba(240, 249, 255, 0.75) 50%, rgba(253, 230, 138, 0.42) 100%)" }}>
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl border border-sky-100 shadow-xl overflow-hidden">
-          <div className="lg:col-span-6 p-8 md:p-10 bg-gradient-to-b from-sky-600 to-sky-700 text-white flex flex-col justify-between">
+          <div className="lg:col-span-6 p-6 sm:p-8 md:p-10 bg-gradient-to-b from-sky-600 to-sky-700 text-white flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-3.5">
-                <BrandLogo sizeClass="w-14 h-14" />
-                <div className="text-left">
-                  <h1 className="text-[28px] sm:text-[31px] font-bold tracking-tight leading-none">CreativeFlow Studio</h1>
-                  <p className="text-amber-300 text-xs font-medium leading-snug mt-1" style={{ fontSize: "50%" }}>Portal Order & Antrean Edit Video Sosial Media Tim</p>
+              <div className="flex items-center gap-3">
+                <BrandLogo sizeClass="w-12 h-12 sm:w-14 sm:h-14 shrink-0" />
+                <div className="text-left min-w-0">
+                  <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight leading-tight whitespace-nowrap">CreativeFlow Studio</h1>
+                  <p className="text-amber-200 text-[11px] sm:text-sm font-medium leading-snug mt-0.5">Portal Order & Antrean Edit Video Sosial Media Tim</p>
                 </div>
               </div>
 
+              <div className="hidden lg:block mt-8 space-y-2.5 text-xs text-sky-100/90">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
+                  <span>Pantau order konten dari brief hingga siap tayang</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
+                  <span>Kalender jadwal posting & notifikasi tim via WhatsApp</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
+                  <span>Kolaborasi real-time antar produksi, editor, dan publisher</span>
+                </div>
+              </div>
             </div>
-            <div className="mt-8 pt-4 border-t border-white/15 text-xs text-sky-100">
-              Role: <span className="text-amber-300 font-semibold">Brand Manager</span> • <span className="text-amber-300 font-semibold">Team Produksi</span> • <span className="text-amber-300 font-semibold">Editor</span> • <span className="text-amber-300 font-semibold">Publisher</span>
+            <div className="mt-6 sm:mt-8 pt-3.5 sm:pt-4 border-t border-white/15 text-[9px] sm:text-xs text-sky-100 flex flex-nowrap items-center gap-1 sm:gap-1.5 whitespace-nowrap">
+              <span className="opacity-90 shrink-0">Role:</span>
+              {["Brand Manager", "Team Produksi", "Editor", "Publisher"].map((role) => (
+                <span key={role} className="px-1.5 sm:px-2 py-0.5 rounded-md bg-white/10 text-amber-300 font-semibold shrink-0">
+                  {role}
+                </span>
+              ))}
             </div>
           </div>
 
           <div className="lg:col-span-6 p-8 md:p-10 flex flex-col justify-center">
-            <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl w-fit mb-6">
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => { setAuthMode("login"); setAuthError(""); }} className={"px-4 py-2 rounded-lg text-sm font-semibold transition " + (authMode === "login" ? "bg-white text-sky-700 shadow-xs" : "text-slate-600")}>Masuk</button>
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => { setAuthMode("register"); setAuthError(""); }} className={"px-4 py-2 rounded-lg text-sm font-semibold transition " + (authMode === "register" ? "bg-white text-sky-700 shadow-xs" : "text-slate-600")}>Daftar Akun Tim</button>
+            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl w-full mb-6">
+              <button type="button" onClick={() => { setAuthMode("login"); setAuthError(""); }} className={"w-full px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-150 cursor-pointer " + (authMode === "login" ? "bg-white text-sky-700 shadow-xs" : "text-slate-600 hover:text-slate-800")}>Masuk</button>
+              <button type="button" onClick={() => { setAuthMode("register"); setAuthError(""); }} className={"w-full px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-150 cursor-pointer " + (authMode === "register" ? "bg-white text-sky-700 shadow-xs" : "text-slate-600 hover:text-slate-800")}>Daftar Akun Tim</button>
             </div>
 
             {authError && (
@@ -3036,13 +3280,13 @@ function CreativeFlowApp() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
                   <div className="relative">
                     <input type={showPassword ? "text" : "password"} required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="••••••••" className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => setShowPassword((prev) => !prev)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer" title={showPassword ? "Sembunyikan kata sandi" : "Intip kata sandi"}>
+                    <button type="button" onClick={() => setShowPassword((prev) => !prev)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer" title={showPassword ? "Sembunyikan kata sandi" : "Intip kata sandi"}>
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
                 <div className="flex justify-end">
-                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                  <button
                     type="button"
                     onClick={() => {
                       setShowResetForm((prev) => !prev);
@@ -3084,7 +3328,7 @@ function CreativeFlowApp() {
                     </div>
                   )}
                   <div className="flex items-center justify-end gap-2">
-                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                    <button
                       type="button"
                       onClick={() => setShowResetForm(false)}
                       className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 cursor-pointer"
@@ -3129,7 +3373,7 @@ function CreativeFlowApp() {
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
                     <div className="relative">
                       <input type={showPassword ? "text" : "password"} required value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="Minimal 6 karakter" className="w-full pl-3.5 pr-10 py-2 rounded-xl border border-slate-200 text-sm" />
-                      <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => setShowPassword((prev) => !prev)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer" title={showPassword ? "Sembunyikan kata sandi" : "Intip kata sandi"}>
+                      <button type="button" onClick={() => setShowPassword((prev) => !prev)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer" title={showPassword ? "Sembunyikan kata sandi" : "Intip kata sandi"}>
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
@@ -3139,6 +3383,26 @@ function CreativeFlowApp() {
                   {submittingAuth ? "Memproses..." : "Daftar"}
                 </button>
               </form>
+            )}
+
+            {import.meta.env.DEV && (
+              <div className="mt-5 pt-4 border-t border-slate-200/80">
+                <div className="text-[11px] font-semibold text-slate-500 mb-2">
+                  Mode Preview Dev (Tanpa Login)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {DEV_PREVIEW_ROLES.map((item) => (
+                    <button
+                      key={item.role}
+                      type="button"
+                      onClick={() => enterDevPreview(item.role)}
+                      className="px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-[11px] font-semibold text-slate-700 hover:text-sky-700 transition cursor-pointer truncate"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -3249,8 +3513,42 @@ function CreativeFlowApp() {
         backgroundRepeat: "no-repeat"
       }}
     >
-      <div className="w-full max-w-none py-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <aside className="lg:col-span-2 w-full min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2.5 lg:sticky lg:top-3 lg:min-h-[calc(100vh-1.5rem)] h-auto overflow-visible">
+      {import.meta.env.DEV && devPreviewRole && (
+        <div className="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[10px] tracking-wide uppercase">
+              Dev Preview
+            </span>
+            {DEV_PREVIEW_ROLES.map((item) => {
+              const active = devPreviewRole === item.role;
+              return (
+                <button
+                  key={item.role}
+                  type="button"
+                  onClick={() => enterDevPreview(item.role)}
+                  className={
+                    "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer " +
+                    (active
+                      ? "bg-sky-500 text-white shadow-xs"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white")
+                  }
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={exitDevPreview}
+            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition cursor-pointer"
+          >
+            Keluar Preview
+          </button>
+        </div>
+      )}
+      <div className="w-full max-w-none py-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0">
+        <aside className={`w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2 lg:sticky lg:top-3 ${import.meta.env.DEV && devPreviewRole ? "lg:min-h-[calc(100vh_-_4.25rem)]" : "lg:min-h-[calc(100vh_-_1.5rem)]"} h-auto overflow-visible`}>
             <div className="space-y-2">
               <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-slate-100 w-full min-w-0">
                 <div className="w-[clamp(2.35rem,19cqw,3.15rem)] shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>img]:w-full [&>img]:h-full">
@@ -3272,7 +3570,7 @@ function CreativeFlowApp() {
                 </div>
               </div>
 
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+              <button
                 type="button"
                 onClick={() => setActiveLeftNav("dashboard")}
                 className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "dashboard" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
@@ -3280,7 +3578,44 @@ function CreativeFlowApp() {
                 Dashboard
               </button>
 
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+              {(() => {
+                const scriptsList = Array.isArray(preProductionScripts) ? preProductionScripts : [];
+                const pendingBmCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.PENDING_BM).length;
+                const readyTakeCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length;
+                const revisionCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.REVISION).length;
+                const isProdRole = normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION;
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActiveLeftNav("preproduction")}
+                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "preproduction" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+                  >
+                    <span>Pra-Produksi</span>
+                    {isBrandManager && pendingBmCount > 0 && (
+                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                        {pendingBmCount} Menunggu ACC
+                      </span>
+                    )}
+                    {!isBrandManager && isProdRole && (revisionCount > 0 || readyTakeCount > 0) && (
+                      <span className="absolute -top-2 -right-1 flex items-center gap-1">
+                        {revisionCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                            {revisionCount} Revisi
+                          </span>
+                        )}
+                        {readyTakeCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                            {readyTakeCount} Siap Take
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
+
+              <button
                 type="button"
                 onClick={() => setActiveLeftNav("analytics")}
                 className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "analytics" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
@@ -3288,7 +3623,7 @@ function CreativeFlowApp() {
                 Analytic Performa
               </button>
 
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+              <button
                 type="button"
                 onClick={() => setActiveLeftNav("team")}
                 className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "team" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
@@ -3331,7 +3666,7 @@ function CreativeFlowApp() {
                     {displayUserEmail && (
                       <p
                         title={displayUserEmail}
-                        className="text-slate-500 text-[10.5px] break-all leading-tight mt-0.5"
+                        className="text-slate-500 text-[10.5px] truncate leading-tight mt-0.5"
                       >
                         {displayUserEmail}
                       </p>
@@ -3351,7 +3686,7 @@ function CreativeFlowApp() {
                 <button
                   type="button"
                   onClick={() => setIsLogoutConfirmOpen(true)}
-                  className="mt-3.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold leading-normal bg-red-600 hover:bg-red-700 text-white transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm cursor-pointer shadow-2xs"
+                  className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold leading-normal bg-red-600 hover:bg-red-700 text-white transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm cursor-pointer shadow-2xs"
                   title="Keluar"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -3375,18 +3710,22 @@ function CreativeFlowApp() {
               </div>
             </div>
             <div className="flex items-center justify-end gap-2 pt-1">
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+              <button
                 type="button"
                 onClick={() => setIsLogoutConfirmOpen(false)}
                 className="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 Batal
               </button>
-              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+              <button
                 type="button"
                 onClick={() => {
                   setIsLogoutConfirmOpen(false);
-                  signOut(auth);
+                  if (import.meta.env.DEV && devPreviewRole) {
+                    exitDevPreview();
+                  } else {
+                    signOut(auth);
+                  }
                 }}
                 className="px-3.5 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
               >
@@ -3397,11 +3736,30 @@ function CreativeFlowApp() {
         </div>
       )}
 
-          <div className="lg:col-span-7 w-full min-w-0 self-stretch space-y-3">
+          <div className="w-full lg:flex-1 lg:min-w-0 lg:ml-3 self-stretch space-y-3 transition-all duration-300 ease-in-out">
           <>
               <div className="min-h-full bg-transparent shadow-none text-slate-800">
 
                 <main className="bg-transparent w-full max-w-none p-0 space-y-3 shadow-none">
+            {activeLeftNav === "preproduction" && (
+              <PreProductionPanel
+                scripts={preProductionScripts}
+                tiktokAccounts={tiktokAccounts}
+                currentUser={currentUser}
+                isBrandManager={isBrandManager}
+                canManageScripts={
+                  isBrandManager ||
+                  normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
+                }
+                onSaveScript={handleSavePreProdScript}
+                onApproveScript={handleApprovePreProdScript}
+                onRequestRevisionScript={handleRequestRevisionPreProdScript}
+                onToggleTakeBrand={handleTogglePreProdTakeBrand}
+                onUpdateRawFootage={handleUpdatePreProdRawFootage}
+                onDeleteScript={handleDeletePreProdScript}
+                onSendToOrder={handleSendScriptToOrder}
+              />
+            )}
             {activeLeftNav === "analytics" && (
               <div className="space-y-4">
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
@@ -3570,7 +3928,7 @@ function CreativeFlowApp() {
                     {(canCreateTiktokAccount(currentUser?.role) || canCreateOrder(currentUser?.role)) && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {canCreateTiktokAccount(currentUser?.role) && (
-                          <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                          <button
                             type="button"
                             onClick={() => setIsAddTiktokModalOpen(true)}
                             className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold cursor-pointer"
@@ -3579,7 +3937,7 @@ function CreativeFlowApp() {
                           </button>
                         )}
                         {canCreateOrder(currentUser?.role) && (
-                          <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => {
+                          <button type="button" onClick={() => {
                             if (typeof setNewTitle === "function") setNewTitle("");
                             if (typeof setNewBrand === "function") setNewBrand("");
                             if (typeof setNewPlatform === "function") setNewPlatform("TikTok");
@@ -3985,7 +4343,7 @@ function CreativeFlowApp() {
                       return (
                         <div className="space-y-6">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <div
                               role="button"
                               tabIndex={0}
                               onClick={() => setPublisherSummaryPopup("ready")}
@@ -4011,7 +4369,7 @@ function CreativeFlowApp() {
                               </div>
                             </div>
           
-                            <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <div
                               role="button"
                               tabIndex={0}
                               onClick={() => setPublisherSummaryPopup("history")}
@@ -4037,18 +4395,7 @@ function CreativeFlowApp() {
                               </div>
                             </div>
                           </div>
-                  <div className="mt-2 pt-2 border-t border-slate-200/70 flex items-center justify-end">
-                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
-                      type="button"
-                      onClick={() => signOut(auth)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
-                      title="Keluar"
-                    >
-                      <LogOut className="w-3 h-3" />
-                      <span>Logout</span>
-                    </button>
-                  </div>
-          
+
                           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
                             <div>
                               <h2 className="text-sm font-bold text-slate-900">Akun TikTok</h2>
@@ -4143,7 +4490,7 @@ function CreativeFlowApp() {
                                       </div>
           
                                       <div className="pt-2 border-t border-slate-200/80 flex justify-end">
-                                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <button
                                           type="button"
                                           onClick={() => setPublisherAccountPopup(acc)}
                                           className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition cursor-pointer"
@@ -4174,7 +4521,7 @@ function CreativeFlowApp() {
                               </div>
           
                               <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   type="button"
                                   onClick={() => setPublisherOrderTab("ready")}
                                   className={
@@ -4186,7 +4533,7 @@ function CreativeFlowApp() {
                                 >
                                   Siap Posting ({readyOrdersAll.length})
                                 </button>
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   type="button"
                                   onClick={() => setPublisherOrderTab("history")}
                                   className={
@@ -4212,7 +4559,7 @@ function CreativeFlowApp() {
                                 {visiblePublisherOrders.map((ord) => {
                                   const posted = isOrderPostedItem(ord);
                                   return (
-                                    <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                    <div
                                       key={ord.docId || ord.id}
                                       onClick={() => {
                                         if (typeof setSelectedOrderId === "function") {
@@ -4250,7 +4597,7 @@ function CreativeFlowApp() {
                                           {ord.contentType || ord.aspectRatio || "-"}
                                         </span>
           
-                                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <button
                                           type="button"
                                           onClick={(e) => {
                                             e.stopPropagation();
@@ -4274,11 +4621,11 @@ function CreativeFlowApp() {
                             const isHistoryPopup = publisherSummaryPopup === "history";
                             const popupList = isHistoryPopup ? postedOrdersAll : readyOrdersAll;
                             return (
-                              <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                              <div
                                 onClick={() => setPublisherSummaryPopup(null)}
                                 className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
                               >
-                                <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <div
                                   onClick={(e) => e.stopPropagation()}
                                   className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
                                 >
@@ -4295,7 +4642,7 @@ function CreativeFlowApp() {
                                           : `Konten lolos kurasi dan siap diposting (${popupList.length} konten)`}
                                       </p>
                                     </div>
-                                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                    <button
                                       type="button"
                                       onClick={() => setPublisherSummaryPopup(null)}
                                       className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
@@ -4333,7 +4680,7 @@ function CreativeFlowApp() {
                                           </div>
           
                                           <div className="flex items-center gap-2 shrink-0">
-                                            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                            <button
                                               type="button"
                                               onClick={() => {
                                                 setPublisherSummaryPopup(null);
@@ -4357,11 +4704,11 @@ function CreativeFlowApp() {
                           })()}
           
                           {publisherAccountPopup && (
-                            <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <div
                               onClick={() => setPublisherAccountPopup(null)}
                               className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
                             >
-                              <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                              <div
                                 onClick={(e) => e.stopPropagation()}
                                 className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
                               >
@@ -4374,7 +4721,7 @@ function CreativeFlowApp() {
                                       Daftar konten siap posting ({popupAccountReadyList.length} video siap posting)
                                     </p>
                                   </div>
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     onClick={() => setPublisherAccountPopup(null)}
                                     className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
@@ -4407,7 +4754,7 @@ function CreativeFlowApp() {
                                         </div>
           
                                         <div className="flex items-center gap-2 shrink-0">
-                                          <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                          <button
                                             type="button"
                                             onClick={() => {
                                               setPublisherAccountPopup(null);
@@ -4438,7 +4785,7 @@ function CreativeFlowApp() {
                       <>
                         <div className={summaryGridClass}>
                           {summaryCardsConfig.map((card) => (
-                            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <button
                               key={card.key}
                               type="button"
                               onClick={() => setSummaryPopupKey(card.key)}
@@ -4451,11 +4798,11 @@ function CreativeFlowApp() {
                         </div>
           
                         {activeCardCfg && (
-                          <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                          <div
                             onClick={() => setSummaryPopupKey(null)}
                             className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
                           >
-                            <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <div
                               onClick={(e) => e.stopPropagation()}
                               className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[82vh] flex flex-col overflow-hidden"
                             >
@@ -4466,7 +4813,7 @@ function CreativeFlowApp() {
                                     {popupOrders.length} konten
                                   </span>
                                 </div>
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   type="button"
                                   onClick={() => setSummaryPopupKey(null)}
                                   className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
@@ -4491,7 +4838,7 @@ function CreativeFlowApp() {
                                       : ord?.status || "Antrean";
           
                                     return (
-                                      <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                      <div
                                         key={ord.docId || ord.id}
                                         onClick={() => {
                                           if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
@@ -4724,7 +5071,7 @@ function CreativeFlowApp() {
                                     {cardMetricCount} {cardMetricLabel}
                                   </span>
           
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     onClick={() => openTiktokAccountManager(account, "monitoring")}
                                     className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-sky-700 transition cursor-pointer"
@@ -4855,7 +5202,7 @@ function CreativeFlowApp() {
                                 </span>
                               </div>
                               {selectedEditorContentType !== "Semua" && (
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   type="button"
                                   onClick={() => setSelectedEditorContentType("Semua")}
                                   className="text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
@@ -4884,7 +5231,7 @@ function CreativeFlowApp() {
                                   };
           
                                   return (
-                                    <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                    <div
                                       key={item.label}
                                       role="button"
                                       tabIndex={0}
@@ -4929,7 +5276,7 @@ function CreativeFlowApp() {
                                         >
                                           {orderCount} video order
                                         </span>
-                                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <button
                                           type="button"
                                           onClick={(e) => {
                                             e.stopPropagation();
@@ -4971,7 +5318,7 @@ function CreativeFlowApp() {
                                       Daftar order berstatus Antrean & Revisi. Pilih order yang ingin dikerjakan.
                                     </p>
                                   </div>
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     onClick={() => setEditorContentPopupType(null)}
                                     className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
@@ -5013,7 +5360,7 @@ function CreativeFlowApp() {
                                       ).trim();
           
                                       return (
-                                        <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <div
                                           key={ord.docId || ord.id}
                                           onClick={() => {
                                             if (typeof setShowEditorSubmitTab === "function") {
@@ -5398,7 +5745,7 @@ function CreativeFlowApp() {
                           </p>
                         </div>
           
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                        <button
                           type="button"
                           onClick={() => setShowProductivityPanel((prev) => !prev)}
                           className={
@@ -5422,7 +5769,7 @@ function CreativeFlowApp() {
                                 { id: "30d", label: "30 Hari" },
                                 { id: "all", label: "Semua" },
                               ].map((p) => (
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   key={p.id}
                                   type="button"
                                   onClick={() => setProductivityRange(p.id)}
@@ -5645,7 +5992,7 @@ function CreativeFlowApp() {
                             {(displayedBrandOrders?.length ?? 0)} order
                           </span>
                         </div>
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                        <button
                           type="button"
                           onClick={() => setShowContentHistory((prev) => !prev)}
                           className={
@@ -5734,7 +6081,7 @@ function CreativeFlowApp() {
                                 : "bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:border-emerald-400 transition flex flex-col justify-between gap-3 cursor-pointer"
                               : "bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-sky-300 transition flex flex-col justify-between gap-3 cursor-pointer";
                             return (
-                              <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                              <div
                                 key={ord.docId || ord.id}
                                 onClick={() => {
                                   if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
@@ -5876,7 +6223,7 @@ function CreativeFlowApp() {
                                 : "bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:border-emerald-400 transition flex flex-col justify-between gap-3 cursor-pointer"
                               : "bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-sky-300 transition flex flex-col justify-between gap-3 cursor-pointer";
                             return (
-                              <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                              <div
                                 key={ord.docId || ord.id}
                                 onClick={() => {
                                   if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
@@ -5928,7 +6275,7 @@ function CreativeFlowApp() {
 
                 {isProfileModalOpen && (
                   <div className="fixed inset-0 z-50 pointer-events-none">
-                    <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                    <div
                       onClick={() => setIsProfileModalOpen(false)}
                       className="fixed inset-0 bg-slate-900/15 pointer-events-auto"
                     />
@@ -5945,7 +6292,7 @@ function CreativeFlowApp() {
                         <div>
                           <h3 className="font-bold text-base text-slate-900">Profil & Foto Akun</h3>
                         </div>
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                        <button
                           type="button"
                           onClick={() => setIsProfileModalOpen(false)}
                           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
@@ -5980,7 +6327,7 @@ function CreativeFlowApp() {
                             Ukuran maksimal gambar: <span className="font-semibold text-slate-700">2 MB</span> (JPG, PNG, WebP).
                           </p>
                           {profilePhotoDraft && (
-                            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <button
                               type="button"
                               onClick={() => { setProfilePhotoDraft(""); setProfileError(""); }}
                               className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
@@ -6032,7 +6379,7 @@ function CreativeFlowApp() {
                       )}
 
                       <div className="flex items-center justify-end gap-2 pt-2">
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                        <button
                           type="button"
                           onClick={() => setIsProfileModalOpen(false)}
                           className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
@@ -6056,7 +6403,7 @@ function CreativeFlowApp() {
                     <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full p-6 shadow-xl space-y-4" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(254, 243, 199, 0.38) 100%)" }}>
                       <div className="flex items-center justify-between">
                         <h3 className="font-bold text-base text-slate-900">Buat Order Video Vertikal (9:16)</h3>
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => setIsNewOrderOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => setIsNewOrderOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
                       <form onSubmit={(e) => { if (typeof handleCreateOrder === "function") return handleCreateOrder(e); e.preventDefault(); }} className="space-y-3.5">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -6092,7 +6439,7 @@ function CreativeFlowApp() {
                                   className="w-full px-3 py-2 pr-14 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white"
                                 />
                                 {newBrand && (
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     onMouseDown={(e) => {
                                       e.preventDefault();
@@ -6123,7 +6470,7 @@ function CreativeFlowApp() {
                                   .map((acc) => {
                                     const cleanTypes = sanitizeContentTypes(acc.contentTypes);
                                     return (
-                                      <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                      <button
                                         key={acc.id}
                                         type="button"
                                         onMouseDown={(e) => {
@@ -6172,6 +6519,35 @@ function CreativeFlowApp() {
                                 </option>
                               ))}
                             </select>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Opsi Keranjang Kuning</label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setNewYellowBasket("dengan_keranjang")}
+                              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                                newYellowBasket === "dengan_keranjang"
+                                  ? "bg-amber-50 border-amber-400 text-amber-900 shadow-2xs"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${newYellowBasket === "dengan_keranjang" ? "bg-amber-500" : "bg-slate-300"}`} />
+                              Video dengan Keranjang Kuning
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setNewYellowBasket("tanpa_keranjang")}
+                              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                                newYellowBasket === "tanpa_keranjang"
+                                  ? "bg-slate-900 border-slate-900 text-white shadow-2xs"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${newYellowBasket === "tanpa_keranjang" ? "bg-sky-400" : "bg-slate-300"}`} />
+                              Video tanpa Keranjang Kuning
+                            </button>
                           </div>
                         </div>
                         {(() => {
@@ -6261,7 +6637,7 @@ function CreativeFlowApp() {
                                   <span className="text-slate-500">({currentSelected.length} dipilih)</span>
                                 </span>
                                 {sameCategoryAccounts.length > 1 && (
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     onClick={() => {
                                       const allNames = sameCategoryAccounts
@@ -6284,7 +6660,7 @@ function CreativeFlowApp() {
                                       (s) => String(s).toLowerCase() === accName.toLowerCase()
                                     );
                                     return (
-                                      <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                      <button
                                         key={acc.id || accName}
                                         type="button"
                                         onClick={() => toggleAccountSelection(accName)}
@@ -6367,7 +6743,7 @@ function CreativeFlowApp() {
                         </div>
           
                         <div className="pt-2 flex justify-end gap-2">
-                          <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => setIsNewOrderOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+                          <button type="button" onClick={() => setIsNewOrderOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
                           <button type="submit" className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm">Kirim Order (Otomatis Antrean + WA)</button>
                         </div>
                       </form>
@@ -6404,10 +6780,24 @@ function CreativeFlowApp() {
                                 </span>
                               );
                             })()}
+                            {(selectedOrder.yellowBasketType || typeof selectedOrder.hasYellowBasket === "boolean") && (
+                              <span
+                                className={
+                                  "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border " +
+                                  (selectedOrder.yellowBasketType === "tanpa_keranjang" || selectedOrder.hasYellowBasket === false
+                                    ? "bg-slate-100 text-slate-700 border-slate-200"
+                                    : "bg-amber-50 text-amber-800 border-amber-300")
+                                }
+                              >
+                                {selectedOrder.yellowBasketType === "tanpa_keranjang" || selectedOrder.hasYellowBasket === false
+                                  ? "Tanpa Keranjang Kuning"
+                                  : "Dengan Keranjang Kuning"}
+                              </span>
+                            )}
                           </div>
                           <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedOrder.title}</h3>
                         </div>
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => setSelectedOrderId(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => setSelectedOrderId(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
           
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5">
@@ -6471,7 +6861,7 @@ function CreativeFlowApp() {
                               {selectedOrder.status === "Sedang Dikerjakan" && (
                                 <div className="space-y-3">
                                   {!showEditorSubmitTab ? (
-                                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                    <button
                                       type="button"
                                       onClick={() => setShowEditorSubmitTab(true)}
                                       className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition cursor-pointer"
@@ -6494,7 +6884,7 @@ function CreativeFlowApp() {
                                         />
                                       </div>
                                       <div className="flex gap-2">
-                                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <button
                                           type="button"
                                           onClick={() => setShowEditorSubmitTab(false)}
                                           className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
@@ -6741,7 +7131,7 @@ function CreativeFlowApp() {
                               </div>
           
                               <div className="grid grid-cols-2 gap-2.5">
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   type="button"
                                   disabled={selectedOrder.status === "Selesai" && Boolean(selectedOrder.isPosted)}
                                   onClick={() => {
@@ -6767,7 +7157,7 @@ function CreativeFlowApp() {
           
                               {canMarkPosted(currentUser?.role) && (selectedOrder.status === "Siap Posting" || selectedOrder.status === "Selesai") && !selectedOrder.isPosted && (
                                 <div className="pt-2">
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     disabled={postingOrderDocId === selectedOrder.docId}
                                     onClick={() => handleMarkOrderAsPosted(selectedOrder)}
@@ -6789,7 +7179,7 @@ function CreativeFlowApp() {
           
                               {isBrandManager && (
                                 <div className="pt-4 border-t border-slate-200 flex items-center justify-end">
-                                  <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  <button
                                     type="button"
                                     disabled={isDeletingOrder}
                                     onClick={() => handleDeleteVideoOrder(selectedOrder)}
@@ -6838,7 +7228,7 @@ function CreativeFlowApp() {
                                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                                   />
                                   <div className="flex justify-end gap-2">
-                                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={() => setShowRevisionInput(false)} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+                                    <button type="button" onClick={() => setShowRevisionInput(false)} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
                                     <button type="submit" className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm">Kirim Revisi + Notif WA Editor</button>
                                   </div>
                                 </form>
@@ -6853,7 +7243,7 @@ function CreativeFlowApp() {
           
                 {isWaModalOpen && (
                   <div className="fixed inset-0 z-[60] pointer-events-none">
-                    <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                    <div
                       onClick={() => setIsWaModalOpen(false)}
                       className="fixed inset-0 bg-slate-900/10 pointer-events-auto"
                     />
@@ -6880,7 +7270,7 @@ function CreativeFlowApp() {
                           >
                             Tandai Semua Dibaca
                           </button>
-                          <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                          <button
                             type="button"
                             onClick={() => setIsWaModalOpen(false)}
                             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
@@ -7034,7 +7424,7 @@ function CreativeFlowApp() {
           
                           
                           <div className="relative z-20 flex items-center gap-2 shrink-0">
-                            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <button
                               type="button"
                               onClick={() => setActiveTiktokAccountId(null)}
                             className="p-2 rounded-xl hover:bg-slate-200/70 text-slate-600 cursor-pointer shrink-0"
@@ -7047,7 +7437,7 @@ function CreativeFlowApp() {
                         {/* Tab & Aksi Hapus (Khusus Brand Manager) */}
                         <div className="px-6 pt-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap bg-white">
                           <div className="flex items-center gap-2">
-                            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <button
                               type="button"
                               onClick={() => setTiktokDrawerTab("monitoring")}
                               className={
@@ -7060,7 +7450,7 @@ function CreativeFlowApp() {
                               Daftar Konten Akun ({linkedOrders.length})
                             </button>
                             {isBrandManager && (
-                              <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                              <button
                                 type="button"
                                 onClick={() => setTiktokDrawerTab("edit")}
                                 className={
@@ -7181,7 +7571,7 @@ function CreativeFlowApp() {
                                     const isPosted = ord.status === "Selesai" && Boolean(ord.isPosted);
           
                                     return (
-                                      <div className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                      <div
                                         key={ord.docId || ord.id}
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -7318,7 +7708,7 @@ function CreativeFlowApp() {
                                     />
                                   </label>
                                   {editTtBrandLogo && (
-                                    <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                    <button
                                       type="button"
                                       onClick={() => setEditTtBrandLogo("")}
                                       className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
@@ -7377,7 +7767,7 @@ function CreativeFlowApp() {
                                             : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50")
                                         }
                                       >
-                                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <button
                                           type="button"
                                           onClick={() => toggleEditTtContentType(typeName)}
                                           className="px-3 py-1.5 cursor-pointer flex items-center gap-1"
@@ -7385,7 +7775,7 @@ function CreativeFlowApp() {
                                           <span>{active ? "✓" : "+"}</span>
                                           <span>{typeName}</span>
                                         </button>
-                                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                        <button
                                           type="button"
                                           onClick={handleRemoveTag}
                                           title={"Hapus tag " + typeName}
@@ -7429,7 +7819,7 @@ function CreativeFlowApp() {
                               </div>
           
                               <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
-                                <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                <button
                                   type="button"
                                   onClick={() => setTiktokDrawerTab("monitoring")}
                                   className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
@@ -7457,7 +7847,7 @@ function CreativeFlowApp() {
                     <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl space-y-4">
                       <div className="flex items-center justify-between">
                         <h3 className="font-bold text-base text-slate-900">Tambah Akun TikTok</h3>
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                        <button
                           type="button"
                           onClick={() => setIsAddTiktokModalOpen(false)}
                           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
@@ -7486,7 +7876,7 @@ function CreativeFlowApp() {
                             />
                           </label>
                           {ttBrandLogo && (
-                            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                            <button
                               type="button"
                               onClick={() => setTtBrandLogo("")}
                               className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
@@ -7544,7 +7934,7 @@ function CreativeFlowApp() {
                           )}
                         </div>
                         <div className="pt-2 flex justify-end gap-2">
-                          <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                          <button
                             type="button"
                             onClick={() => setIsAddTiktokModalOpen(false)}
                             className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
@@ -7612,7 +8002,7 @@ function CreativeFlowApp() {
                       </div>
           
                       <div className="flex items-center justify-end gap-2 pt-2">
-                        <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                        <button
                           type="button"
                           disabled={isDeletingOrder}
                           onClick={() => setPendingDeleteOrder(null)}
@@ -7635,11 +8025,11 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className="lg:col-span-3 w-full min-w-0 lg:sticky lg:top-3 lg:self-start">
-          <div className="w-full pb-4 lg:pb-6 flex flex-col gap-2.5">
+        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:translate-x-8 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
+          <div className="w-full h-full flex flex-col gap-2.5 min-h-0">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>
-            <button className="transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm" type="button" onClick={(e) => {
+            <button type="button" onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const width = Math.min(400, Math.max(290, window.innerWidth - 24));
               const right = Math.max(12, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 12));
@@ -7652,7 +8042,7 @@ function CreativeFlowApp() {
               <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">{Array.isArray(waLogs) ? waLogs.filter((l) => !(Array.isArray(readWaLogIds) && readWaLogIds.includes(l.id))).length : 0}</span>
             </button>
           </div>
-          <div className="w-full flex flex-col">
+          <div className="w-full flex-1 min-h-0 flex flex-col">
           <PostingSchedulePanel
             orders={typeof orders !== "undefined" ? orders : []}
             canEditSchedule={Boolean(isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role)))}
