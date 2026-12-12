@@ -24,6 +24,42 @@ import {
 } from "lucide-react";
 import { downloadShootScriptsPdf } from "./shootPdfExporter.js";
 
+const PILAR_KONTEN_TYPES = [
+  "Edukasi",
+  "Mitos vs fakta",
+  "Problem-solution",
+  "Social proof",
+  "Kredibilitas",
+  "Promo & penawaran",
+  "Emosional / lifestyle",
+  "Cara pakai & tips",
+  "Interaksi / komunitas",
+];
+
+const FORMAT_KONTEN_TYPES = [
+  "Talking head",
+  "Voice over + footage",
+  "Motion graphic",
+  "Testimoni customer",
+  "Before-after / demo produk",
+  "Unboxing / review",
+  "Storytelling / skit",
+  "Podcast / interview",
+  "Tutorial / how-to",
+  "Behind the scene",
+  "Live streaming",
+  "Reaction / duet / stitch",
+  "Carousel",
+  "Foto produk",
+  "Infografis",
+  "Screenshot chat / review",
+  "Teks / thread",
+  "Point of View",
+];
+
+const PILAR_KONTEN_SET = new Set(PILAR_KONTEN_TYPES.map((t) => t.toLowerCase()));
+const FORMAT_KONTEN_SET = new Set(FORMAT_KONTEN_TYPES.map((t) => t.toLowerCase()));
+
 function getAccountDisplayLabel(acc) {
   const brand = String(acc?.brandName || "").trim();
   const handle = String(acc?.accountName || "").trim();
@@ -192,6 +228,8 @@ export default function PreProductionPanel({
   // Form states
   const [formTitle, setFormTitle] = useState("");
   const [formCategory, setFormCategory] = useState("");
+  const [formPilar, setFormPilar] = useState("");
+  const [formFormat, setFormFormat] = useState("");
   const [formAuthor, setFormAuthor] = useState("");
   const [formReferenceUrl, setFormReferenceUrl] = useState("");
   const [formShootDate, setFormShootDate] = useState("");
@@ -248,6 +286,16 @@ export default function PreProductionPanel({
     () => getCategoriesForBrands(formBrands),
     [accountEntries, formBrands]
   );
+
+  const formPilarOptions = useMemo(() => {
+    const matched = formCategoryOptions.filter((c) => PILAR_KONTEN_SET.has(c.toLowerCase()));
+    return matched.length > 0 ? matched : PILAR_KONTEN_TYPES;
+  }, [formCategoryOptions]);
+
+  const formFormatOptions = useMemo(() => {
+    const matched = formCategoryOptions.filter((c) => FORMAT_KONTEN_SET.has(c.toLowerCase()));
+    return matched.length > 0 ? matched : FORMAT_KONTEN_TYPES;
+  }, [formCategoryOptions]);
 
   const stats = useMemo(() => {
     const list = Array.isArray(scripts) ? scripts : [];
@@ -336,6 +384,10 @@ export default function PreProductionPanel({
     setEditingScriptId(null);
     setFormTitle("");
     setFormCategory(initialCats[0] || "");
+    const initPilar = initialCats.find((c) => PILAR_KONTEN_SET.has(c.toLowerCase())) || PILAR_KONTEN_TYPES[0];
+    const initFormat = initialCats.find((c) => FORMAT_KONTEN_SET.has(c.toLowerCase())) || FORMAT_KONTEN_TYPES[0];
+    setFormPilar(initPilar);
+    setFormFormat(initFormat);
     setFormAuthor(currentUser?.name || currentUser?.email || "");
     setFormReferenceUrl("");
     setFormShootDate("");
@@ -360,6 +412,14 @@ export default function PreProductionPanel({
     setEditingScriptId(scriptObj.docId || scriptObj.id);
     setFormTitle(scriptObj.title || "");
     setFormCategory(scriptObj.category || cats[0] || "");
+    setFormPilar(
+      scriptObj.pilarKonten ||
+        (PILAR_KONTEN_SET.has(String(scriptObj.category || "").toLowerCase()) ? scriptObj.category : "")
+    );
+    setFormFormat(
+      scriptObj.formatKonten ||
+        (FORMAT_KONTEN_SET.has(String(scriptObj.category || "").toLowerCase()) ? scriptObj.category : "")
+    );
     setFormAuthor(scriptObj.authorName || currentUser?.name || "");
     setFormReferenceUrl(scriptObj.referenceUrl || "");
     setFormShootDate(scriptObj.shootDate || "");
@@ -447,7 +507,9 @@ export default function PreProductionPanel({
         existingId: editingScriptId,
         payload: {
           title: cleanTitle,
-          category: formCategory,
+          category: [formPilar, formFormat].filter(Boolean).join(" • ") || formCategory,
+          pilarKonten: formPilar,
+          formatKonten: formFormat,
           authorName: formAuthor.trim() || currentUser?.name || "Team Produksi",
           referenceUrl: formReferenceUrl.trim(),
           shootDate: formShootDate.trim(),
@@ -600,9 +662,21 @@ export default function PreProductionPanel({
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">
-                          {item.category || "Konten"}
-                        </span>
+                        {item.pilarKonten ? (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                            {item.pilarKonten}
+                          </span>
+                        ) : null}
+                        {item.formatKonten ? (
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                            {item.formatKonten}
+                          </span>
+                        ) : null}
+                        {!item.pilarKonten && !item.formatKonten && (
+                          <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">
+                            {item.category || "Konten"}
+                          </span>
+                        )}
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${stTheme.badge}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${stTheme.dot}`} />
                           {item.status}
@@ -904,34 +978,44 @@ export default function PreProductionPanel({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Kategori / Jenis Konten</label>
+                    <label className="block text-xs font-semibold text-emerald-700 mb-1">Pilar Konten Video</label>
                     <select
-                      value={formCategory}
-                      onChange={(e) => setFormCategory(e.target.value)}
-                      disabled={formCategoryOptions.length === 0}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white disabled:bg-slate-50 disabled:text-slate-400"
+                      value={formPilar}
+                      onChange={(e) => setFormPilar(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/40 text-xs text-emerald-900 font-semibold"
                     >
-                      {formCategoryOptions.length === 0 ? (
-                        <option value="">Pilih brand / tambah jenis konten</option>
-                      ) : (
-                        formCategoryOptions.map((cat) => (
-                          <option key={cat} value={cat}>{cat}</option>
-                        ))
-                      )}
+                      <option value="">Pilih Pilar Konten</option>
+                      {formPilarOptions.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pembuat Script</label>
-                    <input
-                      type="text"
-                      value={formAuthor}
-                      onChange={(e) => setFormAuthor(e.target.value)}
-                      placeholder="Nama penulis"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                    />
+                    <label className="block text-xs font-semibold text-amber-700 mb-1">Format Konten Video</label>
+                    <select
+                      value={formFormat}
+                      onChange={(e) => setFormFormat(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/40 text-xs text-amber-900 font-semibold"
+                    >
+                      <option value="">Pilih Format Konten</option>
+                      {formFormatOptions.map((f) => (
+                        <option key={f} value={f}>{f}</option>
+                      ))}
+                    </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Pembuat Script</label>
+                  <input
+                    type="text"
+                    value={formAuthor}
+                    onChange={(e) => setFormAuthor(e.target.value)}
+                    placeholder="Nama penulis"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
                 </div>
 
                 <div>

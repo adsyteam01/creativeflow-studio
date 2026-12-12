@@ -84,7 +84,57 @@ function sanitizeContentTypes(list) {
 }
 
 const PLATFORMS = ["TikTok", "Instagram Reels", "YouTube Shorts"];
-const TIKTOK_CONTENT_TYPES = ["UGC", "Review", "Edukasi", "Hard Selling", "Soft Selling", "Storytelling"];
+const PILAR_KONTEN_TYPES = [
+  "Edukasi",
+  "Mitos vs fakta",
+  "Problem-solution",
+  "Social proof",
+  "Kredibilitas",
+  "Promo & penawaran",
+  "Emosional / lifestyle",
+  "Cara pakai & tips",
+  "Interaksi / komunitas",
+];
+const FORMAT_KONTEN_TYPES = [
+  "Talking head",
+  "Voice over + footage",
+  "Motion graphic",
+  "Testimoni customer",
+  "Before-after / demo produk",
+  "Unboxing / review",
+  "Storytelling / skit",
+  "Podcast / interview",
+  "Tutorial / how-to",
+  "Behind the scene",
+  "Live streaming",
+  "Reaction / duet / stitch",
+  "Carousel",
+  "Foto produk",
+  "Infografis",
+  "Screenshot chat / review",
+  "Teks / thread",
+  "Point of View",
+];
+const TIKTOK_CONTENT_TYPES = [...PILAR_KONTEN_TYPES, ...FORMAT_KONTEN_TYPES];
+const PILAR_KONTEN_SET = new Set(PILAR_KONTEN_TYPES.map((t) => t.toLowerCase()));
+const FORMAT_KONTEN_SET = new Set(FORMAT_KONTEN_TYPES.map((t) => t.toLowerCase()));
+
+function getContentTypeChipClass(tag, isSelected = false) {
+  const key = String(tag || "").trim().toLowerCase();
+  if (PILAR_KONTEN_SET.has(key)) {
+    return isSelected
+      ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs"
+      : "bg-emerald-50 text-emerald-700 border-emerald-200/90 hover:bg-emerald-100";
+  }
+  if (FORMAT_KONTEN_SET.has(key)) {
+    return isSelected
+      ? "bg-amber-400 text-slate-950 border-amber-500 shadow-2xs"
+      : "bg-amber-50 text-amber-800 border-amber-200/90 hover:bg-amber-100";
+  }
+  return isSelected
+    ? "bg-sky-600 text-white border-sky-600 shadow-2xs"
+    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+}
 
 const STATUS_CONFIG = {
   "Antrean": { label: "Antrean", badgeClass: "bg-sky-50 text-sky-700 border-sky-200", dotClass: "bg-sky-500" },
@@ -5041,20 +5091,63 @@ function CreativeFlowApp() {
                                     </span>
                                   </div>
           
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {tags.length > 0 ? (
-                                      tags.map((tag) => (
-                                        <span
-                                          key={tag}
-                                          className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-medium"
-                                        >
-                                          {tag}
-                                        </span>
-                                      ))
-                                    ) : (
-                                      <span className="text-[11px] text-slate-400">Belum ada jenis konten</span>
-                                    )}
-                                  </div>
+                                  {(() => {
+                                    if (tags.length === 0) {
+                                      return (
+                                        <div className="text-[11px] text-slate-400">Belum ada jenis konten</div>
+                                      );
+                                    }
+                                    const pilarTags = tags.filter((t) => PILAR_KONTEN_SET.has(t.toLowerCase()));
+                                    const formatTags = tags.filter((t) => FORMAT_KONTEN_SET.has(t.toLowerCase()));
+                                    const otherTags = tags.filter(
+                                      (t) =>
+                                        !PILAR_KONTEN_SET.has(t.toLowerCase()) &&
+                                        !FORMAT_KONTEN_SET.has(t.toLowerCase())
+                                    );
+                                    return (
+                                      <div className="space-y-1.5">
+                                        {pilarTags.length > 0 && (
+                                          <div className="flex flex-wrap items-center gap-1">
+                                            <span className="text-[10px] font-bold text-emerald-700 mr-0.5">Pilar:</span>
+                                            {pilarTags.map((tag) => (
+                                              <span
+                                                key={tag}
+                                                className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${getContentTypeChipClass(tag, false)}`}
+                                              >
+                                                {tag}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                        {formatTags.length > 0 && (
+                                          <div className="flex flex-wrap items-center gap-1">
+                                            <span className="text-[10px] font-bold text-amber-700 mr-0.5">Format:</span>
+                                            {formatTags.map((tag) => (
+                                              <span
+                                                key={tag}
+                                                className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${getContentTypeChipClass(tag, false)}`}
+                                              >
+                                                {tag}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                        {otherTags.length > 0 && (
+                                          <div className="flex flex-wrap items-center gap-1">
+                                            <span className="text-[10px] font-bold text-slate-500 mr-0.5">Lainnya:</span>
+                                            {otherTags.map((tag) => (
+                                              <span
+                                                key={tag}
+                                                className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${getContentTypeChipClass(tag, false)}`}
+                                              >
+                                                {tag}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
           
                                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
@@ -7718,81 +7811,68 @@ function CreativeFlowApp() {
                                   )}
                                 </div>
                               </div>
-                              <div className="space-y-2">
+                              <div className="space-y-3">
                                 <label className="block text-xs font-semibold text-slate-700">
-                                  Jenis Konten Akun (Tambah / Hapus Tag)
+                                  Jenis Konten Akun (Pilar Konten & Format Konten)
                                 </label>
-                                <div className="flex flex-wrap gap-2">
-                                  {allAvailableTypes.map((typeName) => {
-                                    const active = (Array.isArray(editTtSelectedTypes) ? editTtSelectedTypes : []).includes(
-                                      typeName
-                                    );
-                                    const isCustomTag =
-                                      !(Array.isArray(TIKTOK_CONTENT_TYPES) ? TIKTOK_CONTENT_TYPES : []).some(
-                                        (base) => String(base || "").trim().toLowerCase() === String(typeName || "").trim().toLowerCase()
-                                      );
-                                    const handleRemoveTag = (e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      const targetKey = String(typeName || "").trim().toLowerCase();
-                                      setRemovedTtTypes((prev) => {
-                                        const next = Array.from(
-                                          new Set([...(Array.isArray(prev) ? prev : []), String(typeName || "").trim()])
-                                        );
-                                        try {
-                                          localStorage.setItem("cf_removed_tiktok_content_types", JSON.stringify(next));
-                                        } catch {}
-                                        return next;
-                                      });
-                                      setEditTtSelectedTypes((prev) =>
-                                        (Array.isArray(prev) ? prev : []).filter(
-                                          (item) => String(item || "").trim().toLowerCase() !== targetKey
-                                        )
-                                      );
-                                      if (isCustomTag && typeof setBrandManagerContentTypes === "function") {
-                                        setBrandManagerContentTypes((prev) =>
-                                          (Array.isArray(prev) ? prev : []).filter(
-                                            (item) => String(item || "").trim().toLowerCase() !== targetKey
-                                          )
-                                        );
-                                      }
-                                    };
-                                    return (
-                                      <div
-                                        key={typeName}
-                                        className={
-                                          "inline-flex items-center rounded-xl text-xs font-semibold border transition overflow-hidden " +
-                                          (active
-                                            ? "bg-emerald-600 text-white border-emerald-600"
-                                            : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50")
-                                        }
-                                      >
+                                <div className="space-y-2">
+                                  <div className="text-[11px] font-bold text-emerald-700">Pilar Konten Video</div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {PILAR_KONTEN_TYPES.map((typeName) => {
+                                      const active = (Array.isArray(editTtSelectedTypes) ? editTtSelectedTypes : []).includes(typeName);
+                                      return (
                                         <button
+                                          key={typeName}
                                           type="button"
                                           onClick={() => toggleEditTtContentType(typeName)}
-                                          className="px-3 py-1.5 cursor-pointer flex items-center gap-1"
+                                          className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${getContentTypeChipClass(typeName, active)}`}
                                         >
-                                          <span>{active ? "✓" : "+"}</span>
-                                          <span>{typeName}</span>
+                                          {active ? "✓ " : "+ "}{typeName}
                                         </button>
-                                        <button
-                                          type="button"
-                                          onClick={handleRemoveTag}
-                                          title={"Hapus tag " + typeName}
-                                          aria-label={"Hapus tag " + typeName}
-                                          className={
-                                            "pr-2 pl-1 py-1.5 cursor-pointer transition leading-none " +
-                                            (active
-                                              ? "text-emerald-100 hover:text-white hover:bg-emerald-700/60"
-                                              : "text-slate-400 hover:text-rose-600 hover:bg-rose-50")
-                                          }
-                                        >
-                                          ×
-                                        </button>
-                                      </div>
-                                    );
-                                  })}
+                                      );
+                                    })}
+                                  </div>
                                 </div>
+                                <div className="border-t border-slate-200 pt-2.5 space-y-2">
+                                  <div className="text-[11px] font-bold text-amber-700">Format Konten Video</div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {FORMAT_KONTEN_TYPES.map((typeName) => {
+                                      const active = (Array.isArray(editTtSelectedTypes) ? editTtSelectedTypes : []).includes(typeName);
+                                      return (
+                                        <button
+                                          key={typeName}
+                                          type="button"
+                                          onClick={() => toggleEditTtContentType(typeName)}
+                                          className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${getContentTypeChipClass(typeName, active)}`}
+                                        >
+                                          {active ? "✓ " : "+ "}{typeName}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                                {allAvailableTypes.filter((t) => !PILAR_KONTEN_SET.has(t.toLowerCase()) && !FORMAT_KONTEN_SET.has(t.toLowerCase())).length > 0 && (
+                                  <div className="border-t border-slate-200 pt-2.5 space-y-2">
+                                    <div className="text-[11px] font-bold text-slate-600">Tag Kustom</div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {allAvailableTypes
+                                        .filter((t) => !PILAR_KONTEN_SET.has(t.toLowerCase()) && !FORMAT_KONTEN_SET.has(t.toLowerCase()))
+                                        .map((typeName) => {
+                                          const active = (Array.isArray(editTtSelectedTypes) ? editTtSelectedTypes : []).includes(typeName);
+                                          return (
+                                            <button
+                                              key={typeName}
+                                              type="button"
+                                              onClick={() => toggleEditTtContentType(typeName)}
+                                              className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${getContentTypeChipClass(typeName, active)}`}
+                                            >
+                                              {active ? "✓ " : "+ "}{typeName}
+                                            </button>
+                                          );
+                                        })}
+                                    </div>
+                                  </div>
+                                )}
           
                                 <div className="flex items-center gap-2 pt-2">
                                   <input
@@ -7913,21 +7993,43 @@ function CreativeFlowApp() {
                           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                             Pilihan Jenis Konten (Bisa pilih lebih dari 1) <span className="text-rose-600">*</span>
                           </label>
-                          <div className="space-y-1.5 max-h-52 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
-                            {sanitizeContentTypes([...(Array.isArray(tiktokAccounts) ? tiktokAccounts.flatMap((acc) => acc?.contentTypes || []) : []), ...(Array.isArray(brandManagerContentTypes) ? brandManagerContentTypes : []), ...(Array.isArray(TIKTOK_CONTENT_TYPES) ? TIKTOK_CONTENT_TYPES : [])]).map((ct) => {
-                              const checked = ttSelectedTypes.includes(ct);
-                              return (
-                                <label key={ct} className="flex items-center gap-2 text-xs text-slate-800 cursor-pointer py-0.5">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() => toggleTtContentType(ct)}
-                                    className="rounded border-slate-300"
-                                  />
-                                  <span>{ct}</span>
-                                </label>
-                              );
-                            })}
+                          <div className="space-y-3 max-h-60 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50/60">
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] font-bold text-emerald-700">Pilar Konten Video</div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {PILAR_KONTEN_TYPES.map((ct) => {
+                                  const checked = ttSelectedTypes.includes(ct);
+                                  return (
+                                    <button
+                                      key={ct}
+                                      type="button"
+                                      onClick={() => toggleTtContentType(ct)}
+                                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${getContentTypeChipClass(ct, checked)}`}
+                                    >
+                                      {checked ? "✓ " : "+ "}{ct}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            <div className="border-t border-slate-200 pt-2.5 space-y-1.5">
+                              <div className="text-[11px] font-bold text-amber-700">Format Konten Video</div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {FORMAT_KONTEN_TYPES.map((ct) => {
+                                  const checked = ttSelectedTypes.includes(ct);
+                                  return (
+                                    <button
+                                      key={ct}
+                                      type="button"
+                                      onClick={() => toggleTtContentType(ct)}
+                                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${getContentTypeChipClass(ct, checked)}`}
+                                    >
+                                      {checked ? "✓ " : "+ "}{ct}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           </div>
                           {(Array.isArray(ttSelectedTypes) ? ttSelectedTypes.length : 0) === 0 && (
                             <p className="text-[11px] text-rose-600 mt-1">Pilih minimal 1 jenis konten.</p>
