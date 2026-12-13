@@ -199,22 +199,39 @@ function resolveOrderAccountKey(order = {}, tiktokAccounts = []) {
   const orderAccId = String(order?.tiktokAccountId || order?.accountId || "")
     .trim()
     .toLowerCase();
-  const orderKeys = [
-    order?.accountName,
-    order?.tiktokAccountName,
-    order?.brand,
-    order?.brandCategory,
-  ]
+  const orderHandles = [order?.tiktokAccountName, order?.accountName]
     .map(norm)
     .filter(Boolean);
+  const orderBrands = [order?.brand, order?.brandCategory]
+    .map(norm)
+    .filter(Boolean);
+  const orderKeys = [...orderHandles, ...orderBrands];
 
+  // 1. Match exact account ID
+  if (orderAccId) {
+    const byId = accList.find((acc) => {
+      if (!acc) return false;
+      const accIds = [acc.id, acc.docId]
+        .filter(Boolean)
+        .map((v) => String(v).trim().toLowerCase());
+      return accIds.includes(orderAccId);
+    });
+    if (byId) return String(byId.accountName || byId.brandName || "Tanpa Akun").trim();
+  }
+
+  // 2. Match exact @handle (prioritized over brandName when multiple accounts share one brand)
+  if (orderHandles.length > 0) {
+    const byHandle = accList.find((acc) => {
+      if (!acc) return false;
+      const accHandles = [acc.accountName, acc.tiktokAccountName].map(norm).filter(Boolean);
+      return orderHandles.some((oh) => accHandles.includes(oh));
+    });
+    if (byHandle) return String(byHandle.accountName || byHandle.brandName || "Tanpa Akun").trim();
+  }
+
+  // 3. Match exact brandName / accountName
   const matchedExact = accList.find((acc) => {
     if (!acc) return false;
-    const accIds = [acc.id, acc.docId]
-      .filter(Boolean)
-      .map((v) => String(v).trim().toLowerCase());
-    if (orderAccId && accIds.includes(orderAccId)) return true;
-
     const accKeys = new Set(
       [acc.accountName, acc.tiktokAccountName, acc.brandName]
         .map(norm)
