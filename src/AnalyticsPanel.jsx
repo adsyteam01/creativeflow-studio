@@ -967,49 +967,51 @@ export default function AnalyticsPanel({
                   Belum ada aktivitas tim pada filter ini.
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {[
-                    { key: WORKFLOW_ROLES.PRODUCTION, label: "Team Produksi", badge: "bg-amber-50 text-amber-800 border-amber-200" },
-                    { key: WORKFLOW_ROLES.EDITOR, label: "Editor", badge: "bg-sky-50 text-sky-800 border-sky-200" },
-                    { key: WORKFLOW_ROLES.BRAND_MANAGER, label: "Brand Manager", badge: "bg-indigo-50 text-indigo-800 border-indigo-200" },
-                    { key: WORKFLOW_ROLES.PUBLISHER, label: "Publisher", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-                  ].map((group) => {
-                    const rows = teamBreakdown.filter(
-                      (m) => normalizeWorkflowRole(m.role, "") === group.key
-                    );
-                    if (rows.length === 0) return null;
-                    return (
-                      <div key={group.key} className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${group.badge}`}>
-                            {group.label} ({rows.length})
-                          </span>
-                        </div>
-                        <div className="overflow-x-auto rounded-xl border border-slate-100">
-                          <table className="w-full text-xs text-left">
-                            <thead>
-                              <tr className="bg-slate-50/80 border-b border-slate-200 text-[10.5px] text-slate-500">
-                                <th className="py-1.5 px-2.5 font-semibold">Anggota</th>
-                                <th className="py-1.5 px-2 font-semibold text-center">Order Dibuat</th>
-                                <th className="py-1.5 px-2 font-semibold text-center">Edit Selesai</th>
-                                <th className="py-1.5 px-2.5 font-semibold text-center">Diposting</th>
+                <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+                  <table className="w-full table-fixed text-xs text-left">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                        <th className="w-[44%] py-2 px-3 font-semibold">Anggota</th>
+                        <th className="w-[19%] py-2 px-2 font-semibold text-center">Order Dibuat</th>
+                        <th className="w-[19%] py-2 px-2 font-semibold text-center">Edit Selesai</th>
+                        <th className="w-[18%] py-2 px-3 font-semibold text-center">Diposting</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[
+                        { key: WORKFLOW_ROLES.PRODUCTION, label: "Team Produksi", badge: "bg-amber-50 text-amber-800 border-amber-200" },
+                        { key: WORKFLOW_ROLES.EDITOR, label: "Editor", badge: "bg-sky-50 text-sky-800 border-sky-200" },
+                        { key: WORKFLOW_ROLES.BRAND_MANAGER, label: "Brand Manager", badge: "bg-indigo-50 text-indigo-800 border-indigo-200" },
+                        { key: WORKFLOW_ROLES.PUBLISHER, label: "Publisher", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+                      ].map((group) => {
+                        const rows = teamBreakdown
+                          .filter((m) => normalizeWorkflowRole(m.role, "") === group.key)
+                          .sort((a, b) => (b.created + b.edited + b.posted) - (a.created + a.edited + a.posted));
+                        if (rows.length === 0) return null;
+                        return (
+                          <React.Fragment key={group.key}>
+                            <tr className="bg-slate-50/70">
+                              <td colSpan={4} className="py-1.5 px-3">
+                                <span className={`inline-block px-2 py-0.5 rounded-md border text-[10.5px] font-bold ${group.badge}`}>
+                                  {group.label} ({rows.length})
+                                </span>
+                              </td>
+                            </tr>
+                            {rows.map((m) => (
+                              <tr key={m.name} className="hover:bg-slate-50/60">
+                                <td className="py-2 px-3 font-bold text-slate-900 truncate" title={m.name}>
+                                  {m.name}
+                                </td>
+                                <td className="py-2 px-2 text-center font-semibold text-slate-700">{m.created}</td>
+                                <td className="py-2 px-2 text-center font-semibold text-sky-700">{m.edited}</td>
+                                <td className="py-2 px-3 text-center font-semibold text-emerald-700">{m.posted}</td>
                               </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {rows.map((m) => (
-                                <tr key={m.name}>
-                                  <td className="py-1.5 px-2.5 font-bold text-slate-900">{m.name}</td>
-                                  <td className="py-1.5 px-2 text-center font-semibold text-slate-700">{m.created}</td>
-                                  <td className="py-1.5 px-2 text-center font-semibold text-sky-700">{m.edited}</td>
-                                  <td className="py-1.5 px-2.5 text-center font-semibold text-emerald-700">{m.posted}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    );
-                  })}
+                            ))}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
