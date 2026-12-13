@@ -7,6 +7,7 @@ import {
   Clock,
   Eye,
   Film,
+  Lock,
   Pause,
   Pencil,
   Play,
@@ -156,12 +157,16 @@ export function hasOrderMetricsFilled(order = {}) {
   return getOrderViews(order) > 0 || Boolean(order?.metricsUpdatedAtMs);
 }
 
-export function isOrderMetricsDue(order = {}, nowMs = Date.now()) {
+export function isOrderMetricsEligible(order = {}, nowMs = Date.now()) {
   if (!isOrderPostedStatus(order)) return false;
-  if (hasOrderMetricsFilled(order)) return false;
   const postedMs = getOrderPostedTimestampMs(order);
   if (!postedMs) return false;
   return nowMs - postedMs >= SEVEN_DAYS_MS;
+}
+
+export function isOrderMetricsDue(order = {}, nowMs = Date.now()) {
+  if (hasOrderMetricsFilled(order)) return false;
+  return isOrderMetricsEligible(order, nowMs);
 }
 
 function calcEngagementRate(order = {}) {
@@ -594,6 +599,7 @@ export default function AnalyticsPanel({
   }, [dataKontenAccounts, selectedDataAccount]);
 
   const openMetricsForm = (ord) => {
+    if (!isOrderMetricsEligible(ord)) return;
     const targetId = ord?.docId || ord?.id;
     setEditingOrderId(targetId);
     setMetricsForm({
@@ -607,7 +613,7 @@ export default function AnalyticsPanel({
   };
 
   const handleSaveMetricsSubmit = async (ord) => {
-    if (!canEditContentMetrics || typeof onSaveOrderMetrics !== "function") return;
+    if (!canEditContentMetrics || !isOrderMetricsEligible(ord) || typeof onSaveOrderMetrics !== "function") return;
     setIsSavingMetrics(true);
     try {
       await onSaveOrderMetrics(ord, metricsForm);
@@ -1110,9 +1116,10 @@ export default function AnalyticsPanel({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               {activeDataAccountObj.postedOrders.map((ord) => {
                 const ordId = ord.docId || ord.id;
+                const isEligible = isOrderMetricsEligible(ord);
                 const isDue = isOrderMetricsDue(ord);
                 const isFilled = hasOrderMetricsFilled(ord);
-                const isEditing = editingOrderId === ordId;
+                const isEditing = editingOrderId === ordId && isEligible;
                 const postedMs = getOrderPostedTimestampMs(ord);
                 const erVal = calcEngagementRate(ord);
 
@@ -1164,11 +1171,17 @@ export default function AnalyticsPanel({
                           {canEditContentMetrics && (
                             <button
                               type="button"
+                              disabled={!isEligible}
+                              title={!isEligible ? "Data metrik baru bisa diisi setelah video diposting minimal 7 hari" : undefined}
                               onClick={() => (isEditing ? setEditingOrderId(null) : openMetricsForm(ord))}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition ${
+                                isEligible
+                                  ? "bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+                                  : "bg-slate-200 text-slate-500 cursor-not-allowed"
+                              }`}
                             >
-                              <Pencil className="w-3 h-3" />
-                              {isEditing ? "Tutup" : isFilled ? "Edit Data" : "Isi Data"}
+                              {isEligible ? <Pencil className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                              {!isEligible ? "Terkunci (<7 Hari)" : isEditing ? "Tutup" : isFilled ? "Edit Data" : "Isi Data"}
                             </button>
                           )}
                         </div>
