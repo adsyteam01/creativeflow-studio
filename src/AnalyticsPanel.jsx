@@ -1093,7 +1093,7 @@ export default function AnalyticsPanel({
                           )}
                         </div>
 
-                    {isFilled && !isEditing && (
+                    {!isEditing && (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 text-xs">
                         <div className="p-2 rounded-xl bg-slate-50">
                           <div className="text-[10px] text-slate-500">Views</div>
