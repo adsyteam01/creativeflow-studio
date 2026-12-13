@@ -95,7 +95,7 @@ function CompactVerticalVideoBox({ previewUrl = "", title = "", platform = "TikT
               title={title || "Preview Video Google Drive"}
               allow="autoplay; encrypted-media"
               allowFullScreen
-              className="w-[112%] h-[106%] -ml-[4%] -mt-[3%] border-0 block"
+              className="w-full h-full border-0 block"
             />
           ) : (
             <>
