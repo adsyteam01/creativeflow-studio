@@ -494,9 +494,19 @@ export default function AnalyticsPanel({
       });
     });
 
+    const getDataPriority = (ord) => {
+      if (isOrderMetricsDue(ord)) return 0; // Perlu Isi Data (>7 Hari) paling atas
+      if (!hasOrderMetricsFilled(ord)) return 1; // Baru diposting (<7 Hari) di tengah
+      return 2; // Sudah diisi data pindah ke bawah
+    };
+
     const allPosted = (Array.isArray(orders) ? orders : [])
       .filter((o) => isOrderPostedStatus(o))
-      .sort((a, b) => getOrderPostedTimestampMs(b) - getOrderPostedTimestampMs(a));
+      .sort((a, b) => {
+        const diffPriority = getDataPriority(a) - getDataPriority(b);
+        if (diffPriority !== 0) return diffPriority;
+        return getOrderPostedTimestampMs(b) - getOrderPostedTimestampMs(a);
+      });
 
     allPosted.forEach((ord) => {
       const accLabel = resolveOrderAccountKey(ord, tiktokAccounts);
