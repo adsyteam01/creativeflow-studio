@@ -87,7 +87,7 @@ function CompactVerticalVideoBox({ previewUrl = "", title = "", platform = "TikT
         </span>
       </div>
 
-      <div className="relative w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-xs flex items-center justify-center group">
+      <div className="relative w-[155px] aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-xs flex items-center justify-center group">
         {cleanUrl ? (
           driveId ? (
             <iframe
@@ -95,7 +95,13 @@ function CompactVerticalVideoBox({ previewUrl = "", title = "", platform = "TikT
               title={title || "Preview Video Google Drive"}
               allow="autoplay; encrypted-media"
               allowFullScreen
-              className="w-full h-full border-0 block"
+              style={{
+                width: "310px",
+                height: "551px",
+                transform: "scale(0.5)",
+                transformOrigin: "top left",
+              }}
+              className="absolute top-0 left-0 border-0 block"
             />
           ) : (
             <>
