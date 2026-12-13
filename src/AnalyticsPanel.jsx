@@ -208,7 +208,7 @@ function resolveOrderAccountKey(order = {}, tiktokAccounts = []) {
     .map(norm)
     .filter(Boolean);
 
-  const matched = accList.find((acc) => {
+  const matchedExact = accList.find((acc) => {
     if (!acc) return false;
     const accIds = [acc.id, acc.docId]
       .filter(Boolean)
@@ -223,8 +223,20 @@ function resolveOrderAccountKey(order = {}, tiktokAccounts = []) {
     return orderKeys.some((k) => accKeys.has(k));
   });
 
-  if (matched) {
-    return String(matched.accountName || matched.brandName || "Tanpa Akun").trim();
+  if (matchedExact) {
+    return String(matchedExact.accountName || matchedExact.brandName || "Tanpa Akun").trim();
+  }
+
+  // Fallback: unique partial match (e.g. "primagold" -> "@primagoldgoatmilk" / "Susu PrimaGold")
+  const partialMatches = accList.filter((acc) => {
+    if (!acc) return false;
+    const accKeys = [acc.accountName, acc.tiktokAccountName, acc.brandName].map(norm).filter(Boolean);
+    return orderKeys.some(
+      (ok) => ok.length >= 4 && accKeys.some((ak) => ak.includes(ok) || ok.includes(ak))
+    );
+  });
+  if (partialMatches.length === 1) {
+    return String(partialMatches[0].accountName || partialMatches[0].brandName || "Tanpa Akun").trim();
   }
   return String(order?.tiktokAccountName || order?.accountName || order?.brand || "Tanpa Akun").trim();
 }

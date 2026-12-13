@@ -90,7 +90,14 @@ export function getLocalDateStr(date = new Date()) {
 
 export function isOrderPostedStatus(order = {}) {
   const st = String(order?.status || "").trim().toLowerCase();
-  return Boolean(order?.isPosted) || Boolean(order?.postedAt) || st === "sudah diposting";
+  return (
+    Boolean(order?.isPosted) ||
+    Boolean(order?.postedAt) ||
+    Boolean(order?.postedAtMs) ||
+    st === "sudah diposting" ||
+    st === "sudah diupload" ||
+    st === "sudah di-upload"
+  );
 }
 
 export function isOrderReadyToPostStatus(order = {}) {
