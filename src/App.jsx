@@ -9,6 +9,7 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole,
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
+import AnalyticsPanel, { isOrderMetricsDue } from "./AnalyticsPanel.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
   const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
@@ -1806,6 +1807,32 @@ function CreativeFlowApp() {
     setIsNewOrderOpen(true);
   };
 
+  const handleSaveOrderMetrics = async (orderObj, metricsPayload) => {
+    const targetId = orderObj?.docId || orderObj?.id;
+    if (!targetId) return;
+    const patch = {
+      viewsCount: Number(metricsPayload?.viewsCount) || 0,
+      likesCount: Number(metricsPayload?.likesCount) || 0,
+      commentsCount: Number(metricsPayload?.commentsCount) || 0,
+      sharesCount: Number(metricsPayload?.sharesCount) || 0,
+      avgWatchTimeSec: Number(metricsPayload?.avgWatchTimeSec) || 0,
+      completionRatePct: Number(metricsPayload?.completionRatePct) || 0,
+      metricsUpdatedAtMs: Date.now(),
+      metricsUpdatedBy: currentUser?.name || currentUser?.email || "Tim",
+    };
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setOrders((prev) =>
+        (Array.isArray(prev) ? prev : []).map((o) =>
+          (o.docId || o.id) === targetId ? { ...o, ...patch } : o
+        )
+      );
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+      await updateDoc(doc(db, "orders", String(targetId)), patch);
+    }
+  };
+
   const handleRegister = async (e) => {
     if (e && typeof e.preventDefault === "function") e.preventDefault();
     setAuthError("");
@@ -2785,11 +2812,25 @@ function CreativeFlowApp() {
       const usersUnsub = onSnapshot(
         collection(db, "teamUsers"),
         (snap) => {
-          const rows = snap.docs.map((d) => ({
-            id: d.id,
-            docId: d.id,
-            ...d.data(),
-          }));
+          const isBmViewer = normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.BRAND_MANAGER;
+          const myUid = String(currentUser?.uid || currentUser?.id || "").trim();
+          const rows = snap.docs.map((d) => {
+            const raw = d.data() || {};
+            const isSelf = myUid && (d.id === myUid || raw.uid === myUid);
+            if (isBmViewer || isSelf) {
+              return {
+                id: d.id,
+                docId: d.id,
+                ...raw,
+              };
+            }
+            const { whatsapp: _wa, phone: _ph, email: _em, ...safeFields } = raw;
+            return {
+              id: d.id,
+              docId: d.id,
+              ...safeFields,
+            };
+          });
           if (typeof setTeamUsers === "function") {
             setTeamUsers(rows);
           }
@@ -3665,13 +3706,27 @@ function CreativeFlowApp() {
                 );
               })()}
 
-              <button
-                type="button"
-                onClick={() => setActiveLeftNav("analytics")}
-                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "analytics" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
-              >
-                Analytic Performa
-              </button>
+              {(() => {
+                const canEditMetrics =
+                  isBrandManager || normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION;
+                const dueCount = canEditMetrics
+                  ? (Array.isArray(orders) ? orders : []).filter((o) => isOrderMetricsDue(o)).length
+                  : 0;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActiveLeftNav("analytics")}
+                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "analytics" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+                  >
+                    <span>Analytic Performa</span>
+                    {dueCount > 0 && (
+                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                        {dueCount} Perlu Data
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
 
               <button
                 type="button"
@@ -3811,39 +3866,19 @@ function CreativeFlowApp() {
               />
             )}
             {activeLeftNav === "analytics" && (
-              <div className="space-y-4">
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
-                  <h2 className="text-lg font-bold text-slate-900">Analytic Performa</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Ringkasan performa order produksi dan status pengerjaan.</p>
-                </div>
-
-                <div className="bg-white/45 backdrop-blur-md rounded-2xl border border-sky-200 ring-1 ring-inset ring-white/50 shadow-sm p-4 sm:p-5">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
-                    <p className="text-[11px] text-slate-500">Total Order</p>
-                    <p className="text-lg font-bold text-slate-900 mt-0.5">{Array.isArray(orders) ? orders.length : 0}</p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
-                    <p className="text-[11px] text-slate-500">Siap Posting</p>
-                    <p className="text-lg font-bold text-emerald-700 mt-0.5">
-                      {(Array.isArray(orders) ? orders : []).filter((o) => typeof isOrderReadyToPostStatus === "function" && isOrderReadyToPostStatus(o)).length}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
-                    <p className="text-[11px] text-slate-500">Sudah Diposting</p>
-                    <p className="text-lg font-bold text-sky-700 mt-0.5">
-                      {(Array.isArray(orders) ? orders : []).filter((o) => typeof isOrderPostedStatus === "function" && isOrderPostedStatus(o)).length}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
-                    <p className="text-[11px] text-slate-500">Dalam Proses / Revisi</p>
-                    <p className="text-lg font-bold text-amber-700 mt-0.5">
-                      {(Array.isArray(orders) ? orders : []).filter((o) => ["Proses", "Revisi", "Antrean"].includes(String(o?.status || ""))).length}
-                    </p>
-                  </div>
-                </div>
-                </div>
-              </div>
+              <AnalyticsPanel
+                orders={orders}
+                tiktokAccounts={tiktokAccounts}
+                teamUsers={teamUsers}
+                scripts={preProductionScripts}
+                pilarTypes={PILAR_KONTEN_TYPES}
+                formatTypes={FORMAT_KONTEN_TYPES}
+                canEditContentMetrics={
+                  isBrandManager ||
+                  normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
+                }
+                onSaveOrderMetrics={handleSaveOrderMetrics}
+              />
             )}
 
             {activeLeftNav === "team" && (
@@ -8127,7 +8162,7 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:translate-x-8 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
+        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:translate-x-8 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
           <div className="w-full h-full flex flex-col gap-2.5 min-h-0">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>
