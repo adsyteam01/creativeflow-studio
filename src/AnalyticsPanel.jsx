@@ -190,18 +190,37 @@ function formatDateIdFromMs(ms = 0) {
 
 function resolveOrderAccountKey(order = {}, tiktokAccounts = []) {
   const accList = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
-  const ordId = String(order?.tiktokAccountId || "").trim().toLowerCase();
-  const ordHandle = String(order?.tiktokAccountName || order?.accountName || "").trim().toLowerCase();
-  const ordBrand = String(order?.brandCategory || order?.brand || "").trim().toLowerCase();
+  const norm = (v) =>
+    String(v || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^@+/, "");
+
+  const orderAccId = String(order?.tiktokAccountId || order?.accountId || "")
+    .trim()
+    .toLowerCase();
+  const orderKeys = [
+    order?.accountName,
+    order?.tiktokAccountName,
+    order?.brand,
+    order?.brandCategory,
+  ]
+    .map(norm)
+    .filter(Boolean);
 
   const matched = accList.find((acc) => {
-    const aId = String(acc?.docId || acc?.id || "").trim().toLowerCase();
-    const aHandle = String(acc?.accountName || "").trim().toLowerCase();
-    const aBrand = String(acc?.brandName || "").trim().toLowerCase();
-    if (ordId && aId && ordId === aId) return true;
-    if (ordHandle && aHandle && ordHandle === aHandle) return true;
-    if (ordBrand && (ordBrand === aBrand || ordBrand === aHandle)) return true;
-    return false;
+    if (!acc) return false;
+    const accIds = [acc.id, acc.docId]
+      .filter(Boolean)
+      .map((v) => String(v).trim().toLowerCase());
+    if (orderAccId && accIds.includes(orderAccId)) return true;
+
+    const accKeys = new Set(
+      [acc.accountName, acc.tiktokAccountName, acc.brandName]
+        .map(norm)
+        .filter(Boolean)
+    );
+    return orderKeys.some((k) => accKeys.has(k));
   });
 
   if (matched) {
