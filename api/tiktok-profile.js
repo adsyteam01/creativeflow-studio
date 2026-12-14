@@ -36,20 +36,43 @@ function detectTikwmYellowBasket(v = {}) {
   if (v.is_commerce === true || v.has_yellow_basket === true) return true;
   if (Array.isArray(v.product_ids) && v.product_ids.length > 0) return true;
   if (Array.isArray(v.products) && v.products.length > 0) return true;
-  if (v.commerce_info && (v.commerce_info.item_id || v.commerce_info.product_id || v.commerce_info.adv_promotable)) {
+  if (
+    v.commerce_info &&
+    (v.commerce_info.item_id || v.commerce_info.product_id || v.commerce_info.adv_promotable)
+  ) {
     return true;
   }
-  const anchorsRaw = v.anchors || v.anchor_info || v.anchors_extras;
-  if (Array.isArray(anchorsRaw)) {
+
+  const checkAnchorStr = (rawStr) => {
+    const s = String(rawStr || "").toLowerCase();
+    if (!s) return false;
+    return (
+      s.includes('"is_ec_video":1') ||
+      s.includes('"is_ec_video": 1') ||
+      s.includes("ec_anchor_info") ||
+      s.includes("video_cart_tag") ||
+      s.includes("orange_shopping_cart_icon") ||
+      s.includes("product") ||
+      s.includes("shop") ||
+      s.includes("seller") ||
+      s.includes("goods")
+    );
+  };
+
+  if (typeof v.anchors_extras === "string" && checkAnchorStr(v.anchors_extras)) {
+    return true;
+  }
+
+  const anchorsRaw = v.anchors || v.anchor_info;
+  if (Array.isArray(anchorsRaw) && anchorsRaw.length > 0) {
     return anchorsRaw.some((a) => {
       const t = Number(a?.type);
       const kw = String(a?.keyword || a?.title || a?.extra || "").toLowerCase();
       return t === 35 || t === 33 || kw.includes("shop") || kw.includes("product") || kw.includes("keranjang");
     });
   }
-  if (typeof anchorsRaw === "string" && anchorsRaw.trim()) {
-    const s = anchorsRaw.toLowerCase();
-    return s.includes("product") || s.includes("shop") || s.includes("seller") || s.includes("goods");
+  if (typeof anchorsRaw === "string" && checkAnchorStr(anchorsRaw)) {
+    return true;
   }
   return false;
 }
