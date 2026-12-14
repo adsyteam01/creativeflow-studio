@@ -10,6 +10,7 @@ import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
 import AnalyticsPanel, { isOrderMetricsDue } from "./AnalyticsPanel.jsx";
+import TiktokProfilePanel from "./TiktokProfilePanel.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
   const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
@@ -2924,6 +2925,9 @@ function CreativeFlowApp() {
     if (!rawHandle) return null;
     const cacheKey = rawHandle.toLowerCase();
     const existing = tiktokProfileCache[cacheKey] || {};
+    const targetHandle = String(existing?.customHandle || rawHandle)
+      .trim()
+      .replace(/^@+/, "");
     const profileAgeMs = Date.now() - Number(existing?.lastProfileSyncedAtMs || 0);
     const shouldFetchFull =
       forceFull || !existing?.profile?.followers || profileAgeMs > 7 * 86400000;
@@ -2933,7 +2937,7 @@ function CreativeFlowApp() {
     if (!isAuto) setTiktokSyncError("");
     try {
       const res = await fetch(
-        `/api/tiktok-profile?username=${encodeURIComponent(rawHandle)}&mode=${mode}`
+        `/api/tiktok-profile?username=${encodeURIComponent(targetHandle)}&mode=${mode}`
       );
       const payload = await res.json().catch(() => ({}));
       if (!res.ok || payload?.ok === false) {
@@ -2947,7 +2951,8 @@ function CreativeFlowApp() {
         ...(payload?.profile || {}),
       };
       const nextDoc = {
-        username: rawHandle,
+        ...existing,
+        username: targetHandle,
         profile: mergedProfile,
         videos: Array.isArray(payload?.videos) ? payload.videos : existing?.videos || [],
         lastSyncedAtMs: nowMs,
@@ -2973,6 +2978,39 @@ function CreativeFlowApp() {
     } finally {
       setSyncingTiktokAccount("");
     }
+  };
+
+  const handleSaveCustomTiktokHandle = async (accountObj, customHandle) => {
+    const rawHandle = String(
+      accountObj?.accountName || accountObj?.tiktokAccountName || accountObj || ""
+    )
+      .trim()
+      .replace(/^@+/, "")
+      .toLowerCase();
+    const cleanedCustom = String(customHandle || "").trim().replace(/^@+/, "").toLowerCase();
+    if (!rawHandle || !cleanedCustom) return;
+
+    const existing = tiktokProfileCache[rawHandle] || {};
+    const nextDoc = {
+      ...existing,
+      customHandle: cleanedCustom,
+    };
+    setTiktokProfileCache((prev) => ({
+      ...prev,
+      [rawHandle]: nextDoc,
+    }));
+    setTiktokSyncError("");
+    if (!currentUser?.isDevPreview && typeof db !== "undefined" && db) {
+      await setDoc(
+        doc(db, "tiktokProfileCache", rawHandle),
+        { customHandle: cleanedCustom },
+        { merge: true }
+      );
+    }
+    await handleSyncTiktokProfile(
+      { ...(accountObj || {}), accountName: rawHandle },
+      { forceFull: true }
+    );
   };
 
   useEffect(() => {
@@ -3931,6 +3969,14 @@ function CreativeFlowApp() {
 
               <button
                 type="button"
+                onClick={() => setActiveLeftNav("tiktok_profile")}
+                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "tiktok_profile" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+              >
+                Profil TikTok
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveLeftNav("team")}
                 className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "team" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
               >
@@ -4079,10 +4125,17 @@ function CreativeFlowApp() {
                   normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
                 }
                 onSaveOrderMetrics={handleSaveOrderMetrics}
+              />
+            )}
+
+            {activeLeftNav === "tiktok_profile" && (
+              <TiktokProfilePanel
+                tiktokAccounts={tiktokAccounts}
                 tiktokProfileCache={tiktokProfileCache}
                 syncingTiktokAccount={syncingTiktokAccount}
                 tiktokSyncError={tiktokSyncError}
                 onSyncTiktokProfile={handleSyncTiktokProfile}
+                onSaveCustomHandle={handleSaveCustomTiktokHandle}
               />
             )}
 
