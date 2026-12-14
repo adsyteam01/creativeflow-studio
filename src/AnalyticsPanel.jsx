@@ -164,6 +164,17 @@ export function isOrderMetricsEligible(order = {}, nowMs = Date.now()) {
   return nowMs - postedMs >= SEVEN_DAYS_MS;
 }
 
+export function resolveYellowBasketState(order = {}) {
+  const rawType = String(order?.yellowBasketType || "").trim().toLowerCase();
+  if (rawType === "tanpa_keranjang" || order?.hasYellowBasket === false) {
+    return "without";
+  }
+  if (rawType === "dengan_keranjang" || order?.hasYellowBasket === true) {
+    return "with";
+  }
+  return "unknown";
+}
+
 export function isOrderMetricsDue(order = {}, nowMs = Date.now()) {
   if (hasOrderMetricsFilled(order)) return false;
   return isOrderMetricsEligible(order, nowMs);
@@ -385,10 +396,12 @@ export default function AnalyticsPanel({
   const basketComparison = useMemo(() => {
     const withBasket = [];
     const withoutBasket = [];
+    const unknownBasket = [];
     filteredOrders.forEach((o) => {
-      const isWithout = o?.yellowBasketType === "tanpa_keranjang" || o?.hasYellowBasket === false;
-      if (isWithout) withoutBasket.push(o);
-      else withBasket.push(o);
+      const state = resolveYellowBasketState(o);
+      if (state === "without") withoutBasket.push(o);
+      else if (state === "with") withBasket.push(o);
+      else unknownBasket.push(o);
     });
 
     const calcStats = (arr) => {
@@ -405,6 +418,7 @@ export default function AnalyticsPanel({
     return {
       withBasket: calcStats(withBasket),
       withoutBasket: calcStats(withoutBasket),
+      unknownPostedCount: unknownBasket.filter((o) => isOrderPostedStatus(o)).length,
     };
   }, [filteredOrders]);
 
@@ -803,6 +817,11 @@ export default function AnalyticsPanel({
                   </div>
                 </div>
               </div>
+              {basketComparison.unknownPostedCount > 0 && (
+                <p className="text-[11px] text-slate-400">
+                  {basketComparison.unknownPostedCount} postingan lama belum memiliki tag opsi keranjang.
+                </p>
+              )}
             </div>
 
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
@@ -843,9 +862,12 @@ export default function AnalyticsPanel({
                           {formatCompactNumber(getOrderViews(vid))} views
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          {vid.yellowBasketType === "tanpa_keranjang" || vid.hasYellowBasket === false
-                            ? "Tanpa Keranjang"
-                            : "Keranjang Kuning"}
+                          {(() => {
+                            const st = resolveYellowBasketState(vid);
+                            if (st === "without") return "Tanpa Keranjang";
+                            if (st === "with") return "Keranjang Kuning";
+                            return "Belum Ditandai";
+                          })()}
                         </div>
                       </div>
                     </button>
@@ -1374,9 +1396,12 @@ export default function AnalyticsPanel({
                   <div>
                     <span className="text-slate-500">Opsi Keranjang:</span>{" "}
                     <strong>
-                      {topVideoDetail.yellowBasketType === "tanpa_keranjang" || topVideoDetail.hasYellowBasket === false
-                        ? "Tanpa Keranjang Kuning"
-                        : "Dengan Keranjang Kuning"}
+                      {(() => {
+                        const st = resolveYellowBasketState(topVideoDetail);
+                        if (st === "without") return "Tanpa Keranjang Kuning";
+                        if (st === "with") return "Dengan Keranjang Kuning";
+                        return "Belum Ditandai";
+                      })()}
                     </strong>
                   </div>
                   <div>
