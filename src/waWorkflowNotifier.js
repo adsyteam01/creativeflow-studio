@@ -71,20 +71,27 @@ function isAllEditorsSelection(order = {}) {
     order.targetEditors,
   ];
 
+  let hasExplicitEditor = false;
   for (const val of candidateFields) {
     if (Array.isArray(val)) {
       if (val.some((item) => ALL_EDITORS_TOKENS.has(String(item || "").trim().toLowerCase()))) {
         return true;
       }
+      if (val.some((item) => String(item || "").trim() !== "")) {
+        hasExplicitEditor = true;
+      }
       continue;
     }
     const normalizedStr = String(val || "").trim().toLowerCase();
-    if (normalizedStr && ALL_EDITORS_TOKENS.has(normalizedStr)) {
-      return true;
+    if (normalizedStr) {
+      hasExplicitEditor = true;
+      if (ALL_EDITORS_TOKENS.has(normalizedStr)) {
+        return true;
+      }
     }
   }
 
-  return false;
+  return !hasExplicitEditor;
 }
 
 function isInProgressWorkEvent(eventType, order = {}) {
@@ -400,6 +407,9 @@ export function resolveWorkflowRecipients({
     targets = members
       .filter((m) => matchUserByIdentifiers(m, reviewerIds, reviewerNames))
       .filter(notActor);
+    if (targets.length === 0) {
+      targets = byRole(WORKFLOW_ROLES.BRAND_MANAGER).filter(notActor);
+    }
   } else if (eventType === "ready_to_post") {
     targets = byRole(WORKFLOW_ROLES.PUBLISHER).filter(notActor);
   } else if (eventType === "posted_completed") {

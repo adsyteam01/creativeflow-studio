@@ -21,7 +21,9 @@ const sendWorkflowWaViaApi = async ({ phone, message }) => {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data?.ok === false) {
-    throw new Error(data?.error || `HTTP ${res.status}`);
+    const errMsg = data?.error || `HTTP ${res.status}`;
+    console.warn("[CF_WA_API_ERR]", errMsg);
+    throw new Error(errMsg);
   }
 };
 function isOrderVisibleToCurrentEditor(order, editorUser) {
