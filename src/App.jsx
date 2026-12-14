@@ -3791,7 +3791,7 @@ function CreativeFlowApp() {
 
   return (
     <div
-      className="min-h-screen text-slate-800"
+      className="min-h-screen text-slate-800 overflow-x-clip"
       style={{
         backgroundImage:
           "linear-gradient(135deg, rgba(186, 230, 253, 0.48) 0%, rgba(248, 250, 252, 0.9) 50%, rgba(253, 230, 138, 0.45) 100%)",
@@ -3834,7 +3834,7 @@ function CreativeFlowApp() {
           </button>
         </div>
       )}
-      <div className="w-full max-w-none py-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0">
+      <div className="w-full max-w-none py-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0 overflow-x-clip">
         <aside className={`w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} lg:overflow-y-auto`}>
             <div className="space-y-2">
               <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-slate-100 w-full min-w-0">
@@ -4094,7 +4094,7 @@ function CreativeFlowApp() {
           <>
               <div className="min-h-full bg-transparent shadow-none text-slate-800">
 
-                <main className="bg-transparent w-full max-w-none p-0 space-y-3 shadow-none">
+                <main className="bg-transparent w-full max-w-none p-0 space-y-3 shadow-none overflow-x-clip">
             {activeLeftNav === "preproduction" && (
               <PreProductionPanel
                 scripts={preProductionScripts}
@@ -8419,7 +8419,7 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:translate-x-8 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
+        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
           <div className="w-full h-full flex flex-col gap-2.5 min-h-0">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>
