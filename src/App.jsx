@@ -3671,13 +3671,72 @@ function CreativeFlowApp() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setActiveLeftNav("dashboard")}
-                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "dashboard" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
-              >
-                Dashboard
-              </button>
+              {(() => {
+                const ordersList = Array.isArray(orders) ? orders : [];
+                const roleKey = normalizeWorkflowRole(currentUser?.role);
+                const isEditorRole = roleKey === WORKFLOW_ROLES.EDITOR;
+                const isPublisherRole = roleKey === WORKFLOW_ROLES.PUBLISHER;
+                const isCuratorRole =
+                  isBrandManager || roleKey === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER;
+
+                let editorTodoCount = 0;
+                let editorRevisionCount = 0;
+                let curateCount = 0;
+                let readyPostCount = 0;
+
+                if (isEditorRole) {
+                  ordersList.forEach((o) => {
+                    if (!isOrderVisibleToCurrentEditor(o, currentUser)) return;
+                    const st = String(o?.status || "").trim();
+                    if (st === ORDER_STATUSES.REVISION) {
+                      editorRevisionCount += 1;
+                    } else if (st === ORDER_STATUSES.QUEUE || st === ORDER_STATUSES.IN_PROGRESS) {
+                      editorTodoCount += 1;
+                    }
+                  });
+                } else if (isCuratorRole) {
+                  curateCount = ordersList.filter((o) => {
+                    const st = String(o?.status || "").trim();
+                    return st === ORDER_STATUSES.BM_CURATION || st === "Review";
+                  }).length;
+                } else if (isPublisherRole) {
+                  readyPostCount = ordersList.filter((o) => isOrderReadyToPostStatus(o)).length;
+                }
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActiveLeftNav("dashboard")}
+                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "dashboard" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+                  >
+                    <span>Dashboard</span>
+                    {isEditorRole && (editorRevisionCount > 0 || editorTodoCount > 0) && (
+                      <span className="absolute -top-2 -right-1 flex items-center gap-1">
+                        {editorRevisionCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                            {editorRevisionCount} Revisi
+                          </span>
+                        )}
+                        {editorTodoCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                            {editorTodoCount} Perlu Edit
+                          </span>
+                        )}
+                      </span>
+                    )}
+                    {isCuratorRole && curateCount > 0 && (
+                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                        {curateCount} Perlu Kurasi
+                      </span>
+                    )}
+                    {isPublisherRole && readyPostCount > 0 && (
+                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                        {readyPostCount} Siap Posting
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
 
               {(() => {
                 const scriptsList = Array.isArray(preProductionScripts) ? preProductionScripts : [];
