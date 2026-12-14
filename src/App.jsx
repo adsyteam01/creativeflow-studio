@@ -3835,7 +3835,7 @@ function CreativeFlowApp() {
         </div>
       )}
       <div className="w-full max-w-none py-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0">
-        <aside className={`w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2 lg:sticky lg:top-3 ${import.meta.env.DEV && devPreviewRole ? "lg:min-h-[calc(100vh_-_4.25rem)]" : "lg:min-h-[calc(100vh_-_1.5rem)]"} h-auto overflow-visible`}>
+        <aside className={`w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} lg:overflow-y-auto`}>
             <div className="space-y-2">
               <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-slate-100 w-full min-w-0">
                 <div className="w-[clamp(2.35rem,19cqw,3.15rem)] shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>img]:w-full [&>img]:h-full">
