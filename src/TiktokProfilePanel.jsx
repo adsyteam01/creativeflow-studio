@@ -445,55 +445,56 @@ export default function TiktokProfilePanel({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-              <div className="sm:col-span-5 flex justify-center">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
+              <div className="sm:col-span-7 flex justify-center">
                 <CompactVerticalVideoBox
                   key={profileVideoDetail.id || currentIdx}
                   previewUrl={profileVideoDetail.playUrl || profileVideoDetail.tiktokUrl}
                   title={profileVideoDetail.title}
                   platform="TikTok"
-                  size="lg"
+                  size="xl"
+                  autoPlay
                 />
               </div>
-              <div className="sm:col-span-7 space-y-3">
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-500">Views</div>
-                    <div className="text-sm font-bold text-slate-900">
+              <div className="sm:col-span-5 space-y-3">
+                <div className="grid grid-cols-1 gap-2 text-xs">
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Views</span>
+                    <span className="text-sm font-bold text-slate-900">
                       {formatCompactNumber(profileVideoDetail.views || 0)}
-                    </div>
+                    </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-500">Like</div>
-                    <div className="text-sm font-bold text-slate-900">
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Like</span>
+                    <span className="text-sm font-bold text-slate-900">
                       {formatCompactNumber(profileVideoDetail.likes || 0)}
-                    </div>
+                    </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-500">Comment</div>
-                    <div className="text-sm font-bold text-slate-900">
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Comment</span>
+                    <span className="text-sm font-bold text-slate-900">
                       {formatCompactNumber(profileVideoDetail.comments || 0)}
-                    </div>
+                    </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-500">Save (Bookmark)</div>
-                    <div className="text-sm font-bold text-slate-900">
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Save (Bookmark)</span>
+                    <span className="text-sm font-bold text-slate-900">
                       {formatCompactNumber(profileVideoDetail.saves || 0)}
-                    </div>
+                    </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-500">Share</div>
-                    <div className="text-sm font-bold text-slate-900">
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Share</span>
+                    <span className="text-sm font-bold text-slate-900">
                       {formatCompactNumber(profileVideoDetail.shares || 0)}
-                    </div>
+                    </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-500">Tanggal Post</div>
-                    <div className="text-sm font-bold text-slate-900">
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Tanggal Post</span>
+                    <span className="text-sm font-bold text-slate-900">
                       {profileVideoDetail.createdAtSec
                         ? formatDateIdFromMs(profileVideoDetail.createdAtSec * 1000)
                         : "-"}
-                    </div>
+                    </span>
                   </div>
                 </div>
 

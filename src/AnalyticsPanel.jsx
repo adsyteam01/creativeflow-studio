@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CheckCircle2,
@@ -62,6 +62,7 @@ export function CompactVerticalVideoBox({
   title = "",
   platform = "TikTok",
   size = "md",
+  autoPlay = false,
 }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -69,6 +70,26 @@ export function CompactVerticalVideoBox({
   const cleanUrl = String(previewUrl || "").trim();
   const driveId = useMemo(() => extractGoogleDriveId(cleanUrl), [cleanUrl]);
   const drivePreviewUrl = driveId ? `https://drive.google.com/file/d/${driveId}/preview` : "";
+
+  useEffect(() => {
+    if (!autoPlay || !cleanUrl || driveId || !videoRef.current) return;
+    const vid = videoRef.current;
+    vid.muted = false;
+    vid
+      .play()
+      .then(() => {
+        setIsMuted(false);
+        setIsPlaying(true);
+      })
+      .catch(() => {
+        vid.muted = true;
+        setIsMuted(true);
+        vid
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => setIsPlaying(false));
+      });
+  }, [autoPlay, cleanUrl, driveId]);
 
   const togglePlay = () => {
     if (!videoRef.current || !cleanUrl) return;
@@ -91,11 +112,12 @@ export function CompactVerticalVideoBox({
     }
   };
 
+  const isXl = size === "xl";
   const isLarge = size === "lg";
   return (
     <div
       className={`w-full ${
-        isLarge ? "max-w-[270px]" : "max-w-[175px]"
+        isXl ? "max-w-[320px]" : isLarge ? "max-w-[270px]" : "max-w-[175px]"
       } mx-auto md:mx-0 flex flex-col gap-1.5`}
     >
       <div className="flex items-center justify-between gap-1">
@@ -109,7 +131,11 @@ export function CompactVerticalVideoBox({
 
       <div
         className={`relative ${
-          isLarge ? "w-[250px] sm:w-[270px]" : "w-[155px]"
+          isXl
+            ? "w-[280px] sm:w-[320px]"
+            : isLarge
+            ? "w-[250px] sm:w-[270px]"
+            : "w-[155px]"
         } aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-xs flex items-center justify-center group`}
       >
         {cleanUrl ? (
@@ -345,6 +371,7 @@ export default function AnalyticsPanel({
     const now = new Date();
     const nowMs = now.getTime();
     const startOfMonthMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const startOfPrevMonthMs = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
 
     return list.filter((ord) => {
       if (accountFilter !== "Semua") {
@@ -360,6 +387,7 @@ export default function AnalyticsPanel({
       if (rangeFilter === "30d") return nowMs - ts <= 30 * 86400000;
       if (rangeFilter === "90d") return nowMs - ts <= 90 * 86400000;
       if (rangeFilter === "month") return ts >= startOfMonthMs;
+      if (rangeFilter === "prev_month") return ts >= startOfPrevMonthMs && ts < startOfMonthMs;
       return true;
     });
   }, [orders, tiktokAccounts, accountFilter, rangeFilter]);
@@ -369,6 +397,7 @@ export default function AnalyticsPanel({
     const now = new Date();
     const nowMs = now.getTime();
     const startOfMonthMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const startOfPrevMonthMs = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
 
     const accLabelMap = new Map();
     (Array.isArray(tiktokAccounts) ? tiktokAccounts : []).forEach((acc) => {
@@ -399,6 +428,7 @@ export default function AnalyticsPanel({
           if (rangeFilter === "30d" && nowMs - tsMs > 30 * 86400000) return;
           if (rangeFilter === "90d" && nowMs - tsMs > 90 * 86400000) return;
           if (rangeFilter === "month" && tsMs < startOfMonthMs) return;
+          if (rangeFilter === "prev_month" && (tsMs < startOfPrevMonthMs || tsMs >= startOfMonthMs)) return;
         }
         const views = Number(v?.views || 0);
         const likes = Number(v?.likes || 0);
@@ -692,6 +722,7 @@ export default function AnalyticsPanel({
                 { id: "7d", label: "7 Hari" },
                 { id: "30d", label: "30 Hari" },
                 { id: "all", label: "Semua" },
+                { id: "prev_month", label: "Bulan Lalu" },
               ].map((opt) => (
                 <button
                   key={opt.id}
