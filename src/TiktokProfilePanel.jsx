@@ -318,6 +318,38 @@ export default function TiktokProfilePanel({
                           No Cover
                         </div>
                       )}
+                      {/* Overlay Vertikal Kanan ala TikTok Mobile */}
+                      <div className="absolute right-2 bottom-9 flex flex-col items-end gap-1.5 z-10">
+                        <span
+                          title="Like"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
+                        >
+                          <Heart className="w-3 h-3 text-rose-400 fill-rose-400 shrink-0" />
+                          <span>{formatCompactNumber(vid.likes || 0)}</span>
+                        </span>
+                        <span
+                          title="Comment"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
+                        >
+                          <MessageCircle className="w-3 h-3 text-sky-300 shrink-0" />
+                          <span>{formatCompactNumber(vid.comments || 0)}</span>
+                        </span>
+                        <span
+                          title="Save"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
+                        >
+                          <Bookmark className="w-3 h-3 text-amber-300 shrink-0" />
+                          <span>{formatCompactNumber(vid.saves || 0)}</span>
+                        </span>
+                        <span
+                          title="Share"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
+                        >
+                          <Share2 className="w-3 h-3 text-emerald-300 shrink-0" />
+                          <span>{formatCompactNumber(vid.shares || 0)}</span>
+                        </span>
+                      </div>
+
                       <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-center justify-between text-white text-[11px] font-bold">
                         <span className="inline-flex items-center gap-1">
                           <Play className="w-3 h-3 fill-white" />
@@ -329,28 +361,10 @@ export default function TiktokProfilePanel({
                       </div>
                     </div>
 
-                    <div className="p-2.5 space-y-2 flex-1 flex flex-col justify-between">
+                    <div className="p-2.5">
                       <p className="text-[11px] font-semibold text-slate-800 line-clamp-2 min-h-[2rem]">
                         {vid.title || "(Tanpa caption)"}
                       </p>
-                      <div className="grid grid-cols-2 gap-1 text-[10px] text-slate-600 pt-1.5 border-t border-slate-100">
-                        <span className="inline-flex items-center gap-1" title="Like">
-                          <Heart className="w-3 h-3 text-rose-500 shrink-0" />
-                          {formatCompactNumber(vid.likes || 0)}
-                        </span>
-                        <span className="inline-flex items-center gap-1" title="Comment">
-                          <MessageCircle className="w-3 h-3 text-sky-600 shrink-0" />
-                          {formatCompactNumber(vid.comments || 0)}
-                        </span>
-                        <span className="inline-flex items-center gap-1" title="Save">
-                          <Bookmark className="w-3 h-3 text-amber-500 shrink-0" />
-                          {formatCompactNumber(vid.saves || 0)}
-                        </span>
-                        <span className="inline-flex items-center gap-1" title="Share">
-                          <Share2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                          {formatCompactNumber(vid.shares || 0)}
-                        </span>
-                      </div>
                     </div>
                   </button>
                 ))}
