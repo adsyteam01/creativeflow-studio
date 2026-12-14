@@ -26,6 +26,15 @@ const sendWorkflowWaViaApi = async ({ phone, message }) => {
     throw new Error(errMsg);
   }
 };
+function getWibDailySyncSlot(dateMs = Date.now()) {
+  const shifted = new Date(dateMs + 7 * 3600000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  const hour = shifted.getUTCHours();
+  if (hour < 8) return "";
+  return `${y}-${m}-${d}-08`;
+}
 function isOrderVisibleToCurrentEditor(order, editorUser) {
   if (!order || !editorUser) return false;
   const edName = String(editorUser?.name || editorUser?.fullName || "").trim().toLowerCase();
@@ -1036,6 +1045,11 @@ function CreativeFlowApp() {
   }, [orders, selectedOrderId]);
   const [isWaModalOpen, setIsWaModalOpen] = useState(false);
   const [waPopoverPos, setWaPopoverPos] = useState({ top: 72, right: 24, width: 380 });
+  const [tiktokProfileCache, setTiktokProfileCache] = useState({});
+  const [tiktokProfileCacheLoaded, setTiktokProfileCacheLoaded] = useState(false);
+  const [syncingTiktokAccount, setSyncingTiktokAccount] = useState("");
+  const [tiktokSyncError, setTiktokSyncError] = useState("");
+  const autoTiktokSyncRanSlotRef = useRef("");
   const [tiktokAccounts, setTiktokAccounts] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("cf_tiktok_accounts") || "[]");
@@ -2870,13 +2884,129 @@ function CreativeFlowApp() {
       console.error("Gagal pasang listener preProductionScripts:", err);
     }
 
+    let unsubProfileCache = null;
+    try {
+      unsubProfileCache = onSnapshot(
+        collection(db, "tiktokProfileCache"),
+        (snap) => {
+          const nextCache = {};
+          snap.docs.forEach((d) => {
+            nextCache[d.id.toLowerCase()] = { docId: d.id, ...d.data() };
+          });
+          setTiktokProfileCache(nextCache);
+          setTiktokProfileCacheLoaded(true);
+        },
+        (err) => {
+          console.error("Listener tiktokProfileCache error:", err);
+          setTiktokProfileCacheLoaded(true);
+        }
+      );
+    } catch (err) {
+      console.error("Gagal pasang listener tiktokProfileCache:", err);
+      setTiktokProfileCacheLoaded(true);
+    }
+
     return () => {
       if (typeof unsubOrders === "function") unsubOrders();
       if (typeof unsubTiktok === "function") unsubTiktok();
       if (typeof usersUnsub === "function") usersUnsub();
       if (typeof unsubScripts === "function") unsubScripts();
+      if (typeof unsubProfileCache === "function") unsubProfileCache();
     };
   }, [currentUser]);
+
+  const handleSyncTiktokProfile = async (accountObj, { forceFull = true, isAuto = false } = {}) => {
+    const rawHandle = String(
+      accountObj?.accountName || accountObj?.tiktokAccountName || accountObj || ""
+    )
+      .trim()
+      .replace(/^@+/, "");
+    if (!rawHandle) return null;
+    const cacheKey = rawHandle.toLowerCase();
+    const existing = tiktokProfileCache[cacheKey] || {};
+    const profileAgeMs = Date.now() - Number(existing?.lastProfileSyncedAtMs || 0);
+    const shouldFetchFull =
+      forceFull || !existing?.profile?.followers || profileAgeMs > 7 * 86400000;
+    const mode = shouldFetchFull ? "full" : "posts";
+
+    setSyncingTiktokAccount(cacheKey);
+    if (!isAuto) setTiktokSyncError("");
+    try {
+      const res = await fetch(
+        `/api/tiktok-profile?username=${encodeURIComponent(rawHandle)}&mode=${mode}`
+      );
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(payload?.error || `HTTP ${res.status}`);
+      }
+
+      const nowMs = Date.now();
+      const slot = getWibDailySyncSlot(nowMs);
+      const mergedProfile = {
+        ...(existing?.profile || {}),
+        ...(payload?.profile || {}),
+      };
+      const nextDoc = {
+        username: rawHandle,
+        profile: mergedProfile,
+        videos: Array.isArray(payload?.videos) ? payload.videos : existing?.videos || [],
+        lastSyncedAtMs: nowMs,
+        lastProfileSyncedAtMs: shouldFetchFull
+          ? nowMs
+          : Number(existing?.lastProfileSyncedAtMs || nowMs),
+        lastSyncedSlot: slot || existing?.lastSyncedSlot || "",
+      };
+
+      setTiktokProfileCache((prev) => ({
+        ...prev,
+        [cacheKey]: nextDoc,
+      }));
+
+      if (!currentUser?.isDevPreview && typeof db !== "undefined" && db) {
+        await setDoc(doc(db, "tiktokProfileCache", cacheKey), nextDoc, { merge: true });
+      }
+      return nextDoc;
+    } catch (err) {
+      const msg = err?.message || "Gagal sinkronisasi profil TikTok.";
+      if (!isAuto) setTiktokSyncError(msg);
+      return null;
+    } finally {
+      setSyncingTiktokAccount("");
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || currentUser?.isDevPreview || !tiktokProfileCacheLoaded) return;
+    const activeSlot = getWibDailySyncSlot(Date.now());
+    if (!activeSlot || autoTiktokSyncRanSlotRef.current === activeSlot) return;
+    const accountsList = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
+    if (accountsList.length === 0) return;
+
+    const pendingAccounts = accountsList.filter((acc) => {
+      const handle = String(acc?.accountName || acc?.tiktokAccountName || "")
+        .trim()
+        .replace(/^@+/, "")
+        .toLowerCase();
+      if (!handle) return false;
+      const cached = tiktokProfileCache[handle];
+      return !cached || cached.lastSyncedSlot !== activeSlot;
+    });
+
+    autoTiktokSyncRanSlotRef.current = activeSlot;
+    if (pendingAccounts.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      for (const acc of pendingAccounts) {
+        if (cancelled) break;
+        await handleSyncTiktokProfile(acc, { forceFull: false, isAuto: true });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, tiktokProfileCacheLoaded, tiktokAccounts]);
 
 
   const matchedOrderTiktokAccount = useMemo(() => {
@@ -3949,6 +4079,10 @@ function CreativeFlowApp() {
                   normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
                 }
                 onSaveOrderMetrics={handleSaveOrderMetrics}
+                tiktokProfileCache={tiktokProfileCache}
+                syncingTiktokAccount={syncingTiktokAccount}
+                tiktokSyncError={tiktokSyncError}
+                onSyncTiktokProfile={handleSyncTiktokProfile}
               />
             )}
 
