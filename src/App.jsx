@@ -4136,6 +4136,7 @@ function CreativeFlowApp() {
                 tiktokSyncError={tiktokSyncError}
                 onSyncTiktokProfile={handleSyncTiktokProfile}
                 onSaveCustomHandle={handleSaveCustomTiktokHandle}
+                canManageSync={isBrandManager}
               />
             )}
 

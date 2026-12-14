@@ -43,6 +43,7 @@ export default function TiktokProfilePanel({
   tiktokSyncError = "",
   onSyncTiktokProfile,
   onSaveCustomHandle,
+  canManageSync = false,
 }) {
   const [selectedProfileHandle, setSelectedProfileHandle] = useState("");
   const [profileVideoDetail, setProfileVideoDetail] = useState(null);
@@ -178,17 +179,19 @@ export default function TiktokProfilePanel({
                   <span className="text-xs font-semibold text-slate-500">
                     @{activeHandle}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingHandleFor(activeBaseHandle);
-                      setHandleDraft(activeHandle);
-                    }}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
-                    title="Ubah @username TikTok jika berbeda dengan nama akun di aplikasi"
-                  >
-                    <Pencil className="w-2.5 h-2.5" /> Ubah @username
-                  </button>
+                  {canManageSync && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingHandleFor(activeBaseHandle);
+                        setHandleDraft(activeHandle);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                      title="Ubah @username TikTok jika berbeda dengan nama akun di aplikasi"
+                    >
+                      <Pencil className="w-2.5 h-2.5" /> Ubah @username
+                    </button>
+                  )}
                   <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
                     Auto-sync 08:00 WIB
                   </span>
@@ -255,15 +258,17 @@ export default function TiktokProfilePanel({
                   })}
                 </span>
               )}
-              <button
-                type="button"
-                disabled={isSyncing || typeof onSyncTiktokProfile !== "function"}
-                onClick={() => onSyncTiktokProfile(activeItem.acc, { forceFull: true })}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer transition"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-                {isSyncing ? "Menyinkronkan..." : "Sync Sekarang"}
-              </button>
+              {canManageSync && (
+                <button
+                  type="button"
+                  disabled={isSyncing || typeof onSyncTiktokProfile !== "function"}
+                  onClick={() => onSyncTiktokProfile(activeItem.acc, { forceFull: true })}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer transition"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+                  {isSyncing ? "Menyinkronkan..." : "Sync Sekarang"}
+                </button>
+              )}
               <a
                 href={`https://www.tiktok.com/@${activeHandle}`}
                 target="_blank"
@@ -362,7 +367,7 @@ export default function TiktokProfilePanel({
           onClick={() => setProfileVideoDetail(null)}
         >
           <div
-            className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
@@ -389,6 +394,7 @@ export default function TiktokProfilePanel({
                   previewUrl={profileVideoDetail.playUrl || profileVideoDetail.tiktokUrl}
                   title={profileVideoDetail.title}
                   platform="TikTok"
+                  size="lg"
                 />
               </div>
               <div className="sm:col-span-7 space-y-3">

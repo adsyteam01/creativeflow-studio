@@ -62,7 +62,12 @@ function extractGoogleDriveId(url = "") {
   return "";
 }
 
-export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform = "TikTok" }) {
+export function CompactVerticalVideoBox({
+  previewUrl = "",
+  title = "",
+  platform = "TikTok",
+  size = "md",
+}) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const videoRef = React.useRef(null);
@@ -91,8 +96,13 @@ export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform 
     }
   };
 
+  const isLarge = size === "lg";
   return (
-    <div className="w-full max-w-[175px] mx-auto md:mx-0 flex flex-col gap-1.5">
+    <div
+      className={`w-full ${
+        isLarge ? "max-w-[270px]" : "max-w-[175px]"
+      } mx-auto md:mx-0 flex flex-col gap-1.5`}
+    >
       <div className="flex items-center justify-between gap-1">
         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 truncate">
           9:16 • {platform || "TikTok"}
@@ -102,7 +112,11 @@ export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform 
         </span>
       </div>
 
-      <div className="relative w-[155px] aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-xs flex items-center justify-center group">
+      <div
+        className={`relative ${
+          isLarge ? "w-[250px] sm:w-[270px]" : "w-[155px]"
+        } aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-xs flex items-center justify-center group`}
+      >
         {cleanUrl ? (
           driveId ? (
             <iframe
