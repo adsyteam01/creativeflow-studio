@@ -9,7 +9,7 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole,
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
-import AnalyticsPanel, { isOrderMetricsDue } from "./AnalyticsPanel.jsx";
+import AnalyticsPanel from "./AnalyticsPanel.jsx";
 import TiktokProfilePanel from "./TiktokProfilePanel.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
@@ -2950,11 +2950,27 @@ function CreativeFlowApp() {
         ...(existing?.profile || {}),
         ...(payload?.profile || {}),
       };
+      const prevVideos = Array.isArray(existing?.videos) ? existing.videos : [];
+      const incomingVideos = Array.isArray(payload?.videos) ? payload.videos : [];
+      const videoMap = new Map();
+      prevVideos.forEach((v) => {
+        if (v && v.id) videoMap.set(String(v.id), v);
+      });
+      incomingVideos.forEach((v) => {
+        if (v && v.id) {
+          const prevItem = videoMap.get(String(v.id)) || {};
+          videoMap.set(String(v.id), { ...prevItem, ...v });
+        }
+      });
+      const mergedVideos = Array.from(videoMap.values())
+        .sort((a, b) => Number(b?.createdAtSec || 0) - Number(a?.createdAtSec || 0))
+        .slice(0, 500);
+
       const nextDoc = {
         ...existing,
         username: targetHandle,
         profile: mergedProfile,
-        videos: Array.isArray(payload?.videos) ? payload.videos : existing?.videos || [],
+        videos: mergedVideos,
         lastSyncedAtMs: nowMs,
         lastProfileSyncedAtMs: shouldFetchFull
           ? nowMs
@@ -3945,27 +3961,13 @@ function CreativeFlowApp() {
                 );
               })()}
 
-              {(() => {
-                const canEditMetrics =
-                  isBrandManager || normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION;
-                const dueCount = canEditMetrics
-                  ? (Array.isArray(orders) ? orders : []).filter((o) => isOrderMetricsDue(o)).length
-                  : 0;
-                return (
-                  <button
-                    type="button"
-                    onClick={() => setActiveLeftNav("analytics")}
-                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "analytics" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
-                  >
-                    <span>Analytic Performa</span>
-                    {dueCount > 0 && (
-                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
-                        {dueCount} Perlu Data
-                      </span>
-                    )}
-                  </button>
-                );
-              })()}
+              <button
+                type="button"
+                onClick={() => setActiveLeftNav("analytics")}
+                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "analytics" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+              >
+                Analytic Performa
+              </button>
 
               <button
                 type="button"
@@ -4120,11 +4122,7 @@ function CreativeFlowApp() {
                 scripts={preProductionScripts}
                 pilarTypes={PILAR_KONTEN_TYPES}
                 formatTypes={FORMAT_KONTEN_TYPES}
-                canEditContentMetrics={
-                  isBrandManager ||
-                  normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
-                }
-                onSaveOrderMetrics={handleSaveOrderMetrics}
+                tiktokProfileCache={tiktokProfileCache}
               />
             )}
 

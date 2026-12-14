@@ -1,15 +1,10 @@
 import React, { useMemo, useState } from "react";
 import {
-  ArrowLeft,
   BarChart3,
   CheckCircle2,
-  ClipboardList,
-  Clock,
   Eye,
   Film,
-  Lock,
   Pause,
-  Pencil,
   Play,
   ShoppingBag,
   TrendingUp,
@@ -317,25 +312,11 @@ export default function AnalyticsPanel({
   scripts = [],
   pilarTypes = [],
   formatTypes = [],
-  canEditContentMetrics = false,
-  onSaveOrderMetrics,
+  tiktokProfileCache = {},
 }) {
-  const [subTab, setSubTab] = useState("summary"); // "summary" | "data"
-  const [rangeFilter, setRangeFilter] = useState("30d"); // "7d" | "30d" | "month" | "all"
+  const [rangeFilter, setRangeFilter] = useState("30d"); // "7d" | "30d" | "90d" | "month" | "all"
   const [accountFilter, setAccountFilter] = useState("Semua");
-
-  const [selectedDataAccount, setSelectedDataAccount] = useState(null);
-  const [editingOrderId, setEditingOrderId] = useState(null);
   const [topVideoDetail, setTopVideoDetail] = useState(null);
-  const [metricsForm, setMetricsForm] = useState({
-    viewsCount: "",
-    likesCount: "",
-    commentsCount: "",
-    sharesCount: "",
-    avgWatchTimeSec: "",
-    completionRatePct: "",
-  });
-  const [isSavingMetrics, setIsSavingMetrics] = useState(false);
 
   const pilarSet = useMemo(
     () => new Set((Array.isArray(pilarTypes) ? pilarTypes : []).map((t) => String(t).trim().toLowerCase())),
@@ -377,10 +358,70 @@ export default function AnalyticsPanel({
       if (!ts) return true;
       if (rangeFilter === "7d") return nowMs - ts <= SEVEN_DAYS_MS;
       if (rangeFilter === "30d") return nowMs - ts <= 30 * 86400000;
+      if (rangeFilter === "90d") return nowMs - ts <= 90 * 86400000;
       if (rangeFilter === "month") return ts >= startOfMonthMs;
       return true;
     });
   }, [orders, tiktokAccounts, accountFilter, rangeFilter]);
+
+  const filteredSyncedVideos = useMemo(() => {
+    const cache = tiktokProfileCache && typeof tiktokProfileCache === "object" ? tiktokProfileCache : {};
+    const now = new Date();
+    const nowMs = now.getTime();
+    const startOfMonthMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    const accLabelMap = new Map();
+    (Array.isArray(tiktokAccounts) ? tiktokAccounts : []).forEach((acc) => {
+      const accName = String(acc?.accountName || acc?.brandName || "").trim();
+      const baseHandle = accName.replace(/^@+/, "").toLowerCase();
+      if (baseHandle) {
+        accLabelMap.set(baseHandle, accName);
+        const customH = String(cache[baseHandle]?.customHandle || "").trim().replace(/^@+/, "").toLowerCase();
+        if (customH) accLabelMap.set(customH, accName);
+      }
+    });
+
+    const items = [];
+    Object.entries(cache).forEach(([cacheKey, docData]) => {
+      const vids = Array.isArray(docData?.videos) ? docData.videos : [];
+      const accountLabel =
+        accLabelMap.get(cacheKey.toLowerCase()) ||
+        `@${String(docData?.customHandle || docData?.username || cacheKey).replace(/^@+/, "")}`;
+
+      if (accountFilter !== "Semua" && accountLabel.toLowerCase() !== accountFilter.toLowerCase()) {
+        return;
+      }
+
+      vids.forEach((v) => {
+        const tsMs = Number(v?.createdAtSec || 0) * 1000;
+        if (rangeFilter !== "all" && tsMs > 0) {
+          if (rangeFilter === "7d" && nowMs - tsMs > SEVEN_DAYS_MS) return;
+          if (rangeFilter === "30d" && nowMs - tsMs > 30 * 86400000) return;
+          if (rangeFilter === "90d" && nowMs - tsMs > 90 * 86400000) return;
+          if (rangeFilter === "month" && tsMs < startOfMonthMs) return;
+        }
+        const views = Number(v?.views || 0);
+        const likes = Number(v?.likes || 0);
+        const comments = Number(v?.comments || 0);
+        const saves = Number(v?.saves || 0);
+        const shares = Number(v?.shares || 0);
+        items.push({
+          ...v,
+          isSyncedVideo: true,
+          accountLabel,
+          views,
+          likes,
+          comments,
+          saves,
+          shares,
+          tsMs,
+          er: views > 0 ? ((likes + comments + shares + saves) / views) * 100 : 0,
+        });
+      });
+    });
+
+    return items;
+  }, [tiktokProfileCache, tiktokAccounts, accountFilter, rangeFilter]);
 
   const summary = useMemo(() => {
     const total = filteredOrders.length;
@@ -393,28 +434,29 @@ export default function AnalyticsPanel({
     const revisionOrders = filteredOrders.filter(
       (o) => String(o?.status || "").trim() === "Revisi" || Boolean(String(o?.revisionNote || "").trim())
     );
-
-    const totalViews = postedOrders.reduce((acc, o) => acc + getOrderViews(o), 0);
-    const avgViews = postedOrders.length > 0 ? Math.round(totalViews / postedOrders.length) : 0;
     const revisionRate = total > 0 ? Math.round((revisionOrders.length / total) * 100) : 0;
 
+    const hasSynced = filteredSyncedVideos.length > 0;
+    const totalViews = hasSynced
+      ? filteredSyncedVideos.reduce((acc, v) => acc + v.views, 0)
+      : postedOrders.reduce((acc, o) => acc + getOrderViews(o), 0);
+    const avgViews = hasSynced
+      ? Math.round(totalViews / filteredSyncedVideos.length)
+      : postedOrders.length > 0
+      ? Math.round(totalViews / postedOrders.length)
+      : 0;
+
     const filledPosted = postedOrders.filter((o) => hasOrderMetricsFilled(o));
-    const avgEr =
-      filledPosted.length > 0
-        ? filledPosted.reduce((sum, o) => sum + calcEngagementRate(o), 0) / filledPosted.length
-        : 0;
-    const avgWatchSec =
-      filledPosted.length > 0
-        ? filledPosted.reduce((sum, o) => sum + Number(o?.avgWatchTimeSec || 0), 0) / filledPosted.length
-        : 0;
-    const avgCompletion =
-      filledPosted.length > 0
-        ? filledPosted.reduce((sum, o) => sum + Number(o?.completionRatePct || 0), 0) / filledPosted.length
-        : 0;
+    const avgEr = hasSynced
+      ? filteredSyncedVideos.reduce((sum, v) => sum + v.er, 0) / filteredSyncedVideos.length
+      : filledPosted.length > 0
+      ? filledPosted.reduce((sum, o) => sum + calcEngagementRate(o), 0) / filledPosted.length
+      : 0;
 
     return {
       total,
       postedCount: postedOrders.length,
+      syncedVideoCount: filteredSyncedVideos.length,
       readyCount: readyOrders.length,
       inProcessCount: inProcessOrders.length,
       revisionCount: revisionOrders.length,
@@ -422,13 +464,29 @@ export default function AnalyticsPanel({
       totalViews,
       avgViews,
       avgEr,
-      avgWatchSec,
-      avgCompletion,
       postedOrders,
     };
-  }, [filteredOrders]);
+  }, [filteredOrders, filteredSyncedVideos]);
 
   const basketComparison = useMemo(() => {
+    if (filteredSyncedVideos.length > 0) {
+      const withArr = filteredSyncedVideos.filter((v) => v.hasYellowBasket === true);
+      const withoutArr = filteredSyncedVideos.filter((v) => v.hasYellowBasket !== true);
+      const calcSynced = (arr) => {
+        const views = arr.reduce((sum, v) => sum + v.views, 0);
+        return {
+          posted: arr.length,
+          totalViews: views,
+          avgViews: arr.length > 0 ? Math.round(views / arr.length) : 0,
+        };
+      };
+      return {
+        withBasket: calcSynced(withArr),
+        withoutBasket: calcSynced(withoutArr),
+        unknownPostedCount: 0,
+      };
+    }
+
     const withBasket = [];
     const withoutBasket = [];
     const unknownBasket = [];
@@ -455,13 +513,18 @@ export default function AnalyticsPanel({
       withoutBasket: calcStats(withoutBasket),
       unknownPostedCount: unknownBasket.filter((o) => isOrderPostedStatus(o)).length,
     };
-  }, [filteredOrders]);
+  }, [filteredOrders, filteredSyncedVideos]);
 
   const topVideos = useMemo(() => {
+    if (filteredSyncedVideos.length > 0) {
+      return [...filteredSyncedVideos]
+        .sort((a, b) => b.views - a.views)
+        .slice(0, 3);
+    }
     return [...summary.postedOrders]
       .sort((a, b) => getOrderViews(b) - getOrderViews(a))
       .slice(0, 3);
-  }, [summary.postedOrders]);
+  }, [filteredSyncedVideos, summary.postedOrders]);
 
   const { pilarStats, formatStats, maxPilarCount, maxFormatCount } = useMemo(() => {
     const pMap = new Map();
@@ -533,7 +596,9 @@ export default function AnalyticsPanel({
       const row = map.get(key);
       if (isOrderPostedStatus(ord)) {
         row.posted += 1;
-        row.views += getOrderViews(ord);
+        if (filteredSyncedVideos.length === 0) {
+          row.views += getOrderViews(ord);
+        }
       } else if (isOrderReadyToPostStatus(ord)) {
         row.ready += 1;
       } else {
@@ -541,8 +606,17 @@ export default function AnalyticsPanel({
       }
     });
 
+    if (filteredSyncedVideos.length > 0) {
+      filteredSyncedVideos.forEach((v) => {
+        const key = String(v.accountLabel || "").toLowerCase();
+        if (map.has(key)) {
+          map.get(key).views += v.views;
+        }
+      });
+    }
+
     return Array.from(map.values()).sort((a, b) => b.views - a.views || b.posted - a.posted);
-  }, [tiktokAccounts, filteredOrders]);
+  }, [tiktokAccounts, filteredOrders, filteredSyncedVideos]);
 
   const teamBreakdown = useMemo(() => {
     const map = new Map();
@@ -581,97 +655,6 @@ export default function AnalyticsPanel({
     return Array.from(map.values()).filter((m) => m.created + m.edited + m.posted > 0 || m.role !== "-");
   }, [teamUsers, filteredOrders]);
 
-  // Data Konten per Akun (semua order Sudah Diposting, tidak dibatasi filter 30d)
-  const dataKontenAccounts = useMemo(() => {
-    const map = new Map();
-    (Array.isArray(tiktokAccounts) ? tiktokAccounts : []).forEach((acc) => {
-      const key = String(acc?.accountName || acc?.brandName || "").trim();
-      if (!key) return;
-      map.set(key.toLowerCase(), {
-        account: key,
-        brand: String(acc?.brandName || key).trim(),
-        logoUrl: String(acc?.logoUrl || acc?.brandLogo || "").trim(),
-        postedOrders: [],
-        filledCount: 0,
-        dueCount: 0,
-      });
-    });
-
-    const getDataPriority = (ord) => {
-      if (isOrderMetricsDue(ord)) return 0; // Perlu Isi Data (>7 Hari) paling atas
-      if (!hasOrderMetricsFilled(ord)) return 1; // Baru diposting (<7 Hari) di tengah
-      return 2; // Sudah diisi data pindah ke bawah
-    };
-
-    const allPosted = (Array.isArray(orders) ? orders : [])
-      .filter((o) => isOrderPostedStatus(o))
-      .sort((a, b) => {
-        const diffPriority = getDataPriority(a) - getDataPriority(b);
-        if (diffPriority !== 0) return diffPriority;
-        return getOrderPostedTimestampMs(b) - getOrderPostedTimestampMs(a);
-      });
-
-    allPosted.forEach((ord) => {
-      const accLabel = resolveOrderAccountKey(ord, tiktokAccounts);
-      const key = accLabel.toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, {
-          account: accLabel,
-          brand: String(ord?.brandCategory || accLabel).trim(),
-          logoUrl: "",
-          postedOrders: [],
-          filledCount: 0,
-          dueCount: 0,
-        });
-      }
-      const entry = map.get(key);
-      entry.postedOrders.push(ord);
-      if (hasOrderMetricsFilled(ord)) entry.filledCount += 1;
-      if (isOrderMetricsDue(ord)) entry.dueCount += 1;
-    });
-
-    return Array.from(map.values());
-  }, [tiktokAccounts, orders]);
-
-  const totalDueDataCount = useMemo(
-    () => dataKontenAccounts.reduce((sum, acc) => sum + acc.dueCount, 0),
-    [dataKontenAccounts]
-  );
-
-  const activeDataAccountObj = useMemo(() => {
-    if (!selectedDataAccount) return null;
-    return (
-      dataKontenAccounts.find(
-        (acc) => acc.account.toLowerCase() === selectedDataAccount.toLowerCase()
-      ) || null
-    );
-  }, [dataKontenAccounts, selectedDataAccount]);
-
-  const openMetricsForm = (ord) => {
-    if (!isOrderMetricsEligible(ord)) return;
-    const targetId = ord?.docId || ord?.id;
-    setEditingOrderId(targetId);
-    setMetricsForm({
-      viewsCount: ord?.viewsCount ? String(ord.viewsCount) : "",
-      likesCount: ord?.likesCount ? String(ord.likesCount) : "",
-      commentsCount: ord?.commentsCount ? String(ord.commentsCount) : "",
-      sharesCount: ord?.sharesCount ? String(ord.sharesCount) : "",
-      avgWatchTimeSec: ord?.avgWatchTimeSec ? String(ord.avgWatchTimeSec) : "",
-      completionRatePct: ord?.completionRatePct ? String(ord.completionRatePct) : "",
-    });
-  };
-
-  const handleSaveMetricsSubmit = async (ord) => {
-    if (!canEditContentMetrics || !isOrderMetricsEligible(ord) || typeof onSaveOrderMetrics !== "function") return;
-    setIsSavingMetrics(true);
-    try {
-      await onSaveOrderMetrics(ord, metricsForm);
-      setEditingOrderId(null);
-    } finally {
-      setIsSavingMetrics(false);
-    }
-  };
-
   const preProdCount = Array.isArray(scripts) ? scripts.length : 0;
 
   return (
@@ -685,90 +668,49 @@ export default function AnalyticsPanel({
               Analytic Performa
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pantau performa views, efektivitas Pilar & Format Konten, Keranjang Kuning, dan input data metrik konten.
+              Pantau performa views realtime dari TikTok, efektivitas Pilar &amp; Format Konten, Keranjang Kuning, dan produktivitas tim.
             </p>
           </div>
 
-          {subTab === "summary" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
-                {[
-                  { id: "7d", label: "7 Hari" },
-                  { id: "30d", label: "30 Hari" },
-                  { id: "month", label: "Bulan Ini" },
-                  { id: "all", label: "Semua" },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setRangeFilter(opt.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      rangeFilter === opt.id
-                        ? "bg-white text-slate-900 shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                value={accountFilter}
-                onChange={(e) => setAccountFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
-              >
-                <option value="Semua">Semua Akun TikTok</option>
-                {accountOptions.map((acc) => (
-                  <option key={acc} value={acc}>{acc}</option>
-                ))}
-              </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
+              {[
+                { id: "7d", label: "7 Hari" },
+                { id: "30d", label: "30 Hari" },
+                { id: "90d", label: "3 Bulan" },
+                { id: "month", label: "Bulan Ini" },
+                { id: "all", label: "Semua" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRangeFilter(opt.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    rangeFilter === opt.id
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
 
-        {/* Sub-tab Switcher */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setSubTab("summary")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-              subTab === "summary"
-                ? "bg-slate-900 text-white shadow-2xs"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            Ringkasan Performa
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSubTab("data");
-              setSelectedDataAccount(null);
-              setEditingOrderId(null);
-            }}
-            className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-              subTab === "data"
-                ? "bg-slate-900 text-white shadow-2xs"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
-            }`}
-          >
-            <ClipboardList className="w-3.5 h-3.5" />
-            <span>Data Konten</span>
-            {totalDueDataCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none">
-                {totalDueDataCount} Perlu Data
-              </span>
-            )}
-          </button>
-
+            <select
+              value={accountFilter}
+              onChange={(e) => setAccountFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+            >
+              <option value="Semua">Semua Akun TikTok</option>
+              {accountOptions.map((acc) => (
+                <option key={acc} value={acc}>{acc}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {subTab === "summary" ? (
-        <>
+      <div className="space-y-4">
           {/* 4 KPI Utama */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
@@ -806,15 +748,14 @@ export default function AnalyticsPanel({
 
             <div className="bg-white rounded-2xl border border-amber-200 p-4 shadow-2xs">
               <div className="flex items-center justify-between text-[11px] font-semibold text-amber-700 uppercase">
-                <span>Retensi & Revisi</span>
-                <Clock className="w-4 h-4 text-amber-600" />
+                <span>Tingkat Revisi</span>
+                <CheckCircle2 className="w-4 h-4 text-amber-600" />
               </div>
               <div className="text-2xl font-bold text-amber-700 mt-1">
-                {summary.avgWatchSec.toFixed(1)}d
-                <span className="text-xs font-semibold text-slate-500 ml-1">({Math.round(summary.avgCompletion)}%)</span>
+                {summary.revisionRate}%
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                Tingkat revisi {summary.revisionRate}% ({summary.revisionCount}/{summary.total})
+                {summary.revisionCount}/{summary.total} order revisi
               </div>
             </div>
           </div>
@@ -889,16 +830,21 @@ export default function AnalyticsPanel({
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900 truncate">{vid.title || vid.id}</p>
                           <p className="text-[11px] text-slate-500 truncate">
-                            {resolveOrderAccountKey(vid, tiktokAccounts)} · {vid.contentType || "-"}
+                            {vid.isSyncedVideo
+                              ? vid.accountLabel
+                              : `${resolveOrderAccountKey(vid, tiktokAccounts)} · ${vid.contentType || "-"}`}
                           </p>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-xs font-extrabold text-sky-700">
-                          {formatCompactNumber(getOrderViews(vid))} views
+                          {formatCompactNumber(vid.isSyncedVideo ? vid.views : getOrderViews(vid))} views
                         </div>
                         <div className="text-[10px] text-slate-500">
                           {(() => {
+                            if (vid.isSyncedVideo) {
+                              return vid.hasYellowBasket ? "Keranjang Kuning" : "Tanpa Keranjang";
+                            }
                             const st = resolveYellowBasketState(vid);
                             if (st === "without") return "Tanpa Keranjang";
                             if (st === "with") return "Keranjang Kuning";
@@ -1080,309 +1026,7 @@ export default function AnalyticsPanel({
               )}
             </div>
           </div>
-        </>
-      ) : !activeDataAccountObj ? (
-        /* TAB DATA KONTEN: KARTU PER AKUN TIKTOK */
-        <div className="space-y-3">
-          {!canEditContentMetrics && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-              Mode <strong>Hanya Lihat</strong> — pengisian & edit data metrik konten hanya dapat dilakukan oleh <strong>Team Produksi</strong> atau <strong>Brand Manager</strong>.
-            </div>
-          )}
-
-          {dataKontenAccounts.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500">
-              Belum ada akun TikTok terdaftar.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {dataKontenAccounts.map((acc) => (
-                <button
-                  key={acc.account}
-                  type="button"
-                  onClick={() => {
-                    setSelectedDataAccount(acc.account);
-                    setEditingOrderId(null);
-                  }}
-                  className="relative text-left bg-white rounded-2xl border border-slate-200 hover:border-sky-400 p-4 shadow-2xs hover:shadow-sm transition cursor-pointer flex flex-col justify-between gap-3"
-                >
-                  {acc.dueCount > 0 && (
-                    <span className="absolute -top-2 right-3 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold shadow-xs border border-white">
-                      {acc.dueCount} Perlu Isi Data (&gt;7 Hari)
-                    </span>
-                  )}
-
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
-                      {acc.logoUrl ? (
-                        <img src={acc.logoUrl} alt={acc.brand} className="w-full h-full object-cover" />
-                      ) : (
-                        "♪"
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-bold text-slate-900 truncate">{acc.account}</div>
-                      <div className="text-xs text-slate-500 truncate">{acc.brand}</div>
-                    </div>
-                  </div>
-
-                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-600">
-                      Data terisi: <strong>{acc.filledCount}/{acc.postedOrders.length}</strong>
-                    </span>
-                    <span className="font-bold text-sky-700">Pilih Postingan →</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        /* TAB DATA KONTEN: DAFTAR POSTINGAN AKUN TERPILIH */
-        <div className="space-y-3">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedDataAccount(null);
-                  setEditingOrderId(null);
-                }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Semua Akun
-              </button>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">{activeDataAccountObj.account}</h3>
-                <p className="text-[11px] text-slate-500">
-                  {activeDataAccountObj.brand} · {activeDataAccountObj.postedOrders.length} video sudah diposting
-                </p>
-              </div>
-            </div>
-            {activeDataAccountObj.dueCount > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-                {activeDataAccountObj.dueCount} konten &gt;7 hari belum diisi datanya
-              </span>
-            )}
-          </div>
-
-          {activeDataAccountObj.postedOrders.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
-              Belum ada video yang berstatus Sudah Diposting pada akun ini.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-              {activeDataAccountObj.postedOrders.map((ord) => {
-                const ordId = ord.docId || ord.id;
-                const isEligible = isOrderMetricsEligible(ord);
-                const isDue = isOrderMetricsDue(ord);
-                const isFilled = hasOrderMetricsFilled(ord);
-                const isEditing = editingOrderId === ordId && isEligible;
-                const postedMs = getOrderPostedTimestampMs(ord);
-                const erVal = calcEngagementRate(ord);
-
-                return (
-                  <div
-                    key={ordId}
-                    className={`bg-white rounded-2xl border p-4 shadow-2xs ${
-                      isDue ? "border-rose-300" : "border-slate-200"
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row gap-3.5 items-start">
-                      {/* Kiri: Kotak Preview Vertikal 9:16 */}
-                      <div className="w-full sm:w-[155px] shrink-0 flex justify-center sm:justify-start">
-                        <CompactVerticalVideoBox
-                          previewUrl={ord.previewUrl}
-                          title={ord.title}
-                          platform={ord.platform || "TikTok"}
-                        />
-                      </div>
-
-                      {/* Kanan: Info Postingan, Metrik 3 Baris & Form Input */}
-                      <div className="flex-1 space-y-2.5 min-w-0 w-full">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="space-y-1 min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
-                                {ord.id}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
-                                {formatDateIdFromMs(postedMs)}
-                              </span>
-                              {isDue ? (
-                                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
-                                  Perlu Isi Data (&gt;7 Hari)
-                                </span>
-                              ) : isFilled ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                                  <CheckCircle2 className="w-3 h-3" /> Terisi
-                                </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
-                                  &lt;7 Hari
-                                </span>
-                              )}
-                            </div>
-                            <h4 className="text-sm font-bold text-slate-900 truncate">{ord.title}</h4>
-                          </div>
-
-                          {canEditContentMetrics && (
-                            <button
-                              type="button"
-                              disabled={!isEligible}
-                              title={!isEligible ? "Data metrik baru bisa diisi setelah video diposting minimal 7 hari" : undefined}
-                              onClick={() => (isEditing ? setEditingOrderId(null) : openMetricsForm(ord))}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition ${
-                                isEligible
-                                  ? "bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
-                                  : "bg-slate-200 text-slate-500 cursor-not-allowed"
-                              }`}
-                            >
-                              {isEligible ? <Pencil className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-                              {!isEligible ? "Terkunci (<7 Hari)" : isEditing ? "Tutup" : isFilled ? "Edit Data" : "Isi Data"}
-                            </button>
-                          )}
-                        </div>
-
-                    {!isEditing && (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 text-xs">
-                        <div className="p-2 rounded-xl bg-slate-50">
-                          <div className="text-[10px] text-slate-500">Views</div>
-                          <div className="font-bold text-slate-900">{formatCompactNumber(getOrderViews(ord))}</div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-slate-50">
-                          <div className="text-[10px] text-slate-500">Like</div>
-                          <div className="font-bold text-slate-900">{formatCompactNumber(ord.likesCount || 0)}</div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-slate-50">
-                          <div className="text-[10px] text-slate-500">Comment</div>
-                          <div className="font-bold text-slate-900">{formatCompactNumber(ord.commentsCount || 0)}</div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-slate-50">
-                          <div className="text-[10px] text-slate-500">Share</div>
-                          <div className="font-bold text-slate-900">{formatCompactNumber(ord.sharesCount || 0)}</div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-slate-50">
-                          <div className="text-[10px] text-slate-500">Avg Watch</div>
-                          <div className="font-bold text-slate-900">{Number(ord.avgWatchTimeSec || 0).toFixed(1)}s</div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-slate-50">
-                          <div className="text-[10px] text-slate-500">Selesai</div>
-                          <div className="font-bold text-slate-900">{Number(ord.completionRatePct || 0)}%</div>
-                        </div>
-                        <div className="col-span-2 sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between">
-                          <span className="text-[10.5px] text-sky-700 font-semibold">Engagement Rate (ER%)</span>
-                          <span className="font-extrabold text-sky-800">{erVal.toFixed(2)}%</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {isEditing && canEditContentMetrics && (
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Views</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={metricsForm.viewsCount}
-                              onChange={(e) => setMetricsForm((p) => ({ ...p, viewsCount: e.target.value }))}
-                              placeholder="0"
-                              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Like</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={metricsForm.likesCount}
-                              onChange={(e) => setMetricsForm((p) => ({ ...p, likesCount: e.target.value }))}
-                              placeholder="0"
-                              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Comment</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={metricsForm.commentsCount}
-                              onChange={(e) => setMetricsForm((p) => ({ ...p, commentsCount: e.target.value }))}
-                              placeholder="0"
-                              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Share</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={metricsForm.sharesCount}
-                              onChange={(e) => setMetricsForm((p) => ({ ...p, sharesCount: e.target.value }))}
-                              placeholder="0"
-                              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1 truncate" title="Waktu Tonton Rata-rata (detik)">
-                              Avg Watch (detik)
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.1"
-                              value={metricsForm.avgWatchTimeSec}
-                              onChange={(e) => setMetricsForm((p) => ({ ...p, avgWatchTimeSec: e.target.value }))}
-                              placeholder="15.5"
-                              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-700 mb-1 truncate" title="Tonton Sampai Selesai (%)">
-                              Selesai (%)
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step="0.1"
-                              value={metricsForm.completionRatePct}
-                              onChange={(e) => setMetricsForm((p) => ({ ...p, completionRatePct: e.target.value }))}
-                              placeholder="42"
-                              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingOrderId(null)}
-                            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 cursor-pointer"
-                          >
-                            Batal
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isSavingMetrics}
-                            onClick={() => handleSaveMetricsSubmit(ord)}
-                            className="px-4 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
-                          >
-                            {isSavingMetrics ? "Menyimpan..." : "Simpan Data Konten"}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+      </div>
 
       {/* MODAL DETAIL TOP VIDEO & DATA KONTEN */}
       {topVideoDetail && (
@@ -1401,10 +1045,17 @@ export default function AnalyticsPanel({
                     {topVideoDetail.id}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
-                    {resolveOrderAccountKey(topVideoDetail, tiktokAccounts)} · {topVideoDetail.contentType || "-"}
+                    {topVideoDetail.isSyncedVideo
+                      ? topVideoDetail.accountLabel
+                      : `${resolveOrderAccountKey(topVideoDetail, tiktokAccounts)} · ${topVideoDetail.contentType || "-"}`}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                    Diposting: {formatDateIdFromMs(getOrderPostedTimestampMs(topVideoDetail))}
+                    Diposting:{" "}
+                    {formatDateIdFromMs(
+                      topVideoDetail.isSyncedVideo
+                        ? topVideoDetail.tsMs
+                        : getOrderPostedTimestampMs(topVideoDetail)
+                    )}
                   </span>
                 </div>
                 <h3 className="text-base font-bold text-slate-900 truncate">{topVideoDetail.title}</h3>
@@ -1419,20 +1070,26 @@ export default function AnalyticsPanel({
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-              <div className="md:col-span-4 flex justify-center">
+              <div className="md:col-span-5 flex justify-center">
                 <CompactVerticalVideoBox
-                  previewUrl={topVideoDetail.previewUrl}
+                  previewUrl={topVideoDetail.playUrl || topVideoDetail.previewUrl || topVideoDetail.tiktokUrl}
                   title={topVideoDetail.title}
                   platform={topVideoDetail.platform || "TikTok"}
+                  size="lg"
                 />
               </div>
 
-              <div className="md:col-span-8 space-y-4">
+              <div className="md:col-span-7 space-y-4">
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
                   <div>
                     <span className="text-slate-500">Opsi Keranjang:</span>{" "}
                     <strong>
                       {(() => {
+                        if (topVideoDetail.isSyncedVideo) {
+                          return topVideoDetail.hasYellowBasket
+                            ? "Dengan Keranjang Kuning"
+                            : "Tanpa Keranjang Kuning";
+                        }
                         const st = resolveYellowBasketState(topVideoDetail);
                         if (st === "without") return "Tanpa Keranjang Kuning";
                         if (st === "with") return "Dengan Keranjang Kuning";
@@ -1440,14 +1097,18 @@ export default function AnalyticsPanel({
                       })()}
                     </strong>
                   </div>
-                  <div>
-                    <span className="text-slate-500">Editor:</span>{" "}
-                    <strong>{topVideoDetail.editorName || topVideoDetail.assignedEditor || "-"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Publisher:</span>{" "}
-                    <strong>{topVideoDetail.postedByName || "-"}</strong>
-                  </div>
+                  {!topVideoDetail.isSyncedVideo && (
+                    <>
+                      <div>
+                        <span className="text-slate-500">Editor:</span>{" "}
+                        <strong>{topVideoDetail.editorName || topVideoDetail.assignedEditor || "-"}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Publisher:</span>{" "}
+                        <strong>{topVideoDetail.postedByName || "-"}</strong>
+                      </div>
+                    </>
+                  )}
                   {topVideoDetail.scheduledCaption && (
                     <div className="pt-1 text-slate-700">
                       <span className="text-slate-500">Caption:</span> {topVideoDetail.scheduledCaption}
@@ -1461,43 +1122,56 @@ export default function AnalyticsPanel({
                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                       <div className="text-[10px] text-slate-500">Views</div>
                       <div className="text-sm font-bold text-slate-900">
-                        {formatCompactNumber(getOrderViews(topVideoDetail))}
+                        {formatCompactNumber(
+                          topVideoDetail.isSyncedVideo
+                            ? topVideoDetail.views
+                            : getOrderViews(topVideoDetail)
+                        )}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                       <div className="text-[10px] text-slate-500">Like</div>
                       <div className="text-sm font-bold text-slate-900">
-                        {formatCompactNumber(topVideoDetail.likesCount || 0)}
+                        {formatCompactNumber(
+                          topVideoDetail.isSyncedVideo
+                            ? topVideoDetail.likes
+                            : topVideoDetail.likesCount || 0
+                        )}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                       <div className="text-[10px] text-slate-500">Comment</div>
                       <div className="text-sm font-bold text-slate-900">
-                        {formatCompactNumber(topVideoDetail.commentsCount || 0)}
+                        {formatCompactNumber(
+                          topVideoDetail.isSyncedVideo
+                            ? topVideoDetail.comments
+                            : topVideoDetail.commentsCount || 0
+                        )}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-[10px] text-slate-500">Save</div>
+                      <div className="text-sm font-bold text-slate-900">
+                        {formatCompactNumber(topVideoDetail.saves || 0)}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                       <div className="text-[10px] text-slate-500">Share</div>
                       <div className="text-sm font-bold text-slate-900">
-                        {formatCompactNumber(topVideoDetail.sharesCount || 0)}
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[10px] text-slate-500">Avg Watch</div>
-                      <div className="text-sm font-bold text-slate-900">
-                        {Number(topVideoDetail.avgWatchTimeSec || 0).toFixed(1)}s
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[10px] text-slate-500">Selesai</div>
-                      <div className="text-sm font-bold text-slate-900">
-                        {Number(topVideoDetail.completionRatePct || 0)}%
+                        {formatCompactNumber(
+                          topVideoDetail.isSyncedVideo
+                            ? topVideoDetail.shares
+                            : topVideoDetail.sharesCount || 0
+                        )}
                       </div>
                     </div>
                     <div className="col-span-2 sm:col-span-3 px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between">
                       <span className="text-xs font-semibold text-sky-800">Engagement Rate (ER%)</span>
                       <span className="text-sm font-extrabold text-sky-900">
-                        {calcEngagementRate(topVideoDetail).toFixed(2)}%
+                        {(topVideoDetail.isSyncedVideo
+                          ? topVideoDetail.er || 0
+                          : calcEngagementRate(topVideoDetail)
+                        ).toFixed(2)}%
                       </span>
                     </div>
                   </div>

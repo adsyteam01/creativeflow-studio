@@ -31,6 +31,29 @@ function normalizeTikwmProfile(infoPayload, username) {
   };
 }
 
+function detectTikwmYellowBasket(v = {}) {
+  if (!v || typeof v !== "object") return false;
+  if (v.is_commerce === true || v.has_yellow_basket === true) return true;
+  if (Array.isArray(v.product_ids) && v.product_ids.length > 0) return true;
+  if (Array.isArray(v.products) && v.products.length > 0) return true;
+  if (v.commerce_info && (v.commerce_info.item_id || v.commerce_info.product_id || v.commerce_info.adv_promotable)) {
+    return true;
+  }
+  const anchorsRaw = v.anchors || v.anchor_info || v.anchors_extras;
+  if (Array.isArray(anchorsRaw)) {
+    return anchorsRaw.some((a) => {
+      const t = Number(a?.type);
+      const kw = String(a?.keyword || a?.title || a?.extra || "").toLowerCase();
+      return t === 35 || t === 33 || kw.includes("shop") || kw.includes("product") || kw.includes("keranjang");
+    });
+  }
+  if (typeof anchorsRaw === "string" && anchorsRaw.trim()) {
+    const s = anchorsRaw.toLowerCase();
+    return s.includes("product") || s.includes("shop") || s.includes("seller") || s.includes("goods");
+  }
+  return false;
+}
+
 function normalizeTikwmVideos(postsPayload, username) {
   const root = postsPayload?.data || postsPayload || {};
   const rawVideos = Array.isArray(root?.videos)
@@ -58,6 +81,7 @@ function normalizeTikwmVideos(postsPayload, username) {
       shares: toNum(v?.share_count ?? v?.stats?.shareCount),
       duration: toNum(v?.duration),
       createdAtSec: toNum(v?.create_time ?? v?.createTime),
+      hasYellowBasket: detectTikwmYellowBasket(v),
     };
   });
 }
@@ -117,7 +141,7 @@ export default async function handler(req, res) {
     }
 
     const postsRes = await fetch(
-      `https://${apiHost}/user/posts?unique_id=${encodeURIComponent(username)}&count=24`,
+      `https://${apiHost}/user/posts?unique_id=${encodeURIComponent(username)}&count=30`,
       { method: "GET", headers }
     );
     const postsJson = await postsRes.json().catch(() => ({}));
