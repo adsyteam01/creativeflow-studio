@@ -780,6 +780,7 @@ function CreativeFlowApp() {
   const [devPreviewRole, setDevPreviewRole] = useState(null);
   const devPreviewRoleRef = useRef(null);
   const [teamUsers, setTeamUsers] = useState([]);
+  const waRoutingMembersRef = useRef([]);
   const [onlinePresenceMap, setOnlinePresenceMap] = useState({});
   const [presenceTick, setPresenceTick] = useState(0);
 
@@ -1371,7 +1372,7 @@ function CreativeFlowApp() {
       await dispatchWorkflowWaNotifications({
         eventType: "posted_completed",
         order: { ...order, status: ORDER_STATUSES.POSTED, isPosted: true },
-        teamMembers: typeof teamUsers !== "undefined" ? teamUsers : [],
+        teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
         actor: typeof currentUser !== "undefined" ? currentUser : {},
         videoUrl: order.videoUrl || order.resultUrl || "",
         postUrl: order.postUrl || order.publishedUrl || "",
@@ -1458,7 +1459,7 @@ function CreativeFlowApp() {
     await dispatchWorkflowWaNotifications({
       eventType: "ready_to_post",
       order: mergedReadyOrder,
-      teamMembers: typeof teamUsers !== "undefined" ? teamUsers : [],
+      teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
       actor: typeof currentUser !== "undefined" ? currentUser : {},
       videoUrl:
         mergedReadyOrder.videoUrl ||
@@ -2814,6 +2815,11 @@ function CreativeFlowApp() {
         (snap) => {
           const isBmViewer = normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.BRAND_MANAGER;
           const myUid = String(currentUser?.uid || currentUser?.id || "").trim();
+          waRoutingMembersRef.current = snap.docs.map((d) => ({
+            id: d.id,
+            docId: d.id,
+            ...(d.data() || {}),
+          }));
           const rows = snap.docs.map((d) => {
             const raw = d.data() || {};
             const isSelf = myUid && (d.id === myUid || raw.uid === myUid);
@@ -3063,7 +3069,7 @@ function CreativeFlowApp() {
           await dispatchWorkflowWaNotifications({
             eventType: "order_created",
             order: createdItem,
-            teamMembers: typeof teamUsers !== "undefined" ? teamUsers : [],
+            teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
             actor: typeof currentUser !== "undefined" ? currentUser : {},
             note: createdItem.brief || "",
             sendFn: sendWorkflowWaViaApi,
@@ -3172,7 +3178,11 @@ function CreativeFlowApp() {
 
       if (waEventType) {
         const mergedOrder = { ...orderObj, ...finalPayload };
-        const membersList = typeof teamUsers !== "undefined" ? teamUsers : [];
+        const membersList = waRoutingMembersRef.current.length
+          ? waRoutingMembersRef.current
+          : typeof teamUsers !== "undefined"
+          ? teamUsers
+          : [];
         const actorObj = typeof currentUser !== "undefined" ? currentUser : {};
         await dispatchWorkflowWaNotifications({
           eventType: waEventType,
