@@ -10,6 +10,7 @@ import {
   Play,
   RefreshCw,
   Share2,
+  ShoppingBag,
   Smartphone,
 } from "lucide-react";
 import { CompactVerticalVideoBox } from "./AnalyticsPanel.jsx";
@@ -351,6 +352,15 @@ export default function TiktokProfilePanel({
                           <Share2 className="w-3 h-3 text-emerald-300 shrink-0" />
                           <span>{formatCompactNumber(vid.shares || 0)}</span>
                         </span>
+                        {vid.hasYellowBasket && (
+                          <span
+                            title="Memakai Keranjang Kuning"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/95 text-slate-950 border border-amber-200 text-[10px] font-extrabold shadow-xs"
+                          >
+                            <ShoppingBag className="w-3 h-3 shrink-0" />
+                            <span>Keranjang</span>
+                          </span>
+                        )}
                       </div>
 
                       <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-center justify-between text-white text-[11px] font-bold">
@@ -487,6 +497,16 @@ export default function TiktokProfilePanel({
                     <span className="text-sm font-bold text-slate-900">
                       {formatCompactNumber(profileVideoDetail.shares || 0)}
                     </span>
+                  </div>
+                  <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-slate-500">Keranjang Kuning</span>
+                    {profileVideoDetail.hasYellowBasket ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold">
+                        <ShoppingBag className="w-3 h-3" /> Pakai Keranjang
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-500">Tanpa Keranjang</span>
+                    )}
                   </div>
                   <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
                     <span className="text-[11px] font-medium text-slate-500">Tanggal Post</span>

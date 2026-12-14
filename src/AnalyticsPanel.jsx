@@ -1162,10 +1162,12 @@ export default function AnalyticsPanel({
             <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
               <div className="md:col-span-5 flex justify-center">
                 <CompactVerticalVideoBox
+                  key={topVideoDetail.id || topVideoDetail.docId || "top"}
                   previewUrl={topVideoDetail.playUrl || topVideoDetail.previewUrl || topVideoDetail.tiktokUrl}
                   title={topVideoDetail.title}
                   platform={topVideoDetail.platform || "TikTok"}
                   size="lg"
+                  autoPlay
                 />
               </div>
 
