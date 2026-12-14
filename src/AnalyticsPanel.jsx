@@ -15,6 +15,8 @@ import {
   TrendingUp,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import { WORKFLOW_ROLES, normalizeWorkflowRole } from "./workflowRules.js";
@@ -62,6 +64,7 @@ function extractGoogleDriveId(url = "") {
 
 export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform = "TikTok" }) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
   const videoRef = React.useRef(null);
   const cleanUrl = String(previewUrl || "").trim();
   const driveId = useMemo(() => extractGoogleDriveId(cleanUrl), [cleanUrl]);
@@ -70,11 +73,21 @@ export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform 
   const togglePlay = () => {
     if (!videoRef.current || !cleanUrl) return;
     if (videoRef.current.paused) {
+      videoRef.current.muted = isMuted;
       videoRef.current.play().catch(() => {});
       setIsPlaying(true);
     } else {
       videoRef.current.pause();
       setIsPlaying(false);
+    }
+  };
+
+  const toggleMute = (e) => {
+    e.stopPropagation();
+    const next = !isMuted;
+    setIsMuted(next);
+    if (videoRef.current) {
+      videoRef.current.muted = next;
     }
   };
 
@@ -110,7 +123,7 @@ export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform 
               <video
                 ref={videoRef}
                 src={cleanUrl}
-                muted
+                muted={isMuted}
                 loop
                 playsInline
                 onClick={togglePlay}
@@ -125,6 +138,14 @@ export function CompactVerticalVideoBox({ previewUrl = "", title = "", platform 
                 }`}
               >
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={toggleMute}
+                title={isMuted ? "Nyalakan suara" : "Matikan suara"}
+                className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-slate-950/70 hover:bg-slate-900 text-white border border-white/25 flex items-center justify-center transition cursor-pointer"
+              >
+                {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
             </>
           )
