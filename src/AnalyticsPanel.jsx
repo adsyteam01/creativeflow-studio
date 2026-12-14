@@ -526,6 +526,19 @@ export default function AnalyticsPanel({
       .slice(0, 3);
   }, [filteredSyncedVideos, summary.postedOrders]);
 
+  const topBasketVideos = useMemo(() => {
+    if (filteredSyncedVideos.length > 0) {
+      return filteredSyncedVideos
+        .filter((v) => v.hasYellowBasket === true)
+        .sort((a, b) => b.views - a.views)
+        .slice(0, 3);
+    }
+    return summary.postedOrders
+      .filter((o) => resolveYellowBasketState(o) === "with")
+      .sort((a, b) => getOrderViews(b) - getOrderViews(a))
+      .slice(0, 3);
+  }, [filteredSyncedVideos, summary.postedOrders]);
+
   const { pilarStats, formatStats, maxPilarCount, maxFormatCount } = useMemo(() => {
     const pMap = new Map();
     const fMap = new Map();
@@ -759,9 +772,9 @@ export default function AnalyticsPanel({
             </div>
           </div>
 
-          {/* Keranjang Kuning vs Tanpa Keranjang + Top 5 Videos */}
+          {/* Keranjang Kuning vs Tanpa Keranjang + Top 3 All + Top 3 Keranjang Kuning */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+            <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-amber-600" />
                 <h3 className="text-sm font-bold text-slate-900">Keranjang Kuning vs Tanpa Keranjang</h3>
@@ -800,13 +813,13 @@ export default function AnalyticsPanel({
               )}
             </div>
 
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-amber-500" />
-                  <h3 className="text-sm font-bold text-slate-900">Top 3 Video Performa Tertinggi</h3>
+            <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+                  <h3 className="text-sm font-bold text-slate-900 truncate">Top 3 Semua Video</h3>
                 </div>
-                <span className="text-[11px] text-slate-400">Klik untuk detail & preview</span>
+                <span className="text-[10.5px] text-slate-400 shrink-0">Klik preview</span>
               </div>
 
               {topVideos.length === 0 ? (
@@ -850,6 +863,53 @@ export default function AnalyticsPanel({
                             return "Belum Ditandai";
                           })()}
                         </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-4 bg-white rounded-2xl border border-amber-200/90 p-4 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShoppingBag className="w-4 h-4 text-amber-600 shrink-0" />
+                  <h3 className="text-sm font-bold text-slate-900 truncate">Top 3 Keranjang Kuning</h3>
+                </div>
+                <span className="text-[10.5px] text-slate-400 shrink-0">Klik preview</span>
+              </div>
+
+              {topBasketVideos.length === 0 ? (
+                <div className="p-6 rounded-xl bg-amber-50/40 border border-dashed border-amber-200 text-center text-xs text-slate-500">
+                  Belum ada video Keranjang Kuning pada filter ini.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {topBasketVideos.map((vid, idx) => (
+                    <button
+                      key={vid.docId || vid.id || idx}
+                      type="button"
+                      onClick={() => setTopVideoDetail(vid)}
+                      className="w-full text-left flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-amber-200/80 hover:border-amber-400 bg-amber-50/40 hover:bg-amber-50 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">{vid.title || vid.id}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {vid.isSyncedVideo
+                              ? vid.accountLabel
+                              : `${resolveOrderAccountKey(vid, tiktokAccounts)} · ${vid.contentType || "-"}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-extrabold text-amber-700">
+                          {formatCompactNumber(vid.isSyncedVideo ? vid.views : getOrderViews(vid))} views
+                        </div>
+                        <div className="text-[10px] text-slate-500">Keranjang Kuning</div>
                       </div>
                     </button>
                   ))}
