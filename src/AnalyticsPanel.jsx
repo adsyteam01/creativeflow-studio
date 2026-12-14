@@ -314,7 +314,7 @@ export default function AnalyticsPanel({
   formatTypes = [],
   tiktokProfileCache = {},
 }) {
-  const [rangeFilter, setRangeFilter] = useState("30d"); // "7d" | "30d" | "90d" | "month" | "all"
+  const [rangeFilter, setRangeFilter] = useState("month"); // "month" | "7d" | "30d" | "all"
   const [accountFilter, setAccountFilter] = useState("Semua");
   const [topVideoDetail, setTopVideoDetail] = useState(null);
 
@@ -675,10 +675,9 @@ export default function AnalyticsPanel({
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
               {[
+                { id: "month", label: "Bulan Ini" },
                 { id: "7d", label: "7 Hari" },
                 { id: "30d", label: "30 Hari" },
-                { id: "90d", label: "3 Bulan" },
-                { id: "month", label: "Bulan Ini" },
                 { id: "all", label: "Semua" },
               ].map((opt) => (
                 <button

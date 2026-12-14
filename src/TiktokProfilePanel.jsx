@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import {
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Heart,
   MessageCircle,
@@ -302,6 +304,7 @@ export default function TiktokProfilePanel({
                         ...vid,
                         accountHandle: activeHandle,
                         brandName: displayName,
+                        videoIndex: idx,
                       })
                     }
                     className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-sky-400 overflow-hidden shadow-2xs hover:shadow-sm transition cursor-pointer flex flex-col"
@@ -375,7 +378,24 @@ export default function TiktokProfilePanel({
       )}
 
       {/* Modal Detail Video Profil TikTok */}
-      {profileVideoDetail && (
+      {profileVideoDetail && (() => {
+        const currentIdx = Number.isInteger(profileVideoDetail.videoIndex)
+          ? profileVideoDetail.videoIndex
+          : videos.findIndex((v) => v.id && v.id === profileVideoDetail.id);
+        const hasPrev = currentIdx > 0;
+        const hasNext = currentIdx >= 0 && currentIdx < videos.length - 1;
+        const goToVideo = (nextIdx) => {
+          const target = videos[nextIdx];
+          if (!target) return;
+          setProfileVideoDetail({
+            ...target,
+            accountHandle: activeHandle,
+            brandName: displayName,
+            videoIndex: nextIdx,
+          });
+        };
+
+        return (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setProfileVideoDetail(null)}
@@ -388,23 +408,47 @@ export default function TiktokProfilePanel({
               <div className="min-w-0">
                 <span className="text-[11px] font-bold text-sky-700">
                   @{profileVideoDetail.accountHandle} · {profileVideoDetail.brandName}
+                  {currentIdx >= 0 ? ` · Video ${currentIdx + 1}/${videos.length}` : ""}
                 </span>
                 <h3 className="text-sm font-bold text-slate-900 mt-0.5">
                   {profileVideoDetail.title || "Video TikTok"}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setProfileVideoDetail(null)}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer shrink-0"
-              >
-                Tutup
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={!hasPrev}
+                  onClick={() => goToVideo(currentIdx - 1)}
+                  title="Video sebelumnya"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sebelumnya</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={() => goToVideo(currentIdx + 1)}
+                  title="Video sesudahnya"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <span className="hidden sm:inline">Sesudahnya</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileVideoDetail(null)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
               <div className="sm:col-span-5 flex justify-center">
                 <CompactVerticalVideoBox
+                  key={profileVideoDetail.id || currentIdx}
                   previewUrl={profileVideoDetail.playUrl || profileVideoDetail.tiktokUrl}
                   title={profileVideoDetail.title}
                   platform="TikTok"
@@ -467,7 +511,8 @@ export default function TiktokProfilePanel({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
