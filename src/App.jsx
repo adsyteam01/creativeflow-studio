@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
@@ -1043,6 +1043,18 @@ function CreativeFlowApp() {
   const [newPriority, setNewPriority] = useState("Normal");
   const [newAssignedEditor, setNewAssignedEditor] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState(null);
+  const [isEditingOrder, setIsEditingOrder] = useState(false);
+  const [isSavingOrderEdit, setIsSavingOrderEdit] = useState(false);
+  const [editOrderForm, setEditOrderForm] = useState({
+    title: "",
+    yellowBasketType: "dengan_keranjang",
+    assignedEditor: "",
+    deadline: "",
+    priority: "Normal",
+    referenceUrl: "",
+    brief: "",
+    rawFootageUrl: "",
+  });
   const [showContentHistory, setShowContentHistory] = useState(false);
   const [showProductivityPanel, setShowProductivityPanel] = useState(false);
   const [productivityRange, setProductivityRange] = useState("30d");
@@ -7250,7 +7262,42 @@ function CreativeFlowApp() {
                           </div>
                           <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedOrder.title}</h3>
                         </div>
-                        <button type="button" onClick={() => setSelectedOrderId(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {Boolean(currentUser) && normalizeWorkflowRole(currentUser?.role) !== WORKFLOW_ROLES.PUBLISHER && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isEditingOrder) {
+                                  setIsEditingOrder(false);
+                                  return;
+                                }
+                                setEditOrderForm({
+                                  title: String(selectedOrder.title || ""),
+                                  yellowBasketType:
+                                    selectedOrder.yellowBasketType === "tanpa_keranjang" || selectedOrder.hasYellowBasket === false
+                                      ? "tanpa_keranjang"
+                                      : "dengan_keranjang",
+                                  assignedEditor: String(selectedOrder.assignedEditor || ""),
+                                  deadline: String(selectedOrder.deadline || ""),
+                                  priority: String(selectedOrder.priority || "Normal"),
+                                  referenceUrl: String(selectedOrder.referenceUrl || ""),
+                                  brief: String(selectedOrder.brief || ""),
+                                  rawFootageUrl: String(selectedOrder.rawFootageUrl || ""),
+                                });
+                                setIsEditingOrder(true);
+                              }}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                isEditingOrder
+                                  ? "bg-slate-200 text-slate-800"
+                                  : "bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200"
+                              }`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              {isEditingOrder ? "Batal Edit" : "Edit Order"}
+                            </button>
+                          )}
+                          <button type="button" onClick={() => { setIsEditingOrder(false); setSelectedOrderId(null); }} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                        </div>
                       </div>
           
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5">
@@ -7259,6 +7306,171 @@ function CreativeFlowApp() {
                         </div>
           
                         <div className="md:col-span-7 space-y-4">
+                          {isEditingOrder && Boolean(currentUser) && normalizeWorkflowRole(currentUser?.role) !== WORKFLOW_ROLES.PUBLISHER ? (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                if (!selectedOrder) return;
+                                const cleanTitle = String(editOrderForm.title || "").trim();
+                                if (!cleanTitle) {
+                                  alert("Judul video tidak boleh kosong.");
+                                  return;
+                                }
+                                setIsSavingOrderEdit(true);
+                                try {
+                                  const isTanpa = editOrderForm.yellowBasketType === "tanpa_keranjang";
+                                  const patch = {
+                                    title: cleanTitle,
+                                    yellowBasketType: isTanpa ? "tanpa_keranjang" : "dengan_keranjang",
+                                    hasYellowBasket: !isTanpa,
+                                    assignedEditor: String(editOrderForm.assignedEditor || "").trim(),
+                                    deadline: String(editOrderForm.deadline || "").trim(),
+                                    priority: String(editOrderForm.priority || "Normal").trim(),
+                                    referenceUrl: String(editOrderForm.referenceUrl || "").trim(),
+                                    brief: String(editOrderForm.brief || "").trim(),
+                                    rawFootageUrl: String(editOrderForm.rawFootageUrl || "").trim(),
+                                    updatedAt: new Date().toISOString(),
+                                  };
+                                  if (!currentUser?.isDevPreview && selectedOrder.docId && typeof db !== "undefined" && db) {
+                                    await updateDoc(doc(db, "orders", selectedOrder.docId), patch);
+                                  }
+                                  setOrders((prev) => {
+                                    const next = (Array.isArray(prev) ? prev : []).map((item) => {
+                                      const match =
+                                        (selectedOrder.docId && item.docId === selectedOrder.docId) ||
+                                        (selectedOrder.id && item.id === selectedOrder.id);
+                                      return match ? { ...item, ...patch } : item;
+                                    });
+                                    try {
+                                      localStorage.setItem("cf_cache_orders_v1", JSON.stringify(next));
+                                    } catch {}
+                                    return next;
+                                  });
+                                  setIsEditingOrder(false);
+                                } catch (err) {
+                                  console.error("Gagal memperbarui order:", err);
+                                  alert(err?.message || "Gagal menyimpan perubahan order.");
+                                } finally {
+                                  setIsSavingOrderEdit(false);
+                                }
+                              }}
+                              className="bg-sky-50/60 p-3.5 rounded-xl border border-sky-200 space-y-2.5 text-xs"
+                            >
+                              <div className="font-bold text-sky-900">Edit Detail Order Video</div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Judul Video</label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={editOrderForm.title}
+                                  onChange={(e) => setEditOrderForm((p) => ({ ...p, title: e.target.value }))}
+                                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                />
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Opsi Keranjang</label>
+                                  <select
+                                    value={editOrderForm.yellowBasketType}
+                                    onChange={(e) => setEditOrderForm((p) => ({ ...p, yellowBasketType: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                  >
+                                    <option value="dengan_keranjang">Dengan Keranjang Kuning</option>
+                                    <option value="tanpa_keranjang">Tanpa Keranjang Kuning</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Video Editor</label>
+                                  <select
+                                    value={editOrderForm.assignedEditor}
+                                    onChange={(e) => setEditOrderForm((p) => ({ ...p, assignedEditor: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                  >
+                                    <option value="">Semua Editor</option>
+                                    {Array.from(
+                                      new Map(
+                                        (Array.isArray(editors) ? editors : [])
+                                          .filter((ed) => ed && (ed.name || ed.fullName || ed.email))
+                                          .map((ed) => {
+                                            const label = String(ed.name || ed.fullName || ed.email).trim();
+                                            return [label.toLowerCase(), { key: ed.id || ed.docId || label, value: label, label }];
+                                          })
+                                      ).values()
+                                    ).map((opt) => (
+                                      <option key={opt.key} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                  </select>
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Deadline</label>
+                                  <input
+                                    type="date"
+                                    value={editOrderForm.deadline}
+                                    onChange={(e) => setEditOrderForm((p) => ({ ...p, deadline: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Prioritas</label>
+                                  <select
+                                    value={editOrderForm.priority}
+                                    onChange={(e) => setEditOrderForm((p) => ({ ...p, priority: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                  >
+                                    <option value="Normal">Normal</option>
+                                    <option value="Tinggi">Tinggi</option>
+                                  </select>
+                                </div>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Link Referensi</label>
+                                <input
+                                  type="text"
+                                  value={editOrderForm.referenceUrl}
+                                  onChange={(e) => setEditOrderForm((p) => ({ ...p, referenceUrl: e.target.value }))}
+                                  placeholder="https://..."
+                                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Brief / Catatan</label>
+                                <textarea
+                                  rows={2}
+                                  value={editOrderForm.brief}
+                                  onChange={(e) => setEditOrderForm((p) => ({ ...p, brief: e.target.value }))}
+                                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Link RAW Footage</label>
+                                <input
+                                  type="text"
+                                  value={editOrderForm.rawFootageUrl}
+                                  onChange={(e) => setEditOrderForm((p) => ({ ...p, rawFootageUrl: e.target.value }))}
+                                  placeholder="https://drive.google.com/..."
+                                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                />
+                              </div>
+                              <div className="flex justify-end gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setIsEditingOrder(false)}
+                                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 cursor-pointer"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="submit"
+                                  disabled={isSavingOrderEdit}
+                                  className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  {isSavingOrderEdit ? "Menyimpan..." : "Simpan Perubahan"}
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
                           <div className="text-xs text-slate-600 space-y-1.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
                             <div><span className="font-semibold text-slate-800">Pemesan:</span> {selectedOrder.requestedBy} ({selectedOrder.requestedByRole})</div>
                             <div><span className="font-semibold text-slate-800">Editor:</span> {selectedOrder.assignedEditor || "-"}</div>
@@ -7287,6 +7499,7 @@ function CreativeFlowApp() {
                               </div>
                             )}
                           </div>
+                          )}
           
                           {/* PANEL AKSI BERDASARKAN ROLE */}
                           {(currentUser?.role === "Video Editor" || Boolean(isEditor)) ? (
