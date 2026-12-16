@@ -312,11 +312,19 @@ export function resolveWorkflowRecipients({
   };
 
   const isPublisherMember = (member = {}) => {
-    if (normalizeWorkflowRole(member?.role) === WORKFLOW_ROLES.PUBLISHER) return true;
+    const primaryRole = normalizeWorkflowRole(member?.role, "");
+    if (primaryRole === WORKFLOW_ROLES.PUBLISHER) return true;
+    if (
+      primaryRole === WORKFLOW_ROLES.BRAND_MANAGER ||
+      primaryRole === WORKFLOW_ROLES.EDITOR ||
+      primaryRole === WORKFLOW_ROLES.PRODUCTION
+    ) {
+      return false;
+    }
     const roleVals = collectRoleValues(member);
     return roleVals.some(
       (r) =>
-        normalizeWorkflowRole(r) === WORKFLOW_ROLES.PUBLISHER ||
+        normalizeWorkflowRole(r, "") === WORKFLOW_ROLES.PUBLISHER ||
         r.includes("publisher") ||
         r === "pub" ||
         r.includes("penerbit") ||
