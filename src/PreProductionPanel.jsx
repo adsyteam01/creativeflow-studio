@@ -23,6 +23,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { downloadShootScriptsPdf } from "./shootPdfExporter.js";
+import AnimatedNumber from "./AnimatedNumber.jsx";
 
 const PILAR_KONTEN_TYPES = [
   "Edukasi",
@@ -219,6 +220,7 @@ export default function PreProductionPanel({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingScriptId, setEditingScriptId] = useState(null);
   const [detailScriptId, setDetailScriptId] = useState(null);
+  const [kpiModalKey, setKpiModalKey] = useState(null); // "pending_bm" | "approved_bm" | null
   const [lightboxImageUrl, setLightboxImageUrl] = useState("");
   const [revisionNoteDraft, setRevisionNoteDraft] = useState("");
   const [showRevisionBox, setShowRevisionBox] = useState(false);
@@ -555,19 +557,41 @@ export default function PreProductionPanel({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
           <div className="text-[11px] font-semibold text-slate-500 uppercase">Draft & Revisi</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{stats.draft}</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1">
+            <AnimatedNumber value={stats.draft} />
+          </div>
         </div>
-        <div className="bg-white rounded-2xl border border-amber-200 p-3.5 shadow-2xs">
-          <div className="text-[11px] font-semibold text-amber-700 uppercase">Menunggu ACC BM</div>
-          <div className="text-2xl font-bold text-amber-700 mt-1">{stats.pendingBm}</div>
-        </div>
-        <div className="bg-white rounded-2xl border border-sky-200 p-3.5 shadow-2xs">
-          <div className="text-[11px] font-semibold text-sky-700 uppercase">Siap Shoot (ACC)</div>
-          <div className="text-2xl font-bold text-sky-700 mt-1">{stats.approvedShoot}</div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setKpiModalKey("pending_bm")}
+          className="text-left bg-white rounded-2xl border border-amber-200 hover:border-amber-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-amber-700 uppercase">Menunggu ACC BM</span>
+            <span className="text-[10px] font-bold text-amber-600">Lihat list →</span>
+          </div>
+          <div className="text-2xl font-bold text-amber-700 mt-1">
+            <AnimatedNumber value={stats.pendingBm} />
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setKpiModalKey("approved_bm")}
+          className="text-left bg-white rounded-2xl border border-sky-200 hover:border-sky-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-sky-700 uppercase">Siap Shoot (ACC)</span>
+            <span className="text-[10px] font-bold text-sky-600">Lihat list →</span>
+          </div>
+          <div className="text-2xl font-bold text-sky-700 mt-1">
+            <AnimatedNumber value={stats.approvedShoot} />
+          </div>
+        </button>
         <div className="bg-white rounded-2xl border border-emerald-200 p-3.5 shadow-2xs">
           <div className="text-[11px] font-semibold text-emerald-700 uppercase">Selesai Take</div>
-          <div className="text-2xl font-bold text-emerald-700 mt-1">{stats.doneTake}</div>
+          <div className="text-2xl font-bold text-emerald-700 mt-1">
+            <AnimatedNumber value={stats.doneTake} />
+          </div>
         </div>
       </div>
 
@@ -1563,6 +1587,98 @@ export default function PreProductionPanel({
           </div>
         </div>
       )}
+
+      {/* Modal Daftar Script KPI (Menunggu ACC BM / Sudah ACC BM) */}
+      {kpiModalKey && (() => {
+        const isPending = kpiModalKey === "pending_bm";
+        const targetStatus = isPending ? SCRIPT_STATUSES.PENDING_BM : SCRIPT_STATUSES.APPROVED_SHOOT;
+        const modalScripts = (Array.isArray(scripts) ? scripts : []).filter(
+          (s) => s?.status === targetStatus
+        );
+        return (
+          <div
+            onClick={() => setKpiModalKey(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl max-h-[82vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                      isPending
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-sky-100 text-sky-800"
+                    }`}
+                  >
+                    {isPending ? "Menunggu ACC BM" : "Sudah ACC BM"}
+                  </span>
+                  <h3 className="text-base font-bold text-slate-900 mt-1">
+                    {isPending
+                      ? `Daftar Script Perlu ACC (${modalScripts.length})`
+                      : `Daftar Script Sudah ACC / Siap Shoot (${modalScripts.length})`}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setKpiModalKey(null)}
+                  className="p-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                {modalScripts.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    {isPending
+                      ? "Tidak ada script yang sedang menunggu ACC Brand Manager."
+                      : "Belum ada script yang sudah di-ACC Brand Manager."}
+                  </div>
+                ) : (
+                  modalScripts.map((s) => {
+                    const sId = s.docId || s.id;
+                    const brandsList =
+                      Array.isArray(s.brands) && s.brands.length > 0
+                        ? s.brands.join(", ")
+                        : s.accountName || s.brand || "-";
+                    return (
+                      <button
+                        key={sId}
+                        type="button"
+                        onClick={() => {
+                          setKpiModalKey(null);
+                          openDetailModal(s);
+                        }}
+                        className="w-full text-left p-3.5 rounded-2xl border border-slate-200 hover:border-sky-400 bg-slate-50/70 hover:bg-sky-50/40 transition cursor-pointer flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-bold text-slate-900 truncate">
+                              {s.title || "Tanpa Judul"}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                            <span className="font-semibold text-slate-700">{brandsList}</span>
+                            {s.shootDate && <span>· Shoot: {s.shootDate}</span>}
+                            {s.location && <span>· Lokasi: {s.location}</span>}
+                            {s.author && <span>· Penulis: {s.author}</span>}
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-sky-700 shrink-0">
+                          Buka →
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Lightbox Zoom Storyboard */}
       {lightboxImageUrl && (
