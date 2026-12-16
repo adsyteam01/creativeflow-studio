@@ -14,6 +14,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { CompactVerticalVideoBox } from "./AnalyticsPanel.jsx";
+import AnimatedNumber from "./AnimatedNumber.jsx";
 
 function formatCompactNumber(num) {
   const n = Number(num || 0);
@@ -231,19 +232,19 @@ export default function TiktokProfilePanel({
                 <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
                   <span>
                     <strong className="text-slate-900">
-                      {formatCompactNumber(prof.following || 0)}
+                      <AnimatedNumber value={prof.following || 0} />
                     </strong>{" "}
                     <span className="text-slate-500">Following</span>
                   </span>
                   <span>
                     <strong className="text-slate-900">
-                      {formatCompactNumber(prof.followers || 0)}
+                      <AnimatedNumber value={prof.followers || 0} />
                     </strong>{" "}
                     <span className="text-slate-500">Followers</span>
                   </span>
                   <span>
                     <strong className="text-slate-900">
-                      {formatCompactNumber(prof.likes || 0)}
+                      <AnimatedNumber value={prof.likes || 0} />
                     </strong>{" "}
                     <span className="text-slate-500">Likes</span>
                   </span>
@@ -329,28 +330,28 @@ export default function TiktokProfilePanel({
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
                         >
                           <Heart className="w-3 h-3 text-rose-400 fill-rose-400 shrink-0" />
-                          <span>{formatCompactNumber(vid.likes || 0)}</span>
+                          <span><AnimatedNumber value={vid.likes || 0} /></span>
                         </span>
                         <span
                           title="Comment"
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
                         >
                           <MessageCircle className="w-3 h-3 text-sky-300 shrink-0" />
-                          <span>{formatCompactNumber(vid.comments || 0)}</span>
+                          <span><AnimatedNumber value={vid.comments || 0} /></span>
                         </span>
                         <span
                           title="Save"
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
                         >
                           <Bookmark className="w-3 h-3 text-amber-300 shrink-0" />
-                          <span>{formatCompactNumber(vid.saves || 0)}</span>
+                          <span><AnimatedNumber value={vid.saves || 0} /></span>
                         </span>
                         <span
                           title="Share"
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-white text-[10px] font-bold shadow-xs"
                         >
                           <Share2 className="w-3 h-3 text-emerald-300 shrink-0" />
-                          <span>{formatCompactNumber(vid.shares || 0)}</span>
+                          <span><AnimatedNumber value={vid.shares || 0} /></span>
                         </span>
                         {vid.hasYellowBasket && (
                           <span
@@ -366,7 +367,7 @@ export default function TiktokProfilePanel({
                       <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-center justify-between text-white text-[11px] font-bold">
                         <span className="inline-flex items-center gap-1">
                           <Play className="w-3 h-3 fill-white" />
-                          {formatCompactNumber(vid.views || 0)}
+                          <AnimatedNumber value={vid.views || 0} />
                         </span>
                         {vid.duration > 0 && (
                           <span className="text-[10px] opacity-90">{vid.duration}s</span>

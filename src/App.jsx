@@ -11,6 +11,7 @@ import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrder
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
 import AnalyticsPanel from "./AnalyticsPanel.jsx";
 import TiktokProfilePanel from "./TiktokProfilePanel.jsx";
+import AnimatedNumber from "./AnimatedNumber.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
   const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
@@ -1008,8 +1009,24 @@ function CreativeFlowApp() {
   const [resetError, setResetError] = useState("");
   const [sendingReset, setSendingReset] = useState(false);
 
-  const [orders, setOrders] = useState([]);
-  const [preProductionScripts, setPreProductionScripts] = useState([]);
+  const [orders, setOrders] = useState(() => {
+    try {
+      const raw = localStorage.getItem("cf_cache_orders_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [preProductionScripts, setPreProductionScripts] = useState(() => {
+    try {
+      const raw = localStorage.getItem("cf_cache_scripts_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua");
   const [platformFilter, setPlatformFilter] = useState("Semua");
@@ -1046,7 +1063,15 @@ function CreativeFlowApp() {
   }, [orders, selectedOrderId]);
   const [isWaModalOpen, setIsWaModalOpen] = useState(false);
   const [waPopoverPos, setWaPopoverPos] = useState({ top: 72, right: 24, width: 380 });
-  const [tiktokProfileCache, setTiktokProfileCache] = useState({});
+  const [tiktokProfileCache, setTiktokProfileCache] = useState(() => {
+    try {
+      const raw = localStorage.getItem("cf_cache_tiktok_profile_v1");
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
   const [tiktokProfileCacheLoaded, setTiktokProfileCacheLoaded] = useState(false);
   const [syncingTiktokAccount, setSyncingTiktokAccount] = useState("");
   const [tiktokSyncError, setTiktokSyncError] = useState("");
@@ -2674,31 +2699,63 @@ function CreativeFlowApp() {
           try {
             if (!user) {
               setCurrentUser(null);
+              try {
+                localStorage.removeItem("cf_cache_user_v1");
+              } catch {}
               return;
             }
-            let profileData = {};
+            let cachedProfile = {};
             try {
-              const snap = await getDoc(doc(db, "teamUsers", user.uid));
-              if (snap.exists()) {
-                profileData = snap.data() || {};
+              const rawUser = localStorage.getItem("cf_cache_user_v1");
+              const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+              if (parsedUser && (parsedUser.uid === user.uid || parsedUser.id === user.uid)) {
+                cachedProfile = parsedUser;
               }
-            } catch (profileErr) {
-              console.warn("Gagal memuat profil teamUsers, lanjut dengan data Auth:", profileErr);
-            }
+            } catch {}
+
             if (!active) return;
             setCurrentUser((prev) => {
               const sameUser = prev && (prev.uid === user.uid || prev.id === user.uid);
               return {
                 ...(sameUser ? prev : {}),
+                ...cachedProfile,
                 id: user.uid,
                 uid: user.uid,
-                ...profileData,
-                email: user.email || profileData.email || (sameUser ? prev.email : "") || "",
-                name: profileData.name || (sameUser ? prev.name : "") || user.displayName || (user.email ? user.email.split("@")[0] : "Pengguna"),
-                role: normalizeTeamRole(profileData.role || (sameUser ? prev.role : ""), "Brand Manager"),
-                whatsapp: profileData.whatsapp || (sameUser ? prev.whatsapp : "") || "",
+                email: user.email || cachedProfile.email || (sameUser ? prev.email : "") || "",
+                name: cachedProfile.name || (sameUser ? prev.name : "") || user.displayName || (user.email ? user.email.split("@")[0] : "Pengguna"),
+                role: normalizeTeamRole(cachedProfile.role || (sameUser ? prev.role : ""), "Brand Manager"),
+                whatsapp: cachedProfile.whatsapp || (sameUser ? prev.whatsapp : "") || "",
               };
             });
+            setAuthLoading(false);
+
+            getDoc(doc(db, "teamUsers", user.uid))
+              .then((snap) => {
+                if (!active || !snap.exists()) return;
+                const profileData = snap.data() || {};
+                try {
+                  localStorage.setItem(
+                    "cf_cache_user_v1",
+                    JSON.stringify({ uid: user.uid, ...profileData })
+                  );
+                } catch {}
+                setCurrentUser((prev) => {
+                  const sameUser = prev && (prev.uid === user.uid || prev.id === user.uid);
+                  return {
+                    ...(sameUser ? prev : {}),
+                    id: user.uid,
+                    uid: user.uid,
+                    ...profileData,
+                    email: user.email || profileData.email || (sameUser ? prev.email : "") || "",
+                    name: profileData.name || (sameUser ? prev.name : "") || user.displayName || (user.email ? user.email.split("@")[0] : "Pengguna"),
+                    role: normalizeTeamRole(profileData.role || (sameUser ? prev.role : ""), "Brand Manager"),
+                    whatsapp: profileData.whatsapp || (sameUser ? prev.whatsapp : "") || "",
+                  };
+                });
+              })
+              .catch((profileErr) => {
+                console.warn("Gagal memuat profil teamUsers, lanjut dengan data Auth:", profileErr);
+              });
           } catch (authErr) {
             console.error("Error saat memproses status autentikasi:", authErr);
             if (active) {
@@ -2761,6 +2818,9 @@ function CreativeFlowApp() {
             return true;
           });
           setOrders(uniqueRows);
+          try {
+            localStorage.setItem("cf_cache_orders_v1", JSON.stringify(uniqueRows));
+          } catch {}
         },
         (err) => {
           console.error("Error memuat orders:", err);
@@ -2876,6 +2936,9 @@ function CreativeFlowApp() {
             .map((d) => ({ docId: d.id, id: d.id, ...d.data() }))
             .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
           setPreProductionScripts(rows);
+          try {
+            localStorage.setItem("cf_cache_scripts_v1", JSON.stringify(rows));
+          } catch {}
         },
         (err) => {
           console.error("Listener preProductionScripts error:", err);
@@ -2896,6 +2959,9 @@ function CreativeFlowApp() {
           });
           setTiktokProfileCache(nextCache);
           setTiktokProfileCacheLoaded(true);
+          try {
+            localStorage.setItem("cf_cache_tiktok_profile_v1", JSON.stringify(nextCache));
+          } catch {}
         },
         (err) => {
           console.error("Listener tiktokProfileCache error:", err);
@@ -5134,7 +5200,9 @@ function CreativeFlowApp() {
                               className={card.cardClass}
                             >
                               <div className={card.labelClass}>{card.title}</div>
-                              <div className={card.valueClass}>{card.count}</div>
+                              <div className={card.valueClass}>
+                                <AnimatedNumber value={card.count} />
+                              </div>
                             </button>
                           ))}
                         </div>

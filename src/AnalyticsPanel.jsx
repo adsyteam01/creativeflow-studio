@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import { WORKFLOW_ROLES, normalizeWorkflowRole } from "./workflowRules.js";
+import AnimatedNumber from "./AnimatedNumber.jsx";
 
 const SEVEN_DAYS_MS = 7 * 86400000;
 
@@ -761,9 +762,11 @@ export default function AnalyticsPanel({
                 <span>Total Order</span>
                 <Film className="w-4 h-4 text-slate-400" />
               </div>
-              <div className="text-2xl font-bold text-slate-900 mt-1">{summary.total}</div>
+              <div className="text-2xl font-bold text-slate-900 mt-1">
+                <AnimatedNumber value={summary.total} />
+              </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                {summary.inProcessCount} proses · {summary.readyCount} siap posting
+                <AnimatedNumber value={summary.inProcessCount} /> proses · <AnimatedNumber value={summary.readyCount} /> siap posting
               </div>
             </div>
 
@@ -772,9 +775,11 @@ export default function AnalyticsPanel({
                 <span>Sudah Diposting</span>
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
               </div>
-              <div className="text-2xl font-bold text-emerald-700 mt-1">{summary.postedCount}</div>
+              <div className="text-2xl font-bold text-emerald-700 mt-1">
+                <AnimatedNumber value={summary.postedCount} />
+              </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                {preProdCount} konsep di Pra-Produksi
+                <AnimatedNumber value={preProdCount} /> konsep di Pra-Produksi
               </div>
             </div>
 
@@ -783,9 +788,11 @@ export default function AnalyticsPanel({
                 <span>Total Views</span>
                 <Eye className="w-4 h-4 text-sky-600" />
               </div>
-              <div className="text-2xl font-bold text-sky-700 mt-1">{formatCompactNumber(summary.totalViews)}</div>
+              <div className="text-2xl font-bold text-sky-700 mt-1">
+                <AnimatedNumber value={summary.totalViews} />
+              </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                Avg {formatCompactNumber(summary.avgViews)} views · ER {summary.avgEr.toFixed(1)}%
+                Avg <AnimatedNumber value={summary.avgViews} /> views · ER <AnimatedNumber value={summary.avgEr} decimals={1} suffix="%" />
               </div>
             </div>
 
@@ -795,10 +802,10 @@ export default function AnalyticsPanel({
                 <CheckCircle2 className="w-4 h-4 text-amber-600" />
               </div>
               <div className="text-2xl font-bold text-amber-700 mt-1">
-                {summary.revisionRate}%
+                <AnimatedNumber value={summary.revisionRate} suffix="%" />
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                {summary.revisionCount}/{summary.total} order revisi
+                <AnimatedNumber value={summary.revisionCount} />/<AnimatedNumber value={summary.total} /> order revisi
               </div>
             </div>
           </div>
@@ -816,11 +823,11 @@ export default function AnalyticsPanel({
                     Dengan Keranjang Kuning
                   </span>
                   <div className="text-xl font-bold text-slate-900 pt-1">
-                    {formatCompactNumber(basketComparison.withBasket.avgViews)}
+                    <AnimatedNumber value={basketComparison.withBasket.avgViews} />
                     <span className="text-[11px] font-medium text-slate-500 ml-1">avg views</span>
                   </div>
                   <div className="text-[11px] text-slate-600">
-                    {basketComparison.withBasket.posted} postingan
+                    <AnimatedNumber value={basketComparison.withBasket.posted} /> postingan
                   </div>
                 </div>
 
@@ -829,11 +836,11 @@ export default function AnalyticsPanel({
                     Tanpa Keranjang Kuning
                   </span>
                   <div className="text-xl font-bold text-slate-900 pt-1">
-                    {formatCompactNumber(basketComparison.withoutBasket.avgViews)}
+                    <AnimatedNumber value={basketComparison.withoutBasket.avgViews} />
                     <span className="text-[11px] font-medium text-slate-500 ml-1">avg views</span>
                   </div>
                   <div className="text-[11px] text-slate-600">
-                    {basketComparison.withoutBasket.posted} postingan
+                    <AnimatedNumber value={basketComparison.withoutBasket.posted} /> postingan
                   </div>
                 </div>
               </div>
@@ -881,7 +888,7 @@ export default function AnalyticsPanel({
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-xs font-extrabold text-sky-700">
-                          {formatCompactNumber(vid.isSyncedVideo ? vid.views : getOrderViews(vid))} views
+                          <AnimatedNumber value={vid.isSyncedVideo ? vid.views : getOrderViews(vid)} suffix=" views" />
                         </div>
                         <div className="text-[10px] text-slate-500">
                           {(() => {
@@ -938,7 +945,7 @@ export default function AnalyticsPanel({
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-xs font-extrabold text-amber-700">
-                          {formatCompactNumber(vid.isSyncedVideo ? vid.views : getOrderViews(vid))} views
+                          <AnimatedNumber value={vid.isSyncedVideo ? vid.views : getOrderViews(vid)} suffix=" views" />
                         </div>
                         <div className="text-[10px] text-slate-500">Keranjang Kuning</div>
                       </div>
@@ -1043,11 +1050,11 @@ export default function AnalyticsPanel({
                             <div className="font-bold text-slate-900">{row.account}</div>
                             <div className="text-[10.5px] text-slate-500">{row.brand}</div>
                           </td>
-                          <td className="py-2 px-2 text-center font-bold text-emerald-700">{row.posted}</td>
-                          <td className="py-2 px-2 text-center font-bold text-sky-700">{row.ready}</td>
-                          <td className="py-2 px-2 text-center font-bold text-amber-700">{row.inProcess}</td>
+                          <td className="py-2 px-2 text-center font-bold text-emerald-700"><AnimatedNumber value={row.posted} /></td>
+                          <td className="py-2 px-2 text-center font-bold text-sky-700"><AnimatedNumber value={row.ready} /></td>
+                          <td className="py-2 px-2 text-center font-bold text-amber-700"><AnimatedNumber value={row.inProcess} /></td>
                           <td className="py-2 pl-2 text-right font-bold text-slate-900">
-                            {formatCompactNumber(row.views)}
+                            <AnimatedNumber value={row.views} />
                           </td>
                         </tr>
                       ))}
