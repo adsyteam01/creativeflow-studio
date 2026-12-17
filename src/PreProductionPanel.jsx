@@ -555,12 +555,19 @@ export default function PreProductionPanel({
 
       {/* 4 KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
-          <div className="text-[11px] font-semibold text-slate-500 uppercase">Draft & Revisi</div>
+        <button
+          type="button"
+          onClick={() => setKpiModalKey("draft_revision")}
+          className="text-left bg-white rounded-2xl border border-slate-200 hover:border-slate-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase">Draft &amp; Revisi</span>
+            <span className="text-[10px] font-bold text-slate-500">Lihat list →</span>
+          </div>
           <div className="text-2xl font-bold text-slate-900 mt-1">
             <AnimatedNumber value={stats.draft} />
           </div>
-        </div>
+        </button>
         <button
           type="button"
           onClick={() => setKpiModalKey("pending_bm")}
@@ -587,12 +594,19 @@ export default function PreProductionPanel({
             <AnimatedNumber value={stats.approvedShoot} />
           </div>
         </button>
-        <div className="bg-white rounded-2xl border border-emerald-200 p-3.5 shadow-2xs">
-          <div className="text-[11px] font-semibold text-emerald-700 uppercase">Selesai Take</div>
+        <button
+          type="button"
+          onClick={() => setKpiModalKey("done_take")}
+          className="text-left bg-white rounded-2xl border border-emerald-200 hover:border-emerald-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-emerald-700 uppercase">Selesai Take</span>
+            <span className="text-[10px] font-bold text-emerald-600">Lihat list →</span>
+          </div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
             <AnimatedNumber value={stats.doneTake} />
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Sub-Tabs */}
@@ -1588,13 +1602,41 @@ export default function PreProductionPanel({
         </div>
       )}
 
-      {/* Modal Daftar Script KPI (Menunggu ACC BM / Sudah ACC BM) */}
+      {/* Modal Daftar Script KPI */}
       {kpiModalKey && (() => {
-        const isPending = kpiModalKey === "pending_bm";
-        const targetStatus = isPending ? SCRIPT_STATUSES.PENDING_BM : SCRIPT_STATUSES.APPROVED_SHOOT;
-        const modalScripts = (Array.isArray(scripts) ? scripts : []).filter(
-          (s) => s?.status === targetStatus
-        );
+        const KPI_MODAL_CFG = {
+          draft_revision: {
+            badge: "Draft & Revisi",
+            badgeClass: "bg-slate-100 text-slate-700",
+            title: "Daftar Script Draft & Revisi",
+            emptyText: "Tidak ada script dalam status Draft atau Revisi.",
+            match: (s) =>
+              s?.status === SCRIPT_STATUSES.DRAFT || s?.status === SCRIPT_STATUSES.REVISION,
+          },
+          pending_bm: {
+            badge: "Menunggu ACC BM",
+            badgeClass: "bg-amber-100 text-amber-800",
+            title: "Daftar Script Perlu ACC",
+            emptyText: "Tidak ada script yang sedang menunggu ACC Brand Manager.",
+            match: (s) => s?.status === SCRIPT_STATUSES.PENDING_BM,
+          },
+          approved_bm: {
+            badge: "Sudah ACC BM",
+            badgeClass: "bg-sky-100 text-sky-800",
+            title: "Daftar Script Sudah ACC / Siap Shoot",
+            emptyText: "Belum ada script yang sudah di-ACC Brand Manager.",
+            match: (s) => s?.status === SCRIPT_STATUSES.APPROVED_SHOOT,
+          },
+          done_take: {
+            badge: "Selesai Take",
+            badgeClass: "bg-emerald-100 text-emerald-800",
+            title: "Daftar Script Selesai Take",
+            emptyText: "Belum ada script yang berstatus Selesai Take.",
+            match: (s) => s?.status === SCRIPT_STATUSES.DONE_TAKE,
+          },
+        };
+        const cfg = KPI_MODAL_CFG[kpiModalKey] || KPI_MODAL_CFG.pending_bm;
+        const modalScripts = (Array.isArray(scripts) ? scripts : []).filter(cfg.match);
         return (
           <div
             onClick={() => setKpiModalKey(null)}
@@ -1607,18 +1649,12 @@ export default function PreProductionPanel({
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
                 <div>
                   <span
-                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                      isPending
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-sky-100 text-sky-800"
-                    }`}
+                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${cfg.badgeClass}`}
                   >
-                    {isPending ? "Menunggu ACC BM" : "Sudah ACC BM"}
+                    {cfg.badge}
                   </span>
                   <h3 className="text-base font-bold text-slate-900 mt-1">
-                    {isPending
-                      ? `Daftar Script Perlu ACC (${modalScripts.length})`
-                      : `Daftar Script Sudah ACC / Siap Shoot (${modalScripts.length})`}
+                    {cfg.title} ({modalScripts.length})
                   </h3>
                 </div>
                 <button
@@ -1633,9 +1669,7 @@ export default function PreProductionPanel({
               <div className="flex-1 overflow-y-auto p-4 space-y-2">
                 {modalScripts.length === 0 ? (
                   <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                    {isPending
-                      ? "Tidak ada script yang sedang menunggu ACC Brand Manager."
-                      : "Belum ada script yang sudah di-ACC Brand Manager."}
+                    {cfg.emptyText}
                   </div>
                 ) : (
                   modalScripts.map((s) => {

@@ -11,6 +11,7 @@ import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrder
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
 import AnalyticsPanel from "./AnalyticsPanel.jsx";
 import TiktokProfilePanel from "./TiktokProfilePanel.jsx";
+import TiktokGrowthPanel from "./TiktokGrowthPanel.jsx";
 import AnimatedNumber from "./AnimatedNumber.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
@@ -791,6 +792,7 @@ function CreativeFlowApp() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState("login");
   const [devPreviewRole, setDevPreviewRole] = useState(null);
+  const [devPreviewUseRealtime, setDevPreviewUseRealtime] = useState(true);
   const devPreviewRoleRef = useRef(null);
   const [teamUsers, setTeamUsers] = useState([]);
   const waRoutingMembersRef = useRef([]);
@@ -1698,7 +1700,7 @@ function CreativeFlowApp() {
     devPreviewRoleRef.current = role;
     setDevPreviewRole(role);
     setCurrentUser(getDevPreviewUser(role));
-    if (!isAlreadyInPreview) {
+    if (!isAlreadyInPreview && !devPreviewUseRealtime) {
       setTeamUsers(DEV_PREVIEW_TEAM_USERS);
       setTiktokAccounts(DEV_PREVIEW_TIKTOK_ACCOUNTS);
       setOrders(createDevPreviewOrders());
@@ -2806,7 +2808,7 @@ function CreativeFlowApp() {
   }, [currentUser]);
 
   useEffect(() => {
-    if (!currentUser || (import.meta.env.DEV && currentUser?.isDevPreview)) return;
+    if (!currentUser || (import.meta.env.DEV && currentUser?.isDevPreview && !devPreviewUseRealtime)) return;
     let unsubOrders = null;
     let unsubTiktok = null;
 
@@ -2992,7 +2994,7 @@ function CreativeFlowApp() {
       if (typeof unsubScripts === "function") unsubScripts();
       if (typeof unsubProfileCache === "function") unsubProfileCache();
     };
-  }, [currentUser]);
+  }, [currentUser, devPreviewUseRealtime]);
 
   const handleSyncTiktokProfile = async (accountObj, { forceFull = true, isAuto = false } = {}) => {
     const rawHandle = String(
@@ -3003,6 +3005,19 @@ function CreativeFlowApp() {
     if (!rawHandle) return null;
     const cacheKey = rawHandle.toLowerCase();
     const existing = tiktokProfileCache[cacheKey] || {};
+    const shiftedNow = new Date(Date.now() + 7 * 3600000);
+    const todayWibKey = `${shiftedNow.getUTCFullYear()}-${String(
+      shiftedNow.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(shiftedNow.getUTCDate()).padStart(2, "0")}`;
+    const prevManualCount =
+      existing?.manualSyncDate === todayWibKey ? Number(existing?.manualSyncCount || 0) : 0;
+    if (!isAuto && prevManualCount >= 2) {
+      setTiktokSyncError(
+        `Batas sync manual untuk @${rawHandle} hari ini sudah mencapai maksimal (2/2).`
+      );
+      return null;
+    }
+
     const targetHandle = String(existing?.customHandle || rawHandle)
       .trim()
       .replace(/^@+/, "");
@@ -3044,16 +3059,35 @@ function CreativeFlowApp() {
         .sort((a, b) => Number(b?.createdAtSec || 0) - Number(a?.createdAtSec || 0))
         .slice(0, 500);
 
+      const prevHistory = Array.isArray(existing?.growthHistory) ? existing.growthHistory : [];
+      const historyMap = new Map();
+      prevHistory.forEach((h) => {
+        if (h && h.date) historyMap.set(String(h.date), h);
+      });
+      historyMap.set(todayWibKey, {
+        date: todayWibKey,
+        followers: Number(mergedProfile?.followers || 0),
+        likes: Number(mergedProfile?.likes || 0),
+        videoCount: mergedVideos.length,
+        totalViews: mergedVideos.reduce((sum, v) => sum + Number(v?.views || 0), 0),
+      });
+      const mergedHistory = Array.from(historyMap.values())
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .slice(-90);
+
       const nextDoc = {
         ...existing,
         username: targetHandle,
         profile: mergedProfile,
         videos: mergedVideos,
+        growthHistory: mergedHistory,
         lastSyncedAtMs: nowMs,
         lastProfileSyncedAtMs: shouldFetchFull
           ? nowMs
           : Number(existing?.lastProfileSyncedAtMs || nowMs),
         lastSyncedSlot: slot || existing?.lastSyncedSlot || "",
+        manualSyncDate: isAuto ? existing?.manualSyncDate || todayWibKey : todayWibKey,
+        manualSyncCount: isAuto ? prevManualCount : prevManualCount + 1,
       };
 
       setTiktokProfileCache((prev) => ({
@@ -4049,6 +4083,14 @@ function CreativeFlowApp() {
 
               <button
                 type="button"
+                onClick={() => setActiveLeftNav("tiktok_growth")}
+                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "tiktok_growth" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+              >
+                TikTok Account Growth
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveLeftNav("tiktok_profile")}
                 className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "tiktok_profile" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
               >
@@ -4200,6 +4242,13 @@ function CreativeFlowApp() {
                 scripts={preProductionScripts}
                 pilarTypes={PILAR_KONTEN_TYPES}
                 formatTypes={FORMAT_KONTEN_TYPES}
+                tiktokProfileCache={tiktokProfileCache}
+              />
+            )}
+
+            {activeLeftNav === "tiktok_growth" && (
+              <TiktokGrowthPanel
+                tiktokAccounts={tiktokAccounts}
                 tiktokProfileCache={tiktokProfileCache}
               />
             )}
@@ -8700,7 +8749,7 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
+        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" || activeLeftNav === "tiktok_growth" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
           <div className="w-full h-full flex flex-col gap-2.5 min-h-0">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>

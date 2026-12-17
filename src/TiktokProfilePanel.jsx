@@ -83,6 +83,18 @@ export default function TiktokProfilePanel({
   const displayName =
     prof.nickname || activeItem?.acc?.brandName || activeItem?.rawName || "-";
 
+  const todayWibKey = (() => {
+    const shifted = new Date(Date.now() + 7 * 3600000);
+    const y = shifted.getUTCFullYear();
+    const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(shifted.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  })();
+  const todayManualSyncCount =
+    cached?.manualSyncDate === todayWibKey ? Number(cached?.manualSyncCount || 0) : 0;
+  const maxManualSyncPerDay = 2;
+  const isManualSyncLimitReached = todayManualSyncCount >= maxManualSyncPerDay;
+
   const handleSaveHandleSubmit = async (e) => {
     e.preventDefault();
     if (!activeItem || typeof onSaveCustomHandle !== "function") return;
@@ -265,12 +277,25 @@ export default function TiktokProfilePanel({
               {canManageSync && (
                 <button
                   type="button"
-                  disabled={isSyncing || typeof onSyncTiktokProfile !== "function"}
+                  disabled={
+                    isSyncing ||
+                    isManualSyncLimitReached ||
+                    typeof onSyncTiktokProfile !== "function"
+                  }
+                  title={
+                    isManualSyncLimitReached
+                      ? "Maksimal 2x sync manual per akun dalam sehari"
+                      : `Sisa sync manual hari ini: ${maxManualSyncPerDay - todayManualSyncCount}x`
+                  }
                   onClick={() => onSyncTiktokProfile(activeItem.acc, { forceFull: true })}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-                  {isSyncing ? "Menyinkronkan..." : "Sync Sekarang"}
+                  {isSyncing
+                    ? "Menyinkronkan..."
+                    : isManualSyncLimitReached
+                    ? `Batas Sync (${todayManualSyncCount}/${maxManualSyncPerDay})`
+                    : `Sync Sekarang (${todayManualSyncCount}/${maxManualSyncPerDay})`}
                 </button>
               )}
               <a
