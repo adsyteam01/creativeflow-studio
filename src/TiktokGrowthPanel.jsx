@@ -30,152 +30,241 @@ function formatShortDate(isoDate) {
   return `${parts[2]}/${parts[1]}`;
 }
 
-function GrowthAreaChart({ points = [], color = "#0284c7", unitLabel = "" }) {
+function formatDayNumber(isoDate) {
+  const parts = String(isoDate || "").split("-");
+  if (parts.length !== 3) return isoDate || "-";
+  return String(Number(parts[2]));
+}
+
+function MultiGrowthChart({
+  dailyPoints = [],
+  visibleSeries = { views: true, followers: true, likes: true },
+}) {
   const [hoverIdx, setHoverIdx] = useState(null);
 
-  if (!Array.isArray(points) || points.length === 0) {
+  if (!Array.isArray(dailyPoints) || dailyPoints.length === 0) {
     return (
-      <div className="h-[150px] rounded-xl bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
-        Belum ada data grafik untuk periode ini.
+      <div className="h-[175px] rounded-xl bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
+        Belum ada data harian untuk periode ini.
       </div>
     );
   }
 
-  const width = 420;
-  const height = 150;
-  const padL = 12;
-  const padR = 12;
-  const padT = 18;
-  const padB = 24;
+  const width = 460;
+  const height = 170;
+  const padL = 38;
+  const padR = 14;
+  const padT = 16;
+  const padB = 26;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  const vals = points.map((p) => Number(p.value || 0));
-  const minVal = Math.min(...vals);
-  const maxVal = Math.max(...vals);
-  const span = maxVal - minVal;
+  const seriesConfigs = [
+    { key: "views", label: "Views", color: "#059669" },
+    { key: "followers", label: "Followers", color: "#0284c7" },
+    { key: "likes", label: "Likes", color: "#e11d48" },
+  ].filter((cfg) => visibleSeries[cfg.key]);
 
-  const coords = points.map((p, idx) => {
-    const x =
-      points.length === 1
-        ? padL + plotW / 2
-        : padL + (idx / (points.length - 1)) * plotW;
-    const normY = span === 0 ? 0.5 : (Number(p.value || 0) - minVal) / span;
-    const y = padT + plotH - normY * plotH;
-    return { x, y, ...p };
+  const allVals = [];
+  seriesConfigs.forEach((cfg) => {
+    dailyPoints.forEach((p) => {
+      allVals.push(Number(p[cfg.key] || 0));
+    });
+  });
+  const globalMax = Math.max(1, ...allVals);
+
+  const coordsBySeries = seriesConfigs.map((cfg) => {
+    const coords = dailyPoints.map((p, idx) => {
+      const x =
+        dailyPoints.length === 1
+          ? padL + plotW / 2
+          : padL + (idx / (dailyPoints.length - 1)) * plotW;
+      const val = Number(p[cfg.key] || 0);
+      const normY = Math.max(0, Math.min(1, val / globalMax));
+      const y = padT + plotH - normY * plotH;
+      return { x, y, val, date: p.date };
+    });
+
+    const linePath = coords
+      .map((c, idx) => `${idx === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+      .join(" ");
+
+    return { ...cfg, coords, linePath };
   });
 
-  const linePath = coords
-    .map((c, idx) => `${idx === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
-    .join(" ");
+  const activeIdx =
+    hoverIdx !== null && dailyPoints[hoverIdx] ? hoverIdx : dailyPoints.length - 1;
+  const activePoint = dailyPoints[activeIdx];
 
-  const areaPath =
-    coords.length > 1
-      ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
-      : "";
-
-  const activePoint =
-    hoverIdx !== null && coords[hoverIdx] ? coords[hoverIdx] : coords[coords.length - 1];
-  const gradId = `grad-${color.replace(/[^a-zA-Z0-9]/g, "")}`;
+  // X-axis tick indices (start, middle, end, or every few days)
+  const xTickIndices =
+    dailyPoints.length <= 7
+      ? dailyPoints.map((_, i) => i)
+      : Array.from(
+          new Set([
+            0,
+            Math.floor((dailyPoints.length - 1) * 0.25),
+            Math.floor((dailyPoints.length - 1) * 0.5),
+            Math.floor((dailyPoints.length - 1) * 0.75),
+            dailyPoints.length - 1,
+          ])
+        );
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-[11px] px-1">
-        <span className="text-slate-500">
-          {activePoint ? `Tanggal: ${formatShortDate(activePoint.label)}` : ""}
-        </span>
-        <span className="font-bold text-slate-900">
-          {activePoint ? `${formatCompact(activePoint.value)} ${unitLabel}` : ""}
-        </span>
-      </div>
+    <div className="space-y-2">
+      {/* Detail Keterangan Harian */}
+      {activePoint && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px]">
+          <span className="font-bold text-slate-700">
+            Tanggal {formatShortDate(activePoint.date)}
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {visibleSeries.views && (
+              <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                {formatCompact(activePoint.views)} views
+              </span>
+            )}
+            {visibleSeries.followers && (
+              <span className="inline-flex items-center gap-1 font-bold text-sky-700">
+                <span className="w-2 h-2 rounded-full bg-sky-600" />
+                {formatCompact(activePoint.followers)} followers
+              </span>
+            )}
+            {visibleSeries.likes && (
+              <span className="inline-flex items-center gap-1 font-bold text-rose-700">
+                <span className="w-2 h-2 rounded-full bg-rose-600" />
+                {formatCompact(activePoint.likes)} likes
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-[150px] overflow-visible select-none"
+        className="w-full h-[170px] overflow-visible select-none"
         onMouseLeave={() => setHoverIdx(null)}
       >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.26" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-
         {[0, 0.5, 1].map((ratio) => {
           const gy = padT + plotH * ratio;
+          const labelVal = Math.round(globalMax * (1 - ratio));
           return (
-            <line
-              key={ratio}
-              x1={padL}
-              y1={gy}
-              x2={width - padR}
-              y2={gy}
-              stroke="#e2e8f0"
-              strokeDasharray="3 3"
-              strokeWidth="1"
-            />
-          );
-        })}
-
-        {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
-        {coords.length > 1 && (
-          <path
-            d={linePath}
-            fill="none"
-            stroke={color}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        )}
-
-        {coords.map((c, idx) => {
-          const isHovered = hoverIdx === idx || (hoverIdx === null && idx === coords.length - 1);
-          return (
-            <g key={c.label || idx}>
-              <circle
-                cx={c.x}
-                cy={c.y}
-                r={isHovered ? 4.5 : 2.8}
-                fill={isHovered ? "#0f172a" : color}
-                stroke="#ffffff"
-                strokeWidth="1.5"
+            <g key={ratio}>
+              <line
+                x1={padL}
+                y1={gy}
+                x2={width - padR}
+                y2={gy}
+                stroke="#e2e8f0"
+                strokeDasharray="3 3"
+                strokeWidth="1"
               />
-              <circle
-                cx={c.x}
-                cy={c.y}
-                r={12}
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoverIdx(idx)}
-              />
+              <text
+                x={padL - 5}
+                y={gy + 3}
+                textAnchor="end"
+                fontSize="9"
+                fill="#94a3b8"
+              >
+                {formatCompact(labelVal)}
+              </text>
             </g>
           );
         })}
 
-        {coords.length >= 1 && (
-          <>
-            <text
-              x={coords[0].x}
-              y={height - 4}
-              textAnchor={coords.length === 1 ? "middle" : "start"}
-              fontSize="10"
-              fill="#64748b"
-            >
-              {formatShortDate(coords[0].label)}
-            </text>
-            {coords.length > 1 && (
-              <text
-                x={coords[coords.length - 1].x}
-                y={height - 4}
-                textAnchor="end"
-                fontSize="10"
-                fill="#64748b"
-              >
-                {formatShortDate(coords[coords.length - 1].label)}
-              </text>
-            )}
-          </>
+        {/* Vertical guide line on hovered day */}
+        {dailyPoints[activeIdx] && (
+          <line
+            x1={
+              dailyPoints.length === 1
+                ? padL + plotW / 2
+                : padL + (activeIdx / (dailyPoints.length - 1)) * plotW
+            }
+            y1={padT}
+            x2={
+              dailyPoints.length === 1
+                ? padL + plotW / 2
+                : padL + (activeIdx / (dailyPoints.length - 1)) * plotW
+            }
+            y2={padT + plotH}
+            stroke="#cbd5e1"
+            strokeDasharray="2 2"
+            strokeWidth="1"
+          />
         )}
+
+        {coordsBySeries.map((s) => (
+          <g key={s.key}>
+            {s.coords.length > 1 && (
+              <path
+                d={s.linePath}
+                fill="none"
+                stroke={s.color}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+            {s.coords.map((c, idx) => {
+              const isActive = idx === activeIdx;
+              return (
+                <circle
+                  key={`${s.key}-${c.date}`}
+                  cx={c.x}
+                  cy={c.y}
+                  r={isActive ? 4 : 2.3}
+                  fill={isActive ? "#0f172a" : s.color}
+                  stroke="#ffffff"
+                  strokeWidth="1.2"
+                />
+              );
+            })}
+          </g>
+        ))}
+
+        {/* Invisible hover columns per day */}
+        {dailyPoints.map((p, idx) => {
+          const x =
+            dailyPoints.length === 1
+              ? padL + plotW / 2
+              : padL + (idx / (dailyPoints.length - 1)) * plotW;
+          const colW = dailyPoints.length <= 1 ? plotW : plotW / (dailyPoints.length - 1);
+          return (
+            <rect
+              key={`hover-${p.date}`}
+              x={Math.max(0, x - colW / 2)}
+              y={0}
+              width={colW}
+              height={height}
+              fill="transparent"
+              className="cursor-pointer"
+              onMouseEnter={() => setHoverIdx(idx)}
+            />
+          );
+        })}
+
+        {xTickIndices.map((idx) => {
+          const p = dailyPoints[idx];
+          if (!p) return null;
+          const x =
+            dailyPoints.length === 1
+              ? padL + plotW / 2
+              : padL + (idx / (dailyPoints.length - 1)) * plotW;
+          return (
+            <text
+              key={`tick-${p.date}`}
+              x={x}
+              y={height - 5}
+              textAnchor="middle"
+              fontSize="10"
+              fill={idx === activeIdx ? "#0f172a" : "#64748b"}
+              fontWeight={idx === activeIdx ? "700" : "400"}
+            >
+              Tgl {formatDayNumber(p.date)}
+            </text>
+          );
+        })}
       </svg>
     </div>
   );
@@ -185,19 +274,37 @@ export default function TiktokGrowthPanel({
   tiktokAccounts = [],
   tiktokProfileCache = {},
 }) {
-  const [metric, setMetric] = useState("views"); // "views" | "followers" | "likes"
-  const [range, setRange] = useState("30d"); // "month" | "30d" | "90d" | "all"
+  const [range, setRange] = useState("month"); // "month" | "30d" | "90d" | "all"
+  const [visibleSeries, setVisibleSeries] = useState({
+    views: true,
+    followers: true,
+    likes: true,
+  });
+
+  const toggleSeries = (key) => {
+    setVisibleSeries((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (!next.views && !next.followers && !next.likes) return prev;
+      return next;
+    });
+  };
 
   const accountCards = useMemo(() => {
     const now = new Date();
-    const nowMs = now.getTime();
-    const startOfMonthMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const wibNowMs = now.getTime() + 7 * 3600000;
+    const wibNow = new Date(wibNowMs);
+    const startOfMonthMs =
+      Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), 1) - 7 * 3600000;
+    const startOfPrevMonthMs =
+      Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth() - 1, 1) - 7 * 3600000;
+    const todayWibKey = toWibDateKey(now.getTime());
 
     const inRange = (ms) => {
-      if (range === "all" || !ms) return true;
+      if (!ms) return true;
       if (range === "month") return ms >= startOfMonthMs;
-      if (range === "30d") return nowMs - ms <= 30 * 86400000;
-      if (range === "90d") return nowMs - ms <= 90 * 86400000;
+      if (range === "7d") return now.getTime() - ms <= 7 * 86400000;
+      if (range === "30d") return now.getTime() - ms <= 30 * 86400000;
+      if (range === "prev_month") return ms >= startOfPrevMonthMs && ms < startOfMonthMs;
       return true;
     };
 
@@ -212,69 +319,103 @@ export default function TiktokGrowthPanel({
         const videos = Array.isArray(cached?.videos) ? cached.videos : [];
         const history = Array.isArray(cached?.growthHistory) ? cached.growthHistory : [];
 
-        // Build Views cumulative curve from synced videos in range
-        const dailyViewsMap = new Map();
+        // 1. Total Views & Uploaded Content Count strictly within the selected filter range
         let totalRangeViews = 0;
+        let rangeVideoCount = 0;
         videos.forEach((v) => {
           const tsMs = Number(v?.createdAtSec || 0) * 1000;
           if (!tsMs || !inRange(tsMs)) return;
-          const dateKey = toWibDateKey(tsMs);
-          const vViews = Number(v?.views || 0);
-          totalRangeViews += vViews;
-          dailyViewsMap.set(dateKey, (dailyViewsMap.get(dateKey) || 0) + vViews);
+          totalRangeViews += Number(v?.views || 0);
+          rangeVideoCount += 1;
         });
 
-        const sortedViewDates = Array.from(dailyViewsMap.keys()).sort();
-        let runningViews = 0;
-        const viewsSeries = sortedViewDates.map((d) => {
-          runningViews += dailyViewsMap.get(d) || 0;
-          return { label: d, value: runningViews };
+        // 2. Daily Snapshots (Views scoped to filter, Followers, Likes) from growthHistory
+        const snapshotMap = new Map();
+        history.forEach((h) => {
+          if (!h?.date) return;
+          const ms = Date.parse(`${h.date}T00:00:00+07:00`);
+          if (Number.isFinite(ms) && !inRange(ms)) return;
+          const scopedViews =
+            range === "month"
+              ? h?.monthViews !== undefined
+                ? Number(h.monthViews)
+                : totalRangeViews
+              : totalRangeViews;
+          snapshotMap.set(String(h.date), {
+            views: scopedViews,
+            followers: Number(h.followers || 0),
+            likes: Number(h.likes || 0),
+          });
         });
 
-        // Build Followers & Likes curves from growthHistory snapshots
-        const filteredHistory = history
-          .filter((h) => {
-            if (!h?.date) return false;
-            const ms = Date.parse(`${h.date}T00:00:00+07:00`);
-            return Number.isFinite(ms) ? inRange(ms) : true;
-          })
-          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        if (cached?.lastSyncedAtMs && !snapshotMap.has(todayWibKey) && range !== "prev_month") {
+          snapshotMap.set(todayWibKey, {
+            views: totalRangeViews,
+            followers: Number(prof.followers || 0),
+            likes: Number(prof.likes || 0),
+          });
+        }
 
-        const effectiveHistory =
-          filteredHistory.length > 0
-            ? filteredHistory
-            : cached?.lastSyncedAtMs
-            ? [
-                {
-                  date: toWibDateKey(cached.lastSyncedAtMs),
-                  followers: Number(prof.followers || 0),
-                  likes: Number(prof.likes || 0),
-                },
-              ]
-            : [];
+        // 3. Build continuous daily axis for Bulan Ini, 7 Hari, 30 Hari, and Bulan Lalu
+        let dateKeys = [];
+        if (range === "month") {
+          const daysSoFar = wibNow.getUTCDate();
+          const ym = `${wibNow.getUTCFullYear()}-${String(wibNow.getUTCMonth() + 1).padStart(
+            2,
+            "0"
+          )}`;
+          for (let d = 1; d <= daysSoFar; d += 1) {
+            dateKeys.push(`${ym}-${String(d).padStart(2, "0")}`);
+          }
+        } else if (range === "7d" || range === "30d") {
+          const spanDays = range === "7d" ? 7 : 30;
+          for (let offset = spanDays - 1; offset >= 0; offset -= 1) {
+            dateKeys.push(toWibDateKey(now.getTime() - offset * 86400000));
+          }
+        } else if (range === "prev_month") {
+          const prevDate = new Date(Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), 0));
+          const daysInPrev = prevDate.getUTCDate();
+          const ym = `${prevDate.getUTCFullYear()}-${String(prevDate.getUTCMonth() + 1).padStart(
+            2,
+            "0"
+          )}`;
+          for (let d = 1; d <= daysInPrev; d += 1) {
+            dateKeys.push(`${ym}-${String(d).padStart(2, "0")}`);
+          }
+        } else {
+          dateKeys = Array.from(snapshotMap.keys()).sort();
+        }
 
-        const followersSeries = effectiveHistory.map((h) => ({
-          label: h.date,
-          value: Number(h.followers || 0),
-        }));
-        const likesSeries = effectiveHistory.map((h) => ({
-          label: h.date,
-          value: Number(h.likes || 0),
-        }));
+        let lastKnownViews = totalRangeViews;
+        let lastKnownFollowers = Number(prof.followers || 0);
+        let lastKnownLikes = Number(prof.likes || 0);
+        let firstSnapshotDate = "";
+        if (snapshotMap.size > 0) {
+          const firstSnapKey = Array.from(snapshotMap.keys()).sort()[0];
+          const p = String(firstSnapKey).split("-");
+          if (p.length === 3) firstSnapshotDate = `${p[2]}/${p[1]}/${p[0]}`;
+          const firstSnap = snapshotMap.get(firstSnapKey);
+          if (firstSnap) {
+            lastKnownViews = firstSnap.views;
+            lastKnownFollowers = firstSnap.followers;
+            lastKnownLikes = firstSnap.likes;
+          }
+        }
 
-        const activeSeries =
-          metric === "followers"
-            ? followersSeries
-            : metric === "likes"
-            ? likesSeries
-            : viewsSeries;
-
-        const firstVal = activeSeries.length > 0 ? Number(activeSeries[0].value || 0) : 0;
-        const lastVal =
-          activeSeries.length > 0
-            ? Number(activeSeries[activeSeries.length - 1].value || 0)
-            : 0;
-        const delta = activeSeries.length >= 2 ? lastVal - firstVal : 0;
+        const dailyPoints = dateKeys.map((dateKey) => {
+          const snap = snapshotMap.get(dateKey);
+          if (snap) {
+            lastKnownViews = snap.views;
+            lastKnownFollowers = snap.followers;
+            lastKnownLikes = snap.likes;
+          }
+          return {
+            date: dateKey,
+            views: snap ? snap.views : lastKnownViews,
+            followers: snap ? snap.followers : lastKnownFollowers,
+            likes: snap ? snap.likes : lastKnownLikes,
+          };
+        });
 
         return {
           baseHandle,
@@ -284,21 +425,14 @@ export default function TiktokGrowthPanel({
           followers: Number(prof.followers || 0),
           likes: Number(prof.likes || 0),
           totalRangeViews,
-          videoCount: videos.length,
-          activeSeries,
-          delta,
-          snapshotCount: effectiveHistory.length,
+          rangeVideoCount,
+          dailyPoints,
+          snapshotCount: snapshotMap.size,
+          firstSnapshotDate,
         };
       })
       .filter(Boolean);
-  }, [tiktokAccounts, tiktokProfileCache, metric, range]);
-
-  const metricCfg =
-    metric === "followers"
-      ? { color: "#0284c7", unit: "followers" }
-      : metric === "likes"
-      ? { color: "#e11d48", unit: "likes" }
-      : { color: "#059669", unit: "views" };
+  }, [tiktokAccounts, tiktokProfileCache, range]);
 
   return (
     <div className="space-y-4">
@@ -307,34 +441,35 @@ export default function TiktokGrowthPanel({
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-sky-600" />
-              TikTok Account Growth
+              Account Growth
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pantau grafik pertumbuhan Views, Followers, dan Likes untuk masing-masing akun TikTok brand.
+              Grafik akumulasi pertumbuhan harian gabungan (Views, Followers, &amp; Likes) untuk masing-masing akun TikTok brand.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
+            {/* Legend Toggle Warna */}
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1">
               {[
-                { id: "views", label: "Views", icon: Eye },
-                { id: "followers", label: "Followers", icon: Users },
-                { id: "likes", label: "Likes", icon: Heart },
-              ].map((m) => {
-                const Icon = m.icon;
+                { key: "views", label: "Views", dot: "bg-emerald-600", icon: Eye },
+                { key: "followers", label: "Followers", dot: "bg-sky-600", icon: Users },
+                { key: "likes", label: "Likes", dot: "bg-rose-600", icon: Heart },
+              ].map((item) => {
+                const active = visibleSeries[item.key];
                 return (
                   <button
-                    key={m.id}
+                    key={item.key}
                     type="button"
-                    onClick={() => setMetric(m.id)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      metric === m.id
+                    onClick={() => toggleSeries(item.key)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      active
                         ? "bg-white text-slate-900 shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
+                        : "text-slate-400 hover:text-slate-700"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    {m.label}
+                    <span className={`w-2 h-2 rounded-full ${active ? item.dot : "bg-slate-300"}`} />
+                    {item.label}
                   </button>
                 );
               })}
@@ -343,9 +478,9 @@ export default function TiktokGrowthPanel({
             <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
               {[
                 { id: "month", label: "Bulan Ini" },
+                { id: "7d", label: "7 Hari" },
                 { id: "30d", label: "30 Hari" },
-                { id: "90d", label: "3 Bulan" },
-                { id: "all", label: "Semua" },
+                { id: "prev_month", label: "Bulan Lalu" },
               ].map((r) => (
                 <button
                   key={r.id}
@@ -390,50 +525,44 @@ export default function TiktokGrowthPanel({
                     <p className="text-xs text-slate-500 truncate">@{card.effectiveHandle}</p>
                   </div>
                 </div>
-
-                {card.delta !== 0 && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${
-                      card.delta > 0
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-rose-50 text-rose-700 border border-rose-200"
-                    }`}
-                  >
-                    {card.delta > 0 ? `+${formatCompact(card.delta)}` : formatCompact(card.delta)}
-                  </span>
-                )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div className="text-[10px] text-slate-500">Followers</div>
-                  <div className="text-sm font-bold text-slate-900">
-                    <AnimatedNumber value={card.followers} />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80">
+                  <div className="text-[10px] text-amber-800 font-semibold">Konten Upload</div>
+                  <div className="text-sm font-bold text-amber-950">
+                    <AnimatedNumber value={card.rangeVideoCount} />
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div className="text-[10px] text-slate-500">Total Likes</div>
-                  <div className="text-sm font-bold text-slate-900">
-                    <AnimatedNumber value={card.likes} />
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div className="text-[10px] text-slate-500">Views (Filter)</div>
-                  <div className="text-sm font-bold text-sky-700">
+                <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                  <div className="text-[10px] text-emerald-700 font-semibold">Views (Filter)</div>
+                  <div className="text-sm font-bold text-emerald-900">
                     <AnimatedNumber value={card.totalRangeViews} />
                   </div>
                 </div>
+                <div className="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200/80">
+                  <div className="text-[10px] text-sky-700 font-semibold">Followers</div>
+                  <div className="text-sm font-bold text-sky-900">
+                    <AnimatedNumber value={card.followers} />
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/80">
+                  <div className="text-[10px] text-rose-700 font-semibold">Total Likes</div>
+                  <div className="text-sm font-bold text-rose-900">
+                    <AnimatedNumber value={card.likes} />
+                  </div>
+                </div>
               </div>
 
-              <GrowthAreaChart
-                points={card.activeSeries}
-                color={metricCfg.color}
-                unitLabel={metricCfg.unit}
+              <MultiGrowthChart
+                dailyPoints={card.dailyPoints}
+                visibleSeries={visibleSeries}
               />
 
-              {(metric === "followers" || metric === "likes") && card.snapshotCount <= 1 && (
+              {card.snapshotCount <= 1 && (
                 <p className="text-[10.5px] text-slate-400">
-                  Baru ada {card.snapshotCount} snapshot harian tersimpan. Grafik harian akan otomatis terisi setiap kali sync harian berjalan.
+                  Grafik mencatat snapshot total <strong>Views</strong>, <strong>Followers</strong>, &amp; <strong>Likes</strong> akun per hari. Baru ada {card.snapshotCount} snapshot sejak{" "}
+                  <strong>{card.firstSnapshotDate || "-"}</strong> — pergerakan harian otomatis terlihat mulai sync berikutnya.
                 </p>
               )}
             </div>

@@ -3064,12 +3064,25 @@ function CreativeFlowApp() {
       prevHistory.forEach((h) => {
         if (h && h.date) historyMap.set(String(h.date), h);
       });
+      const monthPrefix = todayWibKey.slice(0, 7);
+      const monthViews = mergedVideos.reduce((sum, v) => {
+        const tsMs = Number(v?.createdAtSec || 0) * 1000;
+        if (!tsMs) return sum;
+        const shifted = new Date(tsMs + 7 * 3600000);
+        const ym = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(
+          2,
+          "0"
+        )}`;
+        return ym === monthPrefix ? sum + Number(v?.views || 0) : sum;
+      }, 0);
+
       historyMap.set(todayWibKey, {
         date: todayWibKey,
         followers: Number(mergedProfile?.followers || 0),
         likes: Number(mergedProfile?.likes || 0),
         videoCount: mergedVideos.length,
         totalViews: mergedVideos.reduce((sum, v) => sum + Number(v?.views || 0), 0),
+        monthViews,
       });
       const mergedHistory = Array.from(historyMap.values())
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
@@ -4083,18 +4096,18 @@ function CreativeFlowApp() {
 
               <button
                 type="button"
-                onClick={() => setActiveLeftNav("tiktok_growth")}
-                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "tiktok_growth" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
-              >
-                TikTok Account Growth
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setActiveLeftNav("tiktok_profile")}
                 className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "tiktok_profile" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
               >
                 Profil TikTok
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveLeftNav("tiktok_growth")}
+                className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "tiktok_growth" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+              >
+                Account Growth
               </button>
 
               <button
