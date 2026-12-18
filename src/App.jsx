@@ -2366,12 +2366,50 @@ function CreativeFlowApp() {
     return 0;
   }, [currentUser, orders, preProductionScripts, isBrandManager]);
 
+  const prevDockBadgeRef = useRef(null);
+  const badgeInitReadyRef = useRef(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      badgeInitReadyRef.current = true;
+    }, 4000);
+    return () => window.clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     document.title = dockBadgeCount > 0 ? `(${dockBadgeCount}) CreativeFlow Studio` : "CreativeFlow Studio";
     try {
       window.webkit?.messageHandlers?.dockBadge?.postMessage(dockBadgeCount);
     } catch (_) {}
-  }, [dockBadgeCount]);
+
+    const prev = prevDockBadgeRef.current;
+    prevDockBadgeRef.current = dockBadgeCount;
+    if (!currentUser || !badgeInitReadyRef.current || prev === null || dockBadgeCount <= prev) {
+      return;
+    }
+
+    const diff = dockBadgeCount - prev;
+    const roleKey = normalizeWorkflowRole(currentUser?.role);
+    let title = "CreativeFlow Studio";
+    let body = `Ada ${diff} tugas baru menunggu (total ${dockBadgeCount}).`;
+    if (roleKey === WORKFLOW_ROLES.EDITOR) {
+      title = "Order Video Baru";
+      body = `Ada ${diff} order video baru / revisi yang perlu dikerjakan (total ${dockBadgeCount}).`;
+    } else if (isBrandManager || roleKey === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER) {
+      title = "Perlu Review / ACC BM";
+      body = `Ada ${diff} konten baru menunggu kurasi atau ACC (total ${dockBadgeCount}).`;
+    } else if (roleKey === WORKFLOW_ROLES.PUBLISHER) {
+      title = "Video Siap Posting";
+      body = `Ada ${diff} video baru siap diposting (total ${dockBadgeCount}).`;
+    } else if (roleKey === WORKFLOW_ROLES.PRODUCTION) {
+      title = "Update Pra-Produksi";
+      body = `Ada ${diff} script baru siap take / revisi (total ${dockBadgeCount}).`;
+    }
+
+    try {
+      window.webkit?.messageHandlers?.notify?.postMessage({ title, body });
+    } catch (_) {}
+  }, [dockBadgeCount, currentUser, isBrandManager]);
 
   const productivityData = useMemo(() => {
     const rawOrders = Array.isArray(orders) ? orders : [];
