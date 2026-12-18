@@ -574,12 +574,96 @@ export default function AnalyticsPanel({
     const pMap = new Map();
     const fMap = new Map();
 
+    const cleanMatchText = (raw) =>
+      String(raw || "")
+        .replace(/^\s*\[\d+\/\d+\]\s*/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const videoById = new Map();
+    const videosByAcc = new Map();
+    filteredSyncedVideos.forEach((v) => {
+      if (v?.id) videoById.set(String(v.id), v);
+      const accKey = String(v?.accountLabel || "").trim().toLowerCase();
+      if (accKey) {
+        if (!videosByAcc.has(accKey)) videosByAcc.set(accKey, []);
+        videosByAcc.get(accKey).push(v);
+      }
+    });
+
+    const resolveSyncedViewsForOrder = (ord) => {
+      const urls = [ord?.postUrl, ord?.publishedUrl, ord?.tiktokUrl];
+      for (const u of urls) {
+        const m = String(u || "").match(/\/video\/(\d+)/);
+        if (m && m[1] && videoById.has(m[1])) {
+          return Number(videoById.get(m[1])?.views || 0);
+        }
+      }
+
+      const accKey = resolveOrderAccountKey(ord, tiktokAccounts).toLowerCase();
+      const candidates = videosByAcc.get(accKey) || [];
+      if (candidates.length > 0) {
+        const ordTitle = cleanMatchText(ord?.title);
+        const ordCap = cleanMatchText(ord?.scheduledCaption);
+        const ordTokens = (ordTitle || "").split(" ").filter((t) => t.length >= 3);
+        const ordMs = getOrderPostedTimestampMs(ord);
+
+        let bestMatch = null;
+        let bestScore = 0;
+
+        candidates.forEach((v) => {
+          const vidText = cleanMatchText(v?.title);
+          if (!vidText) return;
+          let score = 0;
+          if (ordCap && ordCap.length >= 8 && (vidText.includes(ordCap.slice(0, 20)) || ordCap.includes(vidText.slice(0, 20)))) {
+            score = 100;
+          } else if (ordTitle && ordTitle.length >= 5 && (vidText.includes(ordTitle) || ordTitle.includes(vidText))) {
+            score = 90;
+          } else if (ordTokens.length >= 2) {
+            const hits = ordTokens.filter((t) => vidText.includes(t)).length;
+            const ratio = hits / ordTokens.length;
+            if (ratio >= 0.5) score = Math.round(ratio * 80);
+          }
+
+          if (score > 0 && ordMs && v?.tsMs) {
+            const diffDays = Math.abs(ordMs - v.tsMs) / 86400000;
+            if (diffDays <= 3) score += 10;
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMatch = v;
+          }
+        });
+
+        if (bestMatch) return Number(bestMatch.views || 0);
+
+        if (ordMs) {
+          let closestVid = null;
+          let minDiffDays = Infinity;
+          candidates.forEach((v) => {
+            if (!v?.tsMs) return;
+            const diffDays = Math.abs(ordMs - v.tsMs) / 86400000;
+            if (diffDays <= 1.2 && diffDays < minDiffDays) {
+              minDiffDays = diffDays;
+              closestVid = v;
+            }
+          });
+          if (closestVid) return Number(closestVid.views || 0);
+        }
+      }
+
+      return getOrderViews(ord);
+    };
+
     filteredOrders.forEach((ord) => {
       const rawType = String(ord?.contentType || ord?.type || ord?.contentCategory || "").trim();
       if (!rawType) return;
       const parts = rawType.split(/[•,]+/).map((p) => p.trim()).filter(Boolean);
-      const views = isOrderPostedStatus(ord) ? getOrderViews(ord) : 0;
       const isPosted = isOrderPostedStatus(ord) ? 1 : 0;
+      const views = isPosted ? resolveSyncedViewsForOrder(ord) : 0;
 
       parts.forEach((part) => {
         const keyLower = part.toLowerCase();
@@ -605,7 +689,7 @@ export default function AnalyticsPanel({
       maxPilarCount: Math.max(1, ...pArr.map((x) => x.count)),
       maxFormatCount: Math.max(1, ...fArr.map((x) => x.count)),
     };
-  }, [filteredOrders, pilarSet, formatSet]);
+  }, [filteredOrders, filteredSyncedVideos, tiktokAccounts, pilarSet, formatSet]);
 
   const accountBreakdown = useMemo(() => {
     const map = new Map();
@@ -664,40 +748,171 @@ export default function AnalyticsPanel({
 
   const teamBreakdown = useMemo(() => {
     const map = new Map();
+    const aliasToKey = new Map();
+    const tokenCandidates = new Map();
+    const registerToken = (token, key) => {
+      const t = String(token || "").trim().toLowerCase();
+      if (t.length < 3) return;
+      if (!tokenCandidates.has(t)) tokenCandidates.set(t, new Set());
+      tokenCandidates.get(t).add(key);
+    };
+
     (Array.isArray(teamUsers) ? teamUsers : []).forEach((u) => {
       const name = String(u?.name || u?.displayName || "").trim();
       if (!name) return;
-      map.set(name.toLowerCase(), {
+      const key = name.toLowerCase();
+      map.set(key, {
         name,
         role: String(u?.role || "-"),
-        created: 0,
-        edited: 0,
+        scriptsCreated: 0,
+        takesDone: 0,
+        ordersCreated: 0,
+        editingInProgress: 0,
+        editedDone: 0,
+        scriptsApproved: 0,
+        curatedOrders: 0,
         posted: 0,
       });
+      aliasToKey.set(key, key);
+      if (u?.email) {
+        const emailLow = String(u.email).trim().toLowerCase();
+        aliasToKey.set(emailLow, key);
+        registerToken(emailLow.split("@")[0], key);
+      }
+      if (u?.uid) aliasToKey.set(String(u.uid).trim().toLowerCase(), key);
+      if (u?.id) aliasToKey.set(String(u.id).trim().toLowerCase(), key);
+      const firstWord = key.split(/\s+/)[0];
+      registerToken(firstWord, key);
     });
 
-    const bump = (rawName, field) => {
-      const name = String(rawName || "").trim();
-      if (!name) return;
-      const key = name.toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, { name, role: "-", created: 0, edited: 0, posted: 0 });
+    const uniqueTokenToKey = new Map();
+    tokenCandidates.forEach((keysSet, token) => {
+      if (keysSet.size === 1) {
+        uniqueTokenToKey.set(token, Array.from(keysSet)[0]);
       }
-      map.get(key)[field] += 1;
+    });
+    const teamKeys = Array.from(map.keys());
+
+    const resolveMemberKey = (raw) => {
+      const low = raw.toLowerCase();
+      const cleaned = low.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+      if (aliasToKey.has(low)) return aliasToKey.get(low);
+      if (cleaned && aliasToKey.has(cleaned)) return aliasToKey.get(cleaned);
+      if (uniqueTokenToKey.has(low)) return uniqueTokenToKey.get(low);
+      if (cleaned && uniqueTokenToKey.has(cleaned)) return uniqueTokenToKey.get(cleaned);
+      const probe = cleaned || low;
+      if (probe.length >= 3) {
+        const prefixMatches = teamKeys.filter((k) => k.startsWith(`${probe} `) || probe.startsWith(`${k} `));
+        if (prefixMatches.length === 1) return prefixMatches[0];
+      }
+      return probe;
     };
 
-    filteredOrders.forEach((ord) => {
-      bump(ord?.requestedBy || ord?.createdByName, "created");
-      if (isOrderPostedStatus(ord) || isOrderReadyToPostStatus(ord) || String(ord?.status || "") === "Kurasi BM") {
-        bump(ord?.editorName || ord?.assignedEditor, "edited");
+    const bump = (rawIdentifier, field, amount = 1) => {
+      const raw = String(rawIdentifier || "").trim();
+      if (!raw) return;
+      const targetKey = resolveMemberKey(raw);
+      if (!map.has(targetKey)) {
+        map.set(targetKey, {
+          name: raw,
+          role: "-",
+          scriptsCreated: 0,
+          takesDone: 0,
+          ordersCreated: 0,
+          editingInProgress: 0,
+          editedDone: 0,
+          scriptsApproved: 0,
+          curatedOrders: 0,
+          posted: 0,
+        });
       }
-      if (isOrderPostedStatus(ord)) {
-        bump(ord?.postedByName, "posted");
+      map.get(targetKey)[field] += amount;
+    };
+
+    const now = new Date();
+    const nowMs = now.getTime();
+    const startOfMonthMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const startOfPrevMonthMs = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
+
+    const filteredScripts = (Array.isArray(scripts) ? scripts : []).filter((s) => {
+      if (rangeFilter === "all") return true;
+      const ts = Number(s?.createdAtMs || Date.parse(s?.createdAt || "") || 0);
+      if (!ts) return true;
+      if (rangeFilter === "7d") return nowMs - ts <= SEVEN_DAYS_MS;
+      if (rangeFilter === "30d") return nowMs - ts <= 30 * 86400000;
+      if (rangeFilter === "90d") return nowMs - ts <= 90 * 86400000;
+      if (rangeFilter === "month") return ts >= startOfMonthMs;
+      if (rangeFilter === "prev_month") return ts >= startOfPrevMonthMs && ts < startOfMonthMs;
+      return true;
+    });
+
+    filteredScripts.forEach((scr) => {
+      const authorId =
+        scr?.authorName || scr?.author || scr?.createdByName || scr?.createdByEmail || scr?.createdByUid;
+      bump(authorId, "scriptsCreated");
+      const takeMap = scr?.takeStatusByBrand && typeof scr.takeStatusByBrand === "object" ? scr.takeStatusByBrand : {};
+      const takeByBrand =
+        scr?.takeDoneByBrand && typeof scr.takeDoneByBrand === "object" ? scr.takeDoneByBrand : {};
+      const doneBrands = Object.entries(takeMap)
+        .filter(([, done]) => Boolean(done))
+        .map(([brand]) => brand);
+      if (doneBrands.length > 0) {
+        doneBrands.forEach((brand) => {
+          bump(takeByBrand[brand] || scr?.takeDoneBy || scr?.takeBy || authorId, "takesDone", 1);
+        });
+      } else if (String(scr?.status || "").trim() === "Selesai Take") {
+        bump(scr?.takeDoneBy || scr?.takeBy || authorId, "takesDone", 1);
+      }
+      if (scr?.approvedBy) {
+        bump(scr.approvedBy, "scriptsApproved");
       }
     });
 
-    return Array.from(map.values()).filter((m) => m.created + m.edited + m.posted > 0 || m.role !== "-");
-  }, [teamUsers, filteredOrders]);
+    filteredOrders.forEach((ord) => {
+      bump(ord?.requestedBy || ord?.createdByName || ord?.requestedByEmail, "ordersCreated");
+      const st = String(ord?.status || "").trim();
+      const editorId =
+        ord?.editorName ||
+        ord?.assignedEditor ||
+        ord?.submittedBy ||
+        ord?.claimedBy ||
+        ord?.assignedEditorEmail ||
+        ord?.claimedByEmail ||
+        ord?.editorEmail;
+      if (st === "Sedang Dikerjakan" || st === "Revisi") {
+        bump(editorId, "editingInProgress");
+      } else if (isOrderPostedStatus(ord) || isOrderReadyToPostStatus(ord) || st === "Kurasi BM" || st === "Review") {
+        bump(editorId, "editedDone");
+      }
+      const curatorId =
+        ord?.reviewedBy ||
+        ord?.curatedBy ||
+        ord?.bmName ||
+        ord?.approvedBy ||
+        ord?.reviewedByEmail ||
+        ord?.reviewedByUid ||
+        ord?.curatedByUid;
+      if (curatorId) {
+        bump(curatorId, "curatedOrders");
+      }
+      if (isOrderPostedStatus(ord)) {
+        bump(ord?.postedByName || ord?.postedByEmail, "posted");
+      }
+    });
+
+    return Array.from(map.values()).filter(
+      (m) =>
+        m.scriptsCreated +
+          m.takesDone +
+          m.ordersCreated +
+          m.editingInProgress +
+          m.editedDone +
+          m.scriptsApproved +
+          m.curatedOrders +
+          m.posted >
+          0 || m.role !== "-"
+    );
+  }, [teamUsers, filteredOrders, scripts, rangeFilter]);
 
   const preProdCount = Array.isArray(scripts) ? scripts.length : 0;
 
@@ -706,7 +921,7 @@ export default function AnalyticsPanel({
       {/* Header & Sub-Tabs */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-sky-600" />
               Analytic Performa
@@ -716,7 +931,7 @@ export default function AnalyticsPanel({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 md:ml-auto">
             <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
               {[
                 { id: "month", label: "Bulan Ini" },
@@ -961,7 +1176,7 @@ export default function AnalyticsPanel({
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-emerald-800">Analitik Pilar Konten Video</h3>
-                <span className="text-[11px] text-slate-400">Jumlah order & avg views</span>
+                <span className="text-[11px] text-slate-400">Jumlah order</span>
               </div>
               {pilarStats.length === 0 ? (
                 <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
@@ -971,13 +1186,14 @@ export default function AnalyticsPanel({
                 <div className="space-y-2.5">
                   {pilarStats.map((row) => {
                     const pct = Math.round((row.count / maxPilarCount) * 100);
-                    const avg = row.posted > 0 ? Math.round(row.views / row.posted) : 0;
                     return (
                       <div key={row.label} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-800">{row.label}</span>
                           <span className="text-[11px] text-slate-500">
-                            <strong className="text-emerald-700">{row.count} video</strong> · avg {formatCompactNumber(avg)} views
+                            <strong className="text-emerald-700">
+                              <AnimatedNumber value={row.count} /> video
+                            </strong>
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-emerald-50 overflow-hidden">
@@ -993,7 +1209,7 @@ export default function AnalyticsPanel({
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-amber-800">Analitik Format Konten Video</h3>
-                <span className="text-[11px] text-slate-400">Jumlah order & avg views</span>
+                <span className="text-[11px] text-slate-400">Jumlah order</span>
               </div>
               {formatStats.length === 0 ? (
                 <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
@@ -1003,13 +1219,14 @@ export default function AnalyticsPanel({
                 <div className="space-y-2.5">
                   {formatStats.map((row) => {
                     const pct = Math.round((row.count / maxFormatCount) * 100);
-                    const avg = row.posted > 0 ? Math.round(row.views / row.posted) : 0;
                     return (
                       <div key={row.label} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-800">{row.label}</span>
                           <span className="text-[11px] text-slate-500">
-                            <strong className="text-amber-700">{row.count} video</strong> · avg {formatCompactNumber(avg)} views
+                            <strong className="text-amber-700">
+                              <AnimatedNumber value={row.count} /> video
+                            </strong>
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-amber-50 overflow-hidden">
@@ -1074,51 +1291,95 @@ export default function AnalyticsPanel({
                   Belum ada aktivitas tim pada filter ini.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200/80">
-                  <table className="w-full table-fixed text-xs text-left">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                        <th className="w-[44%] py-2 px-3 font-semibold">Anggota</th>
-                        <th className="w-[19%] py-2 px-2 font-semibold text-center">Order Dibuat</th>
-                        <th className="w-[19%] py-2 px-2 font-semibold text-center">Edit Selesai</th>
-                        <th className="w-[18%] py-2 px-3 font-semibold text-center">Diposting</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {[
-                        { key: WORKFLOW_ROLES.PRODUCTION, label: "Team Produksi", badge: "bg-amber-50 text-amber-800 border-amber-200" },
-                        { key: WORKFLOW_ROLES.EDITOR, label: "Editor", badge: "bg-sky-50 text-sky-800 border-sky-200" },
-                        { key: WORKFLOW_ROLES.BRAND_MANAGER, label: "Brand Manager", badge: "bg-indigo-50 text-indigo-800 border-indigo-200" },
-                        { key: WORKFLOW_ROLES.PUBLISHER, label: "Publisher", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-                      ].map((group) => {
-                        const rows = teamBreakdown
-                          .filter((m) => normalizeWorkflowRole(m.role, "") === group.key)
-                          .sort((a, b) => (b.created + b.edited + b.posted) - (a.created + a.edited + a.posted));
-                        if (rows.length === 0) return null;
-                        return (
-                          <React.Fragment key={group.key}>
-                            <tr className="bg-slate-50/70">
-                              <td colSpan={4} className="py-1.5 px-3">
+                <div className="space-y-3">
+                  {[
+                    {
+                      key: WORKFLOW_ROLES.PRODUCTION,
+                      label: "Team Produksi",
+                      badge: "bg-amber-50 text-amber-800 border-amber-200",
+                      ruleNote: "Script = konsep dibuat · Take Video = centang selesai take per brand · Order = order dikirim ke editor",
+                      cols: [
+                        { key: "scriptsCreated", label: "Script", hint: "Jumlah script Pra-Produksi yang dibuat", cls: "text-amber-700" },
+                        { key: "takesDone", label: "Take Video", hint: "Jumlah brand yang sudah selesai take", cls: "text-emerald-700" },
+                        { key: "ordersCreated", label: "Order", hint: "Jumlah order video yang dibuat", cls: "text-slate-800" },
+                      ],
+                    },
+                    {
+                      key: WORKFLOW_ROLES.EDITOR,
+                      label: "Editor",
+                      badge: "bg-sky-50 text-sky-800 border-sky-200",
+                      ruleNote: "Proses / Revisi = sedang dikerjakan atau revisi · Edit Selesai = sudah masuk Kurasi BM / Siap Posting / Diposting",
+                      cols: [
+                        { key: "editingInProgress", label: "Proses / Revisi", hint: "Order berstatus Sedang Dikerjakan atau Revisi", cls: "text-amber-700" },
+                        { key: "editedDone", label: "Edit Selesai", hint: "Order yang sudah selesai diedit (Kurasi BM, Siap Posting, Diposting)", cls: "text-sky-700" },
+                      ],
+                    },
+                    {
+                      key: WORKFLOW_ROLES.BRAND_MANAGER,
+                      label: "Brand Manager",
+                      badge: "bg-indigo-50 text-indigo-800 border-indigo-200",
+                      ruleNote: "ACC Script = script disetujui · Kurasi = order direview (Revisi / Siap Posting) · Order = order dibuat BM",
+                      cols: [
+                        { key: "scriptsApproved", label: "ACC Script", hint: "Jumlah script Pra-Produksi yang di-ACC", cls: "text-indigo-700" },
+                        { key: "curatedOrders", label: "Kurasi", hint: "Jumlah order yang dikurasi (Revisi atau Siap Posting)", cls: "text-emerald-700" },
+                        { key: "ordersCreated", label: "Order", hint: "Jumlah order video yang dibuat BM", cls: "text-slate-800" },
+                      ],
+                    },
+                    {
+                      key: WORKFLOW_ROLES.PUBLISHER,
+                      label: "Publisher",
+                      badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
+                      ruleNote: "Posting Video = order berstatus Sudah Diposting oleh publisher",
+                      cols: [
+                        { key: "posted", label: "Posting Video", hint: "Jumlah video yang sudah diposting", cls: "text-emerald-700" },
+                      ],
+                    },
+                  ].map((group) => {
+                    const score = (m) => group.cols.reduce((sum, c) => sum + Number(m[c.key] || 0), 0);
+                    const rows = teamBreakdown
+                      .filter((m) => normalizeWorkflowRole(m.role, "") === group.key)
+                      .sort((a, b) => score(b) - score(a));
+                    if (rows.length === 0) return null;
+                    return (
+                      <div key={group.key} className="overflow-x-auto rounded-xl border border-slate-200/80">
+                        <table className="w-full table-fixed text-xs text-left">
+                          <thead>
+                            <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] text-slate-500">
+                              <th className="w-[46%] py-2 px-3 font-semibold">
                                 <span className={`inline-block px-2 py-0.5 rounded-md border text-[10.5px] font-bold ${group.badge}`}>
                                   {group.label} ({rows.length})
                                 </span>
-                              </td>
+                              </th>
+                              {group.cols.map((col) => (
+                                <th key={col.key} className="py-2 px-2 font-semibold text-center" title={col.hint}>
+                                  {col.label}
+                                </th>
+                              ))}
                             </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
                             {rows.map((m) => (
                               <tr key={m.name} className="hover:bg-slate-50/60">
                                 <td className="py-2 px-3 font-bold text-slate-900 truncate" title={m.name}>
                                   {m.name}
                                 </td>
-                                <td className="py-2 px-2 text-center font-semibold text-slate-700">{m.created}</td>
-                                <td className="py-2 px-2 text-center font-semibold text-sky-700">{m.edited}</td>
-                                <td className="py-2 px-3 text-center font-semibold text-emerald-700">{m.posted}</td>
+                                {group.cols.map((col) => (
+                                  <td key={col.key} className={`py-2 px-2 text-center font-bold ${col.cls}`}>
+                                    <AnimatedNumber value={m[col.key] || 0} />
+                                  </td>
+                                ))}
                               </tr>
                             ))}
-                          </React.Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                          </tbody>
+                        </table>
+                        {group.ruleNote ? (
+                          <div className="px-3 py-1.5 bg-slate-50/60 border-t border-slate-100 text-[10.5px] text-slate-500">
+                            {group.ruleNote}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

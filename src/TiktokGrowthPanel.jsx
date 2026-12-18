@@ -213,10 +213,10 @@ function MultiGrowthChart({
                   key={`${s.key}-${c.date}`}
                   cx={c.x}
                   cy={c.y}
-                  r={isActive ? 4 : 2.3}
-                  fill={isActive ? "#0f172a" : s.color}
+                  r={isActive ? 4.5 : 2.5}
+                  fill={s.color}
                   stroke="#ffffff"
-                  strokeWidth="1.2"
+                  strokeWidth="1.5"
                 />
               );
             })}
@@ -274,7 +274,8 @@ export default function TiktokGrowthPanel({
   tiktokAccounts = [],
   tiktokProfileCache = {},
 }) {
-  const [range, setRange] = useState("month"); // "month" | "30d" | "90d" | "all"
+  const [range, setRange] = useState("month"); // "month" | "7d" | "30d" | "prev_month"
+  const [selectedHandle, setSelectedHandle] = useState("");
   const [visibleSeries, setVisibleSeries] = useState({
     views: true,
     followers: true,
@@ -440,11 +441,16 @@ export default function TiktokGrowthPanel({
       .filter(Boolean);
   }, [tiktokAccounts, tiktokProfileCache, range]);
 
+  const activeCard =
+    accountCards.find((c) => c.baseHandle === selectedHandle) ||
+    accountCards[0] ||
+    null;
+
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-sky-600" />
               Account Growth
@@ -454,7 +460,7 @@ export default function TiktokGrowthPanel({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 md:ml-auto">
             {/* Legend Toggle Warna */}
             <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1">
               {[
@@ -506,17 +512,74 @@ export default function TiktokGrowthPanel({
         </div>
       </div>
 
-      {accountCards.length === 0 ? (
+      {accountCards.length === 0 || !activeCard ? (
         <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500">
           Belum ada akun TikTok tersimpan.
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          {accountCards.map((card) => (
-            <div
-              key={card.baseHandle}
-              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3"
-            >
+        <>
+          {/* Pilihan 5 Akun TikTok (1 baris penuh tanpa scroll) */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-2">
+            <div className="flex flex-nowrap items-stretch gap-1 w-full">
+              {accountCards.map((item) => {
+                const isActive = item.baseHandle === activeCard.baseHandle;
+                return (
+                  <button
+                    key={item.baseHandle}
+                    type="button"
+                    onClick={() => setSelectedHandle(item.baseHandle)}
+                    title={`${item.brandName} (@${item.effectiveHandle})`}
+                    className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1.5 px-1.5 xl:px-2 py-1.5 rounded-xl transition cursor-pointer border text-left ${
+                      isActive
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-slate-50/80 hover:bg-slate-100 text-slate-800 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 lg:w-6 lg:h-6 rounded-full overflow-hidden flex items-center justify-center shrink-0 text-[9px] font-bold border ${
+                        isActive ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-200 border-slate-300/70 text-slate-600"
+                      }`}
+                    >
+                      {item.avatar ? (
+                        <img
+                          src={item.avatar}
+                          alt={item.brandName}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        "♪"
+                      )}
+                    </span>
+                    <span className="min-w-0 leading-tight">
+                      <span
+                        style={{ fontSize: "clamp(8px, 0.62vw, 11.5px)" }}
+                        className={`block font-extrabold whitespace-nowrap truncate ${
+                          isActive ? "text-white" : "text-slate-900"
+                        }`}
+                      >
+                        {item.brandName}
+                      </span>
+                      <span
+                        style={{ fontSize: "clamp(7px, 0.54vw, 10px)" }}
+                        className={`block font-medium whitespace-nowrap truncate mt-0.5 ${
+                          isActive ? "text-slate-300" : "text-slate-500"
+                        }`}
+                      >
+                        @{item.effectiveHandle}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {[activeCard].map((card) => (
+              <div
+                key={card.baseHandle}
+                className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3"
+              >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden border border-slate-200">
@@ -574,6 +637,7 @@ export default function TiktokGrowthPanel({
             </div>
           ))}
         </div>
+        </>
       )}
     </div>
   );

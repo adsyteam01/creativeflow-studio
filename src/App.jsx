@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil } from "lucide-react";
+import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
@@ -40,6 +40,7 @@ function getWibDailySyncSlot(dateMs = Date.now()) {
 }
 function isOrderVisibleToCurrentEditor(order, editorUser) {
   if (!order || !editorUser) return false;
+  if (editorUser?.isDevPreview) return true;
   const edName = String(editorUser?.name || editorUser?.fullName || "").trim().toLowerCase();
   const edEmail = String(editorUser?.email || "").trim().toLowerCase();
   const edUid = String(editorUser?.uid || editorUser?.id || "").trim();
@@ -410,20 +411,33 @@ function extractGoogleDriveId(url) {
 
 function VideoPreviewPlayer({ previewUrl, title, platform }) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const videoRef = React.useRef(null);
 
   const driveId = useMemo(() => extractGoogleDriveId(previewUrl), [previewUrl]);
-  const drivePreviewUrl = driveId ? "https://drive.google.com/file/d/" + driveId + "/preview" : "";
+  const drivePreviewUrl = driveId ? "https://drive.google.com/file/d/" + driveId + "/preview?autoplay=1&loop=1" : "";
   const driveDownloadUrl = driveId ? "https://drive.google.com/uc?export=download&id=" + driveId : previewUrl;
 
   useEffect(() => {
-    setIsPlaying(false);
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
+    const el = videoRef.current;
+    if (!previewUrl || driveId || !el) {
+      setIsPlaying(false);
+      return;
     }
-  }, [previewUrl]);
+    el.currentTime = 0;
+    el.loop = true;
+    el.muted = false;
+    setIsMuted(false);
+    el.play()
+      .then(() => setIsPlaying(true))
+      .catch(() => {
+        el.muted = true;
+        setIsMuted(true);
+        el.play()
+          .then(() => setIsPlaying(true))
+          .catch(() => setIsPlaying(false));
+      });
+  }, [previewUrl, driveId]);
 
   const togglePlay = () => {
     if (!videoRef.current || !previewUrl) return;
@@ -495,6 +509,8 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
               muted={isMuted}
               loop
               playsInline
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
               onClick={togglePlay}
               className="w-full h-full object-cover cursor-pointer block"
             />
@@ -517,7 +533,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
           <button
             type="button"
             onClick={togglePlay}
-            className="w-full h-8 inline-flex items-center justify-center gap-1 px-2 rounded-lg bg-white hover:bg-sky-50 text-white border border-slate-200 text-xs font-semibold transition-all cursor-pointer duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+            className="w-full h-8 inline-flex items-center justify-center gap-1 px-2 rounded-lg bg-white hover:bg-sky-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-all cursor-pointer duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5 text-sky-700" /> : <Play className="w-3.5 h-3.5 text-sky-700" />}
             {isPlaying ? "Jeda" : "Putar"}
@@ -1063,6 +1079,7 @@ function CreativeFlowApp() {
   const [productivityRoleFilter, setProductivityRoleFilter] = useState("Semua");
   const [productivitySearch, setProductivitySearch] = useState("");
   const [summaryPopupKey, setSummaryPopupKey] = useState(null);
+  const [orderNavList, setOrderNavList] = useState([]);
   const selectedOrder = useMemo(() => {
     const list = Array.isArray(orders) ? orders : [];
     const targetId = typeof selectedOrderId !== "undefined" ? selectedOrderId : null;
@@ -1795,6 +1812,13 @@ function CreativeFlowApp() {
   const handleTogglePreProdTakeBrand = async (scriptObj, brand, nextVal) => {
     const brands = Array.isArray(scriptObj?.selectedBrands) ? scriptObj.selectedBrands : [];
     const nextTakeMap = { ...(scriptObj?.takeStatusByBrand || {}), [brand]: nextVal };
+    const actorLabel = String(currentUser?.name || currentUser?.email || scriptObj?.authorName || "").trim();
+    const nextTakeByBrand = { ...(scriptObj?.takeDoneByBrand || {}) };
+    if (nextVal && actorLabel) {
+      nextTakeByBrand[brand] = actorLabel;
+    } else if (!nextVal) {
+      delete nextTakeByBrand[brand];
+    }
     const allDone = brands.length > 0 && brands.every((b) => Boolean(nextTakeMap[b]));
     const nextStatus = allDone
       ? SCRIPT_STATUSES.DONE_TAKE
@@ -1803,6 +1827,8 @@ function CreativeFlowApp() {
       : scriptObj?.status;
     await updateScriptRecord(scriptObj, {
       takeStatusByBrand: nextTakeMap,
+      takeDoneByBrand: nextTakeByBrand,
+      ...(nextVal && actorLabel ? { takeDoneBy: actorLabel } : {}),
       ...(nextStatus ? { status: nextStatus } : {}),
     });
   };
@@ -2251,6 +2277,7 @@ function CreativeFlowApp() {
   }, [orders, searchQuery, statusFilter, platformFilter, currentUser]);
 
   const isOrderOwnedByCurrentAccount = (order) => {
+    if (currentUser?.isDevPreview) return true;
     const roleStr = String(currentUser?.role || "").trim().toLowerCase();
     const isBm =
       roleStr.includes("brand manager") ||
@@ -3021,10 +3048,8 @@ function CreativeFlowApp() {
     const targetHandle = String(existing?.customHandle || rawHandle)
       .trim()
       .replace(/^@+/, "");
-    const profileAgeMs = Date.now() - Number(existing?.lastProfileSyncedAtMs || 0);
-    const shouldFetchFull =
-      forceFull || !existing?.profile?.followers || profileAgeMs > 2 * 86400000;
-    const mode = shouldFetchFull ? "full" : "posts";
+    const shouldFetchFull = true;
+    const mode = "full";
 
     setSyncingTiktokAccount(cacheKey);
     if (!isAuto) setTiktokSyncError("");
@@ -3427,8 +3452,20 @@ function CreativeFlowApp() {
       return;
     }
     const targetId = orderObj.docId || orderObj.id;
-    const payload = {
+    const isBmReviewAction =
+      normalizedNext === ORDER_STATUSES.REVISION ||
+      normalizedNext === ORDER_STATUSES.READY_TO_POST;
+    const reviewerFields = isBmReviewAction
+      ? {
+          reviewedBy: currentUser?.name || currentUser?.email || "",
+          reviewedByUid: currentUser?.uid || currentUser?.id || "",
+          reviewedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
+          curatedAt: new Date().toISOString(),
+        }
+      : {};
+    const finalPayload = {
       ...extraFields,
+      ...reviewerFields,
       status: normalizedNext,
       updatedAt: new Date().toISOString(),
     };
@@ -3439,7 +3476,7 @@ function CreativeFlowApp() {
         typeof updateDoc === "function" &&
         targetId
       ) {
-        await updateDoc(doc(db, "orders", String(targetId)), payload);
+        await updateDoc(doc(db, "orders", String(targetId)), finalPayload);
       }
       if (typeof setOrders === "function") {
         setOrders((prev) =>
@@ -3447,27 +3484,9 @@ function CreativeFlowApp() {
             const match =
               (orderObj.docId && item.docId === orderObj.docId) ||
               (orderObj.id && item.id === orderObj.id);
-            return match ? { ...item, ...payload } : item;
+            return match ? { ...item, ...finalPayload } : item;
           })
         );
-      }
-      const reviewerFields =
-      normalizedNext === ORDER_STATUSES.REVISION
-        ? {
-            reviewedBy: currentUser?.name || currentUser?.email || "",
-            reviewedByUid: currentUser?.uid || currentUser?.id || "",
-            reviewedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
-          }
-        : {};
-      const finalPayload = { ...payload, ...reviewerFields };
-      if (
-        finalPayload !== payload &&
-        typeof db !== "undefined" &&
-        typeof doc === "function" &&
-        typeof updateDoc === "function" &&
-        targetId
-      ) {
-        await updateDoc(doc(db, "orders", String(targetId)), reviewerFields);
       }
 
       const prevStatus = String(orderObj?.status || "").trim();
@@ -3557,12 +3576,19 @@ function CreativeFlowApp() {
       alert("Masukkan link video hasil edit (MP4) terlebih dahulu.");
       return;
     }
+    const editorLabel = String(currentUser?.name || currentUser?.email || "Video Editor").trim();
+    const editorEmailVal = String(currentUser?.email || "").trim().toLowerCase();
+    const editorUidVal = String(currentUser?.uid || currentUser?.id || "").trim();
     if (typeof handleOrderStatusTransition === "function") {
       await handleOrderStatusTransition(target, ORDER_STATUSES.BM_CURATION, {
         previewUrl: cleanUrl,
         videoUrl: cleanUrl,
-        submittedBy: currentUser?.name || currentUser?.email || "Video Editor",
+        submittedBy: editorLabel,
         submittedAt: new Date().toISOString(),
+        ...(!target?.editorName ? { editorName: editorLabel } : {}),
+        ...(!target?.assignedEditor ? { assignedEditor: editorLabel } : {}),
+        ...(!target?.assignedEditorEmail && editorEmailVal ? { assignedEditorEmail: editorEmailVal } : {}),
+        ...(!target?.assignedEditorUid && editorUidVal ? { assignedEditorUid: editorUidVal } : {}),
       });
     }
 
@@ -5084,6 +5110,7 @@ function CreativeFlowApp() {
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             if (typeof setSelectedOrderId === "function") {
+                                              setOrderNavList(Array.isArray(activePopupGroup?.orders) ? activePopupGroup.orders : []);
                                               setSelectedOrderId(ord.docId || ord.id);
                                             }
                                           }}
@@ -5722,10 +5749,10 @@ function CreativeFlowApp() {
                         <>
                           <section className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-baseline gap-2.5">
+                              <div className="flex flex-wrap items-baseline gap-2">
                                 <h2 className="text-base font-bold text-slate-900">Jenis Konten</h2>
                                 <span className="text-xs font-medium text-slate-500">
-                                  {contentTypeCards.length} jenis konten
+                                  {contentTypeCards.length} jenis konten · klik untuk lihat Antrean &amp; Revisi
                                 </span>
                               </div>
                               {selectedEditorContentType !== "Semua" && (
@@ -5746,7 +5773,7 @@ function CreativeFlowApp() {
                                 </p>
                               </div>
                             ) : (
-                              <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
                                 {contentTypeCards.map((item) => {
                                   const isSelected =
                                     normType(selectedEditorContentType) === normType(item.label);
@@ -5762,6 +5789,7 @@ function CreativeFlowApp() {
                                       key={item.label}
                                       role="button"
                                       tabIndex={0}
+                                      title="Klik untuk melihat daftar order Antrean & Revisi"
                                       onClick={handleSelectContentType}
                                       onKeyDown={(e) => {
                                         if (e.key === "Enter" || e.key === " ") {
@@ -5770,38 +5798,33 @@ function CreativeFlowApp() {
                                         }
                                       }}
                                       className={
-                                        "text-left rounded-2xl border p-5 shadow-xs transition flex flex-col justify-between gap-3 cursor-pointer " +
+                                        "text-left rounded-xl border p-3 shadow-2xs transition flex flex-col justify-between gap-2 cursor-pointer " +
                                         (isSelected
                                           ? "bg-sky-50/70 border-sky-500 ring-2 ring-sky-500/20"
                                           : "bg-white border-slate-200 hover:border-slate-300")
                                       }
                                     >
-                                      <div className="space-y-2">
-                                        <div className="flex items-center justify-between gap-2">
-                                          <span className="font-bold text-sm text-slate-900">
-                                            {item.label}
+                                      <div className="flex items-center justify-between gap-1.5">
+                                        <span className="font-bold text-xs text-slate-900 truncate" title={item.label}>
+                                          {item.label}
+                                        </span>
+                                        {isSelected && (
+                                          <span className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[9.5px] font-semibold shrink-0">
+                                            Dipilih
                                           </span>
-                                          {isSelected && (
-                                            <span className="px-2 py-0.5 rounded-md bg-sky-600 text-white text-[10px] font-semibold">
-                                              Dipilih
-                                            </span>
-                                          )}
-                                        </div>
-                                        <p className="text-xs text-slate-500">
-                                          Klik untuk melihat daftar order Antrean & Revisi
-                                        </p>
+                                        )}
                                       </div>
           
-                                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
                                         <span
                                           className={
-                                            "px-2.5 py-1 rounded-md text-xs font-semibold " +
+                                            "px-2 py-0.5 rounded text-[11px] font-semibold " +
                                             (orderCount > 0
                                               ? "bg-amber-50 text-amber-800 border border-amber-200"
                                               : "bg-slate-100 text-slate-600")
                                           }
                                         >
-                                          {orderCount} video order
+                                          {orderCount} order
                                         </span>
                                         <button
                                           type="button"
@@ -5809,10 +5832,10 @@ function CreativeFlowApp() {
                                             e.stopPropagation();
                                             handleSelectContentType();
                                           }}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                                          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer"
                                         >
                                           <span>Pilih</span>
-                                          <ChevronRight className="w-3.5 h-3.5" />
+                                          <ChevronRight className="w-3 h-3" />
                                         </button>
                                       </div>
                                     </div>
@@ -5897,6 +5920,7 @@ function CreativeFlowApp() {
                                               setShowRevisionInput(false);
                                             }
                                             if (typeof setSelectedOrderId === "function") {
+                                              setOrderNavList(Array.isArray(activePopupGroup?.orders) ? activePopupGroup.orders : []);
                                               setSelectedOrderId(ord.docId || ord.id);
                                             }
                                             setEditorContentPopupType(null);
@@ -6613,6 +6637,7 @@ function CreativeFlowApp() {
                                 onClick={() => {
                                   if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
                                   if (typeof setShowRevisionInput === "function") setShowRevisionInput(false);
+                                  setOrderNavList(Array.isArray(displayedBrandOrders) ? displayedBrandOrders : []);
                                   if (typeof setSelectedOrderId === "function") setSelectedOrderId(ord.docId || ord.id);
                                 }}
                                 className={cardBorderClass}
@@ -6755,6 +6780,7 @@ function CreativeFlowApp() {
                                 onClick={() => {
                                   if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
                                   if (typeof setShowRevisionInput === "function") setShowRevisionInput(false);
+                                  setOrderNavList(Array.isArray(displayedBrandOrders) ? displayedBrandOrders : []);
                                   if (typeof setSelectedOrderId === "function") setSelectedOrderId(ord.docId || ord.id);
                                 }}
                                 className={cardBorderClass}
@@ -7325,6 +7351,60 @@ function CreativeFlowApp() {
                           <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedOrder.title}</h3>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {(() => {
+                            const matchOrder = (o) =>
+                              (selectedOrder?.docId && o?.docId === selectedOrder.docId) ||
+                              (selectedOrder?.id && o?.id === selectedOrder.id);
+                            const customList = Array.isArray(orderNavList) ? orderNavList : [];
+                            const scopedList = Array.isArray(filteredOrders) ? filteredOrders : [];
+                            const navList =
+                              customList.length > 0 && customList.some(matchOrder)
+                                ? customList
+                                : scopedList.some(matchOrder)
+                                ? scopedList
+                                : Array.isArray(orders)
+                                ? orders
+                                : [];
+                            const curIdx = navList.findIndex(matchOrder);
+                            if (curIdx === -1 || navList.length <= 1) return null;
+                            const prevOrd = curIdx > 0 ? navList[curIdx - 1] : null;
+                            const nextOrd = curIdx < navList.length - 1 ? navList[curIdx + 1] : null;
+                            return (
+                              <div className="inline-flex items-center gap-1 mr-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                                <button
+                                  type="button"
+                                  disabled={!prevOrd}
+                                  title="Order sebelumnya"
+                                  onClick={() => {
+                                    if (!prevOrd) return;
+                                    setIsEditingOrder(false);
+                                    setSelectedOrderId(prevOrd.docId || prevOrd.id);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-xs font-semibold text-slate-700 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+                                >
+                                  <ChevronLeft className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">Sebelumnya</span>
+                                </button>
+                                <span className="text-[11px] font-bold text-slate-500 px-1 tabular-nums">
+                                  {curIdx + 1}/{navList.length}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={!nextOrd}
+                                  title="Order selanjutnya"
+                                  onClick={() => {
+                                    if (!nextOrd) return;
+                                    setIsEditingOrder(false);
+                                    setSelectedOrderId(nextOrd.docId || nextOrd.id);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-xs font-semibold text-slate-700 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+                                >
+                                  <span className="hidden sm:inline">Selanjutnya</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })()}
                           {Boolean(currentUser) && normalizeWorkflowRole(currentUser?.role) !== WORKFLOW_ROLES.PUBLISHER && (
                             <button
                               type="button"
@@ -7358,7 +7438,7 @@ function CreativeFlowApp() {
                               {isEditingOrder ? "Batal Edit" : "Edit Order"}
                             </button>
                           )}
-                          <button type="button" onClick={() => { setIsEditingOrder(false); setSelectedOrderId(null); }} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                          <button type="button" onClick={() => { setIsEditingOrder(false); setOrderNavList([]); setSelectedOrderId(null); }} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                         </div>
                       </div>
           
@@ -7533,7 +7613,7 @@ function CreativeFlowApp() {
                               </div>
                             </form>
                           ) : (
-                          <div className="text-xs text-slate-600 space-y-1.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+                          <div className="min-w-0 text-xs text-slate-600 space-y-1.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 [overflow-wrap:anywhere]">
                             <div><span className="font-semibold text-slate-800">Pemesan:</span> {selectedOrder.requestedBy} ({selectedOrder.requestedByRole})</div>
                             <div><span className="font-semibold text-slate-800">Editor:</span> {selectedOrder.assignedEditor || "-"}</div>
                             <div><span className="font-semibold text-slate-800">Deadline:</span> {selectedOrder.deadline || "-"}</div>
@@ -7546,7 +7626,9 @@ function CreativeFlowApp() {
                                 <span>-</span>
                               )}
                             </div>
-                            <div className="pt-1"><span className="font-semibold text-slate-800">Brief:</span> {selectedOrder.brief || "-"}</div>
+                            <div className="pt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                              <span className="font-semibold text-slate-800">Brief:</span> {selectedOrder.brief || "-"}
+                            </div>
                             <div className="pt-1">
                               <span className="font-semibold text-slate-800">Link RAW Footage:</span>{" "}
                               {selectedOrder.rawFootageUrl ? (
@@ -7556,7 +7638,7 @@ function CreativeFlowApp() {
                               )}
                             </div>
                             {selectedOrder.revisionNote && (
-                              <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+                              <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 whitespace-pre-wrap [overflow-wrap:anywhere]">
                                 <span className="font-bold">Catatan Revisi:</span> {selectedOrder.revisionNote}
                               </div>
                             )}

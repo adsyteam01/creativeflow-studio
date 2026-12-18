@@ -118,43 +118,71 @@ export default function TiktokProfilePanel({
       </div>
 
       {/* Pilihan 5 Akun TikTok */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200 p-2">
         {normalizedAccounts.length === 0 ? (
-          <span className="text-xs text-slate-500 px-2 py-1">
+          <span className="text-xs text-slate-500 px-2 py-1 inline-block">
             Belum ada akun TikTok tersimpan.
           </span>
         ) : (
-          normalizedAccounts.map((item) => {
-            const isActive = item.baseHandle === activeBaseHandle;
-            return (
-              <button
-                key={item.baseHandle}
-                type="button"
-                onClick={() => {
-                  setSelectedProfileHandle(item.baseHandle);
-                  setEditingHandleFor("");
-                }}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                  isActive
-                    ? "bg-slate-900 text-white border-slate-900 shadow-2xs"
-                    : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
-                }`}
-              >
-                <span className="w-5 h-5 rounded-full overflow-hidden bg-slate-200 flex items-center justify-center shrink-0 text-[10px]">
-                  {item.acc?.logoUrl ? (
-                    <img
-                      src={item.acc.logoUrl}
-                      alt={item.rawName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    "♪"
-                  )}
-                </span>
-                <span>@{item.effectiveHandle}</span>
-              </button>
-            );
-          })
+          <div className="flex flex-nowrap items-stretch gap-1 w-full">
+            {normalizedAccounts.map((item) => {
+              const isActive = item.baseHandle === activeBaseHandle;
+              const itemProf = item.cached?.profile || {};
+              const itemAvatar = itemProf.avatar || item.acc?.logoUrl || "";
+              const itemDisplayName =
+                itemProf.nickname || item.acc?.brandName || item.rawName || item.effectiveHandle;
+              return (
+                <button
+                  key={item.baseHandle}
+                  type="button"
+                  onClick={() => {
+                    setSelectedProfileHandle(item.baseHandle);
+                    setEditingHandleFor("");
+                  }}
+                  title={`${itemDisplayName} (@${item.effectiveHandle})`}
+                  className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1.5 px-1.5 xl:px-2 py-1.5 rounded-xl transition cursor-pointer border text-left ${
+                    isActive
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-slate-50/80 hover:bg-slate-100 text-slate-800 border-slate-200"
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 lg:w-6 lg:h-6 rounded-full overflow-hidden flex items-center justify-center shrink-0 text-[9px] font-bold border ${
+                      isActive ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-200 border-slate-300/70 text-slate-600"
+                    }`}
+                  >
+                    {itemAvatar ? (
+                      <img
+                        src={itemAvatar}
+                        alt={itemDisplayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      "♪"
+                    )}
+                  </span>
+                  <span className="min-w-0 leading-tight">
+                    <span
+                      style={{ fontSize: "clamp(8px, 0.62vw, 11.5px)" }}
+                      className={`block font-extrabold whitespace-nowrap truncate ${
+                        isActive ? "text-white" : "text-slate-900"
+                      }`}
+                    >
+                      {itemDisplayName}
+                    </span>
+                    <span
+                      style={{ fontSize: "clamp(7px, 0.54vw, 10px)" }}
+                      className={`block font-medium whitespace-nowrap truncate mt-0.5 ${
+                        isActive ? "text-slate-300" : "text-slate-500"
+                      }`}
+                    >
+                      @{item.effectiveHandle}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
 
