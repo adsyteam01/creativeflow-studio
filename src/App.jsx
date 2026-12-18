@@ -412,15 +412,24 @@ function extractGoogleDriveId(url) {
 function VideoPreviewPlayer({ previewUrl, title, platform }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [driveIframeFallback, setDriveIframeFallback] = useState(false);
+  const [showOverlayControls, setShowOverlayControls] = useState(false);
   const videoRef = React.useRef(null);
 
   const driveId = useMemo(() => extractGoogleDriveId(previewUrl), [previewUrl]);
   const drivePreviewUrl = driveId ? "https://drive.google.com/file/d/" + driveId + "/preview?autoplay=1&loop=1" : "";
   const driveDownloadUrl = driveId ? "https://drive.google.com/uc?export=download&id=" + driveId : previewUrl;
+  const useIframe = Boolean(driveId && driveIframeFallback);
+  const directVideoSrc = driveId ? driveDownloadUrl : previewUrl;
+
+  useEffect(() => {
+    setDriveIframeFallback(false);
+    setShowOverlayControls(false);
+  }, [previewUrl]);
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!previewUrl || driveId || !el) {
+    if (!directVideoSrc || useIframe || !el) {
       setIsPlaying(false);
       return;
     }
@@ -437,10 +446,11 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
           .then(() => setIsPlaying(true))
           .catch(() => setIsPlaying(false));
       });
-  }, [previewUrl, driveId]);
+  }, [directVideoSrc, useIframe]);
 
   const togglePlay = () => {
-    if (!videoRef.current || !previewUrl) return;
+    if (!videoRef.current || !directVideoSrc) return;
+    setShowOverlayControls(true);
     if (videoRef.current.paused) {
       videoRef.current.play().catch(() => {});
       setIsPlaying(true);
@@ -492,9 +502,9 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
         </span>
       </div>
 
-      <div className="w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-sm flex items-center justify-center">
+      <div className="relative w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-sm flex items-center justify-center">
         {previewUrl ? (
-          driveId ? (
+          useIframe ? (
             <iframe
               src={drivePreviewUrl}
               title={title || "Preview Video Google Drive"}
@@ -503,17 +513,44 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
               className="w-[112%] h-[106%] -ml-[4%] -mt-[3%] border-0 block"
             />
           ) : (
-            <video
-              ref={videoRef}
-              src={previewUrl}
-              muted={isMuted}
-              loop
-              playsInline
-              onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
-              onClick={togglePlay}
-              className="w-full h-full object-cover cursor-pointer block"
-            />
+            <>
+              <video
+                ref={videoRef}
+                src={directVideoSrc}
+                muted={isMuted}
+                loop
+                playsInline
+                onPlay={() => setIsPlaying(true)}
+                onPause={() => setIsPlaying(false)}
+                onError={() => {
+                  if (driveId && !driveIframeFallback) {
+                    setDriveIframeFallback(true);
+                  }
+                }}
+                onClick={togglePlay}
+                className="w-full h-full object-cover cursor-pointer block"
+              />
+              {showOverlayControls && (
+                <div className="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between gap-1.5 bg-slate-950/70 backdrop-blur-xs text-white px-2.5 py-1.5 rounded-xl pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={togglePlay}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    <span>{isPlaying ? "Jeda" : "Putar"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {isMuted ? <VolumeX className="w-3.5 h-3.5 text-amber-300" /> : <Volume2 className="w-3.5 h-3.5 text-sky-300" />}
+                    <span>{isMuted ? "Mute" : "Audio"}</span>
+                  </button>
+                </div>
+              )}
+            </>
           )
         ) : (
           <div className="p-4 text-center text-slate-300 flex flex-col items-center gap-2">
@@ -528,7 +565,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
         )}
       </div>
 
-      {previewUrl && !driveId && (
+      {previewUrl && !useIframe && showOverlayControls && (
         <div className="w-full grid grid-cols-2 gap-1.5 bg-slate-100 border border-slate-200 p-1.5 rounded-xl">
           <button
             type="button"
