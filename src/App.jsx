@@ -2333,6 +2333,46 @@ function CreativeFlowApp() {
     reviewDone: scopedOrdersForStats.filter((o) => o.status === "Review" || o.status === "Selesai").length,
   }), [scopedOrdersForStats]);
 
+  const dockBadgeCount = useMemo(() => {
+    if (!currentUser) return 0;
+    const roleKey = normalizeWorkflowRole(currentUser?.role);
+    const ordersList = Array.isArray(orders) ? orders : [];
+    const scriptsList = Array.isArray(preProductionScripts) ? preProductionScripts : [];
+    if (roleKey === WORKFLOW_ROLES.EDITOR) {
+      return ordersList.filter((o) => {
+        if (!isOrderVisibleToCurrentEditor(o, currentUser)) return false;
+        const st = String(o?.status || "").trim();
+        return st === ORDER_STATUSES.REVISION || st === ORDER_STATUSES.QUEUE || st === ORDER_STATUSES.IN_PROGRESS;
+      }).length;
+    }
+    if (isBrandManager || roleKey === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER) {
+      const curateCount = ordersList.filter((o) => {
+        const st = String(o?.status || "").trim();
+        return st === ORDER_STATUSES.BM_CURATION || st === "Review";
+      }).length;
+      const pendingBmCount = isBrandManager
+        ? scriptsList.filter((s) => s?.status === SCRIPT_STATUSES.PENDING_BM).length
+        : 0;
+      return curateCount + pendingBmCount;
+    }
+    if (roleKey === WORKFLOW_ROLES.PUBLISHER) {
+      return ordersList.filter((o) => isOrderReadyToPostStatus(o)).length;
+    }
+    if (roleKey === WORKFLOW_ROLES.PRODUCTION) {
+      return scriptsList.filter(
+        (s) => s?.status === SCRIPT_STATUSES.REVISION || s?.status === SCRIPT_STATUSES.APPROVED_SHOOT
+      ).length;
+    }
+    return 0;
+  }, [currentUser, orders, preProductionScripts, isBrandManager]);
+
+  useEffect(() => {
+    document.title = dockBadgeCount > 0 ? `(${dockBadgeCount}) CreativeFlow Studio` : "CreativeFlow Studio";
+    try {
+      window.webkit?.messageHandlers?.dockBadge?.postMessage(dockBadgeCount);
+    } catch (_) {}
+  }, [dockBadgeCount]);
+
   const productivityData = useMemo(() => {
     const rawOrders = Array.isArray(orders) ? orders : [];
     const roleStr = String(currentUser?.role || "").trim().toLowerCase();
