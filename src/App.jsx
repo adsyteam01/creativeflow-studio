@@ -409,7 +409,7 @@ function extractGoogleDriveId(url) {
   return "";
 }
 
-function VideoPreviewPlayer({ previewUrl, title, platform }) {
+function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [driveIframeFallback, setDriveIframeFallback] = useState(false);
@@ -492,15 +492,17 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
   };
 
   return (
-    <div className="w-full max-w-[270px] mx-auto flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 truncate">
-          9:16 • {platform}
-        </span>
-        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-          {driveId ? "Drive" : "MP4"}
-        </span>
-      </div>
+    <div className={`w-full ${compact ? "" : "max-w-[270px] mx-auto"} flex flex-col gap-2`}>
+      {!compact && (
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 truncate">
+            9:16 • {platform}
+          </span>
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+            {driveId ? "Drive" : "MP4"}
+          </span>
+        </div>
+      )}
 
       <div className="relative w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-sm flex items-center justify-center">
         {previewUrl ? (
@@ -611,6 +613,215 @@ function VideoPreviewPlayer({ previewUrl, title, platform }) {
       )}
       
 
+    </div>
+  );
+}
+
+function parseReferenceVideoInfo(referenceUrl = "", brief = "") {
+  const rawRef = String(referenceUrl || "").trim();
+  const briefUrls = String(brief || "").match(/https?:\/\/[^\s"'<>]+/gi) || [];
+  const isPlayableSocialOrVideo = (u) => {
+    const l = String(u || "").toLowerCase();
+    return (
+      Boolean(extractGoogleDriveId(u)) ||
+      l.includes("tiktok.com") ||
+      l.includes("instagram.com") ||
+      l.includes("facebook.com") ||
+      l.includes("fb.watch") ||
+      /\.mp4(\?|$)/i.test(l)
+    );
+  };
+  const briefVideoUrl = briefUrls.find(isPlayableSocialOrVideo) || "";
+  const url =
+    rawRef && isPlayableSocialOrVideo(rawRef)
+      ? rawRef
+      : briefVideoUrl || rawRef || briefUrls[0] || "";
+  if (!url) {
+    return { url: "", kind: "none", badge: "Referensi", openLabel: "Buka Referensi", embedUrl: "", driveId: "" };
+  }
+  const low = url.toLowerCase();
+  const driveId = extractGoogleDriveId(url);
+  if (driveId) {
+    return {
+      url,
+      kind: "drive_file",
+      badge: "Drive",
+      openLabel: "Buka di Google Drive",
+      embedUrl: `https://drive.google.com/file/d/${driveId}/preview`,
+      downloadUrl: `https://drive.google.com/uc?export=download&id=${driveId}`,
+      driveId,
+    };
+  }
+  if (low.includes("drive.google.com")) {
+    return {
+      url,
+      kind: "drive_folder",
+      badge: "Drive",
+      openLabel: "Buka di Google Drive",
+      embedUrl: "",
+      driveId: "",
+    };
+  }
+  if (low.includes("tiktok.com")) {
+    const ttMatch = url.match(/\/(?:video|v)\/(\d+)/i);
+    const ttId = ttMatch && ttMatch[1] ? ttMatch[1] : "";
+    return {
+      url,
+      kind: "tiktok",
+      badge: "TikTok",
+      openLabel: "Buka di TikTok",
+      embedUrl: ttId ? `https://www.tiktok.com/embed/v2/${ttId}` : "",
+      driveId: "",
+    };
+  }
+  if (low.includes("instagram.com")) {
+    const igMatch = url.match(/instagram\.com\/(?:[^/]+\/)?(reel|reels|p|tv)\/([a-zA-Z0-9_-]+)/i);
+    const igType = igMatch && igMatch[1] ? (igMatch[1].toLowerCase() === "reels" ? "reel" : igMatch[1].toLowerCase()) : "reel";
+    const igCode = igMatch && igMatch[2] ? igMatch[2] : "";
+    return {
+      url,
+      kind: "instagram",
+      badge: "Instagram",
+      openLabel: "Buka di Instagram",
+      embedUrl: igCode ? `https://www.instagram.com/${igType}/${igCode}/embed/` : "",
+      driveId: "",
+    };
+  }
+  if (low.includes("facebook.com") || low.includes("fb.watch")) {
+    return {
+      url,
+      kind: "facebook",
+      badge: "Facebook",
+      openLabel: "Buka di Facebook",
+      embedUrl: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false`,
+      driveId: "",
+    };
+  }
+  if (/\.mp4(\?|$)/i.test(low)) {
+    return {
+      url,
+      kind: "mp4",
+      badge: "MP4",
+      openLabel: "Buka Link Referensi",
+      embedUrl: "",
+      driveId: "",
+    };
+  }
+  return {
+    url,
+    kind: "link",
+    badge: "Link",
+    openLabel: "Buka Link Referensi",
+    embedUrl: "",
+    driveId: "",
+  };
+}
+
+function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
+  const info = useMemo(() => parseReferenceVideoInfo(referenceUrl, brief), [referenceUrl, brief]);
+  const [driveFallbackIframe, setDriveFallbackIframe] = useState(false);
+
+  useEffect(() => {
+    setDriveFallbackIframe(false);
+  }, [info.url]);
+
+  const handleDownloadRef = async () => {
+    if (!info.url) return;
+    if (info.kind === "drive_file" && info.downloadUrl) {
+      window.open(info.downloadUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (info.kind === "mp4") {
+      try {
+        const res = await fetch(info.url);
+        if (!res.ok) throw new Error("fetch failed");
+        const blob = await res.blob();
+        const blobUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        const safeName = (title || "referensi-9x16").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        a.download = `${safeName}.mp4`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(blobUrl);
+        return;
+      } catch {
+        window.open(info.url, "_blank", "noopener,noreferrer");
+        return;
+      }
+    }
+    window.open(info.url, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <div className="w-full h-full flex flex-col gap-2">
+      <div className="relative w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-violet-200 shadow-sm flex items-center justify-center">
+        {!info.url ? (
+          <div className="p-3 text-center text-slate-300 flex flex-col items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-violet-500/20 border border-violet-400/40 flex items-center justify-center text-violet-300">
+              <Film className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-semibold text-white">Video Referensi</p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Belum ada link referensi untuk order ini.
+            </p>
+          </div>
+        ) : info.kind === "mp4" || (info.kind === "drive_file" && !driveFallbackIframe) ? (
+          <video
+            src={info.kind === "drive_file" ? info.downloadUrl : info.url}
+            controls
+            playsInline
+            loop
+            muted
+            onError={() => {
+              if (info.kind === "drive_file" && !driveFallbackIframe) {
+                setDriveFallbackIframe(true);
+              }
+            }}
+            className="w-full h-full object-cover block"
+          />
+        ) : info.embedUrl ? (
+          <iframe
+            src={info.embedUrl}
+            title={`Referensi ${info.badge}`}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowFullScreen
+            className="w-full h-full border-0 block bg-white"
+          />
+        ) : (
+          <div className="p-3 text-center text-slate-300 flex flex-col items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-violet-500/20 border border-violet-400/40 flex items-center justify-center text-violet-300">
+              <Film className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-semibold text-white">Referensi {info.badge}</p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Preview langsung tidak tersedia untuk link ini. Gunakan tombol di bawah untuk membuka.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {info.url && (
+        <>
+          <a
+            href={info.url}
+            target="_blank"
+            rel="noreferrer"
+            className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold transition text-center truncate"
+          >
+            {info.openLabel}
+          </a>
+          <button
+            type="button"
+            onClick={handleDownloadRef}
+            className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-all cursor-pointer duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Unduh Video
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -7421,7 +7632,7 @@ function CreativeFlowApp() {
           
                 {selectedOrder && (
                   <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="bg-white rounded-2xl border border-sky-100 max-w-3xl w-full p-6 shadow-xl my-8" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(254, 243, 199, 0.38) 100%)" }}>
+                    <div className="bg-white rounded-2xl border border-sky-100 max-w-5xl w-full p-6 shadow-xl my-8" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(254, 243, 199, 0.38) 100%)" }}>
                       <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -7557,12 +7768,16 @@ function CreativeFlowApp() {
                         </div>
                       </div>
           
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5">
-                        <div className="md:col-span-5">
-                          <VideoPreviewPlayer previewUrl={selectedOrder.previewUrl} title={selectedOrder.title} platform={selectedOrder.platform} />
+                      <div className="grid grid-cols-1 md:grid-cols-[285px_minmax(0,1fr)_285px] gap-5 pt-5 items-stretch">
+                        <div className="min-w-0">
+                          <ReferenceVideoPlayer
+                            referenceUrl={selectedOrder.referenceUrl}
+                            brief={selectedOrder.brief}
+                            title={selectedOrder.title}
+                          />
                         </div>
-          
-                        <div className="md:col-span-7 space-y-4">
+
+                        <div className="space-y-4 min-w-0">
                           {isEditingOrder && Boolean(currentUser) && normalizeWorkflowRole(currentUser?.role) !== WORKFLOW_ROLES.PUBLISHER ? (
                             <form
                               onSubmit={async (e) => {
@@ -8160,6 +8375,15 @@ function CreativeFlowApp() {
                               )}
                             </div>
                           )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <VideoPreviewPlayer
+                            previewUrl={selectedOrder.previewUrl}
+                            title={selectedOrder.title}
+                            platform={selectedOrder.platform}
+                            compact
+                          />
                         </div>
                       </div>
                     </div>
