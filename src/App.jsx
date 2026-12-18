@@ -3023,7 +3023,7 @@ function CreativeFlowApp() {
       .replace(/^@+/, "");
     const profileAgeMs = Date.now() - Number(existing?.lastProfileSyncedAtMs || 0);
     const shouldFetchFull =
-      forceFull || !existing?.profile?.followers || profileAgeMs > 7 * 86400000;
+      forceFull || !existing?.profile?.followers || profileAgeMs > 2 * 86400000;
     const mode = shouldFetchFull ? "full" : "posts";
 
     setSyncingTiktokAccount(cacheKey);

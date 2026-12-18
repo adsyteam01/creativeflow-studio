@@ -390,8 +390,9 @@ export default function TiktokGrowthPanel({
         let lastKnownFollowers = Number(prof.followers || 0);
         let lastKnownLikes = Number(prof.likes || 0);
         let firstSnapshotDate = "";
+        let firstSnapKey = "";
         if (snapshotMap.size > 0) {
-          const firstSnapKey = Array.from(snapshotMap.keys()).sort()[0];
+          firstSnapKey = Array.from(snapshotMap.keys()).sort()[0];
           const p = String(firstSnapKey).split("-");
           if (p.length === 3) firstSnapshotDate = `${p[2]}/${p[1]}/${p[0]}`;
           const firstSnap = snapshotMap.get(firstSnapKey);
@@ -402,7 +403,12 @@ export default function TiktokGrowthPanel({
           }
         }
 
-        const dailyPoints = dateKeys.map((dateKey) => {
+        const effectiveDateKeys =
+          snapshotMap.size === 0
+            ? []
+            : dateKeys.filter((k) => !firstSnapKey || k >= firstSnapKey);
+
+        const dailyPoints = effectiveDateKeys.map((dateKey) => {
           const snap = snapshotMap.get(dateKey);
           if (snap) {
             lastKnownViews = snap.views;
