@@ -382,7 +382,7 @@ function BrandLogo({ sizeClass = "w-12 h-12 sm:w-14 sm:h-14" }) {
     <div
       className={
         sizeClass +
-        " rounded-full overflow-hidden border-2 border-amber-400 bg-white shadow-sm flex items-center justify-center shrink-0"
+        " aspect-square rounded-xl overflow-hidden border border-amber-400 bg-white shadow-sm flex items-center justify-center shrink-0"
       }
       aria-label="CreativeFlow Studio Logo"
     >
@@ -391,7 +391,7 @@ function BrandLogo({ sizeClass = "w-12 h-12 sm:w-14 sm:h-14" }) {
           src="/Logo_3.jpeg"
           alt="CreativeFlow Studio Logo"
           onError={() => setImgError(true)}
-          className="w-full h-full object-cover scale-[1.06]"
+          className="w-full h-full object-contain p-0.5"
         />
       ) : (
         <span className="font-bold text-xs text-sky-700">ADSY</span>
@@ -718,13 +718,40 @@ function parseReferenceVideoInfo(referenceUrl = "", brief = "") {
 }
 
 const tiktokRefVideoCache = new Map();
+const TT_REF_SESSION_KEY = "cf_tt_ref_cache_v1";
+
+function readTtRefSessionCache(url) {
+  if (tiktokRefVideoCache.has(url)) return tiktokRefVideoCache.get(url);
+  try {
+    const raw = window.sessionStorage.getItem(TT_REF_SESSION_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    const entry = parsed?.[url];
+    if (entry && Date.now() - Number(entry.savedAt || 0) < 2 * 60 * 60 * 1000) {
+      tiktokRefVideoCache.set(url, entry);
+      return entry;
+    }
+  } catch (_) {}
+  return undefined;
+}
+
+function writeTtRefSessionCache(url, value) {
+  const entry = { ...value, savedAt: Date.now() };
+  tiktokRefVideoCache.set(url, entry);
+  try {
+    const raw = window.sessionStorage.getItem(TT_REF_SESSION_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    parsed[url] = entry;
+    window.sessionStorage.setItem(TT_REF_SESSION_KEY, JSON.stringify(parsed));
+  } catch (_) {}
+}
 
 function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
   const info = useMemo(() => parseReferenceVideoInfo(referenceUrl, brief), [referenceUrl, brief]);
   const [driveFallbackIframe, setDriveFallbackIframe] = useState(false);
   const [resolvedTiktokPlayUrl, setResolvedTiktokPlayUrl] = useState("");
   const [resolvedTiktokVideoId, setResolvedTiktokVideoId] = useState("");
-  const [tiktokPlayRequested, setTiktokPlayRequested] = useState(false);
+  const [resolvedTiktokCover, setResolvedTiktokCover] = useState("");
   const [resolvingTiktok, setResolvingTiktok] = useState(false);
   const [tiktokLoadFailed, setTiktokLoadFailed] = useState(false);
   const [isDownloadingRef, setIsDownloadingRef] = useState(false);
@@ -733,55 +760,59 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
     setDriveFallbackIframe(false);
     setResolvedTiktokPlayUrl("");
     setResolvedTiktokVideoId("");
-    setTiktokPlayRequested(false);
-    setResolvingTiktok(false);
+    setResolvedTiktokCover("");
     setTiktokLoadFailed(false);
-    if (info.kind === "tiktok" && info.url) {
-      const cached = tiktokRefVideoCache.get(info.url);
-      if (cached && typeof cached === "object") {
-        setResolvedTiktokPlayUrl(cached.playUrl || "");
-        setResolvedTiktokVideoId(cached.videoId || "");
-      }
+    if (info.kind !== "tiktok" || !info.url) {
+      setResolvingTiktok(false);
+      return;
     }
-  }, [info.kind, info.url]);
-
-  const handleLoadAndPlayTiktok = async () => {
-    if (info.kind !== "tiktok" || !info.url) return;
-    setTiktokPlayRequested(true);
-    setTiktokLoadFailed(false);
-    const cached = tiktokRefVideoCache.get(info.url);
+    const cached = readTtRefSessionCache(info.url);
     if (cached && typeof cached === "object") {
       setResolvedTiktokPlayUrl(cached.playUrl || "");
       setResolvedTiktokVideoId(cached.videoId || "");
+      setResolvedTiktokCover(cached.cover || "");
+      setResolvingTiktok(false);
       if (!cached.playUrl && !cached.videoId) setTiktokLoadFailed(true);
       return;
     }
+    let cancelled = false;
     setResolvingTiktok(true);
-    try {
-      const res = await fetch(`/api/tiktok-video?url=${encodeURIComponent(info.url)}`);
-      const data = await res.json().catch(() => ({}));
-      const play = data?.ok && data?.playUrl ? String(data.playUrl).trim() : "";
-      const vidId = data?.ok && data?.videoId ? String(data.videoId).trim() : "";
-      tiktokRefVideoCache.set(info.url, { playUrl: play, videoId: vidId });
-      setResolvedTiktokPlayUrl(play);
-      setResolvedTiktokVideoId(vidId);
-      if (!play && !vidId) setTiktokLoadFailed(true);
-    } catch {
-      tiktokRefVideoCache.set(info.url, { playUrl: "", videoId: "" });
-      setResolvedTiktokPlayUrl("");
-      setResolvedTiktokVideoId("");
-      setTiktokLoadFailed(true);
-    } finally {
-      setResolvingTiktok(false);
-    }
-  };
+    fetch(`/api/tiktok-video?url=${encodeURIComponent(info.url)}`)
+      .then((res) => res.json().catch(() => ({})))
+      .then((data) => {
+        if (cancelled) return;
+        const play = data?.ok && data?.playUrl ? String(data.playUrl).trim() : "";
+        const vidId = data?.ok && data?.videoId ? String(data.videoId).trim() : "";
+        const cov = data?.ok && data?.cover ? String(data.cover).trim() : "";
+        if (play || vidId) {
+          writeTtRefSessionCache(info.url, { playUrl: play, videoId: vidId, cover: cov });
+        }
+        setResolvedTiktokPlayUrl(play);
+        setResolvedTiktokVideoId(vidId);
+        setResolvedTiktokCover(cov);
+        if (!play && !vidId) setTiktokLoadFailed(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResolvedTiktokPlayUrl("");
+        setResolvedTiktokVideoId("");
+        setResolvedTiktokCover("");
+        setTiktokLoadFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setResolvingTiktok(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [info.kind, info.url]);
 
   const directRefVideoUrl =
     info.kind === "mp4"
       ? info.url
       : info.kind === "drive_file" && !driveFallbackIframe
       ? info.downloadUrl
-      : info.kind === "tiktok" && tiktokPlayRequested && resolvedTiktokPlayUrl
+      : info.kind === "tiktok" && resolvedTiktokPlayUrl
       ? resolvedTiktokPlayUrl
       : "";
 
@@ -850,20 +881,6 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
               Belum ada link referensi untuk order ini.
             </p>
           </div>
-        ) : info.kind === "tiktok" && !tiktokPlayRequested ? (
-          <button
-            type="button"
-            onClick={handleLoadAndPlayTiktok}
-            className="w-full h-full flex flex-col items-center justify-center gap-3 p-4 text-center cursor-pointer bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 hover:from-slate-800 transition"
-          >
-            <span className="w-14 h-14 rounded-full bg-white/15 border border-white/30 flex items-center justify-center text-white shadow-lg hover:scale-105 transition">
-              <Play className="w-6 h-6 fill-white ml-0.5" />
-            </span>
-            <span className="text-xs font-bold text-white">Putar Referensi TikTok</span>
-            <span className="text-[10.5px] text-slate-400">
-              Klik Play untuk memuat &amp; memutar video
-            </span>
-          </button>
         ) : resolvingTiktok ? (
           <div className="p-3 text-center text-slate-300 flex flex-col items-center gap-2">
             <div className="w-7 h-7 rounded-full border-2 border-violet-400/40 border-t-violet-300 animate-spin" />
@@ -872,8 +889,9 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
         ) : directRefVideoUrl ? (
           <video
             src={directRefVideoUrl}
+            poster={resolvedTiktokCover || undefined}
             controls
-            autoPlay={info.kind === "tiktok" && tiktokPlayRequested}
+            preload="metadata"
             playsInline
             loop
             muted={false}
@@ -5561,6 +5579,13 @@ function CreativeFlowApp() {
                               <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
                                 {visiblePublisherOrders.map((ord) => {
                                   const posted = isOrderPostedItem(ord);
+                                  const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                                  const basketState =
+                                    rawYb === "tanpa_keranjang" || ord?.hasYellowBasket === false
+                                      ? "without"
+                                      : rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true
+                                      ? "with"
+                                      : "unknown";
                                   return (
                                     <div
                                       key={ord.docId || ord.id}
@@ -5570,11 +5595,15 @@ function CreativeFlowApp() {
                                           setSelectedOrderId(ord.docId || ord.id);
                                         }
                                       }}
-                                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-sky-400 transition flex flex-col justify-between gap-3 cursor-pointer"
+                                      className={`rounded-2xl border p-4 shadow-xs transition flex flex-col justify-between gap-3 cursor-pointer ${
+                                        basketState === "with"
+                                          ? "border-amber-300 bg-amber-50/75 hover:border-amber-400"
+                                          : "border-slate-200 bg-white hover:border-sky-400"
+                                      }`}
                                     >
                                       <div className="space-y-2">
                                         <div className="flex items-center justify-between gap-2">
-                                          <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold truncate">
+                                          <span className="px-2.5 py-0.5 rounded-lg bg-white/80 border border-slate-200/70 text-slate-700 text-[11px] font-bold truncate">
                                             {ord.id || "-"} • {ord.brand || "-"}
                                           </span>
                                           <span
@@ -5591,9 +5620,22 @@ function CreativeFlowApp() {
                                         <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
                                           {ord.title || "Tanpa Judul"}
                                         </h3>
-                                        <p className="text-xs text-slate-500 line-clamp-2">
-                                          {ord.accountName || ord.platform || "TikTok"}
-                                        </p>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          {basketState !== "unknown" && (
+                                            <span
+                                              className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                                                basketState === "with"
+                                                  ? "bg-amber-200/80 text-amber-950 border-amber-300"
+                                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                                              }`}
+                                            >
+                                              {basketState === "with" ? "Dengan Keranjang Kuning" : "Tanpa Keranjang Kuning"}
+                                            </span>
+                                          )}
+                                          <span className="text-[11px] text-slate-500 truncate">
+                                            {ord.accountName || ord.platform || "TikTok"}
+                                          </span>
+                                        </div>
                                       </div>
           
                                       <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
@@ -7803,9 +7845,29 @@ function CreativeFlowApp() {
                   </div>
                 )}
           
-                {selectedOrder && (
+                {selectedOrder && (() => {
+                  const selYbRaw = String(selectedOrder?.yellowBasketType || "").trim().toLowerCase();
+                  const selBasketState =
+                    selYbRaw === "tanpa_keranjang" || selectedOrder?.hasYellowBasket === false
+                      ? "without"
+                      : selYbRaw === "dengan_keranjang" || selectedOrder?.hasYellowBasket === true
+                      ? "with"
+                      : "unknown";
+                  return (
                   <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="bg-white rounded-2xl border border-sky-100 max-w-5xl w-full p-6 shadow-xl my-8" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(254, 243, 199, 0.38) 100%)" }}>
+                    <div
+                      className={`bg-white rounded-2xl max-w-5xl w-full p-6 shadow-xl my-8 ${
+                        selBasketState === "with"
+                          ? "border-2 border-amber-300"
+                          : "border border-sky-100"
+                      }`}
+                      style={{
+                        backgroundImage:
+                          selBasketState === "with"
+                            ? "linear-gradient(145deg, rgba(255, 253, 238, 0.98) 0%, rgba(254, 243, 199, 0.62) 60%, rgba(255, 251, 235, 0.96) 100%)"
+                            : "linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.42) 65%, rgba(248, 250, 252, 0.92) 100%)",
+                      }}
+                    >
                       <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -8469,7 +8531,27 @@ function CreativeFlowApp() {
                               </div>
           
                               {canMarkPosted(currentUser?.role) && (selectedOrder.status === "Siap Posting" || selectedOrder.status === "Selesai") && !selectedOrder.isPosted && (
-                                <div className="pt-2">
+                                <div className="pt-2 space-y-2">
+                                  {selBasketState !== "unknown" && (
+                                    <div
+                                      className={`w-full rounded-xl border px-3 py-2 text-xs font-bold flex items-center justify-between gap-2 ${
+                                        selBasketState === "with"
+                                          ? "bg-amber-100/90 border-amber-300 text-amber-950"
+                                          : "bg-slate-100 border-slate-300 text-slate-700"
+                                      }`}
+                                    >
+                                      <span>
+                                        {selBasketState === "with"
+                                          ? "Dengan Keranjang Kuning"
+                                          : "Tanpa Keranjang Kuning"}
+                                      </span>
+                                      <span className="text-[10.5px] font-medium opacity-80">
+                                        {selBasketState === "with"
+                                          ? "Tautkan produk saat posting"
+                                          : "Posting tanpa tautan produk"}
+                                      </span>
+                                    </div>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={postingOrderDocId === selectedOrder.docId}
@@ -8561,7 +8643,8 @@ function CreativeFlowApp() {
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
           
                 {isWaModalOpen && (
                   <div className="fixed inset-0 z-[60] pointer-events-none">
