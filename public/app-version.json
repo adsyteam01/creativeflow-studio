@@ -2,5 +2,9 @@
   "androidVersionCode": 4,
   "androidVersionName": "1.1.2",
   "androidApkUrl": "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlowStudio.apk",
-  "notes": "Tombol Kembali Android mengikuti riwayat 15 langkah seperti di Mac sebelum keluar aplikasi."
+  "notes": "Tombol Kembali Android mengikuti riwayat 15 langkah seperti di Mac sebelum keluar aplikasi.",
+  "macVersionCode": 1,
+  "macVersionName": "1.0.0",
+  "macDmgUrl": "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlow-Studio-Mac.dmg",
+  "macNotes": "Auto-update DMG bawaan untuk aplikasi Mac CreativeFlow Studio."
 }

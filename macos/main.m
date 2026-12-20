@@ -2,6 +2,8 @@
 #import <WebKit/WebKit.h>
 #import <UserNotifications/UserNotifications.h>
 
+static const NSInteger kMacAppVersionCode = 1;
+
 @interface AppDelegate : NSObject <NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate, NSToolbarDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) WKWebView *webView;
@@ -70,6 +72,67 @@
 
     [NSApp activateIgnoringOtherApps:YES];
     [self.webView loadRequest:[NSURLRequest requestWithURL:self.startURL]];
+    [self checkForMacUpdate];
+}
+
+- (void)checkForMacUpdate {
+    NSString *urlStr = [NSString stringWithFormat:@"https://creativeflow-studio.vercel.app/app-version.json?t=%.0f",
+                        [[NSDate date] timeIntervalSince1970]];
+    NSURL *url = [NSURL URLWithString:urlStr];
+    if (!url) return;
+
+    NSURLRequest *req = [NSURLRequest requestWithURL:url
+                                         cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                     timeoutInterval:12.0];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req
+                                     completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error || !data) return;
+        NSDictionary *info = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (![info isKindOfClass:[NSDictionary class]]) return;
+
+        NSInteger remoteCode = [info[@"macVersionCode"] integerValue];
+        NSString *remoteName = [info[@"macVersionName"] isKindOfClass:[NSString class]] ? info[@"macVersionName"] : @"terbaru";
+        NSString *dmgUrlStr = [info[@"macDmgUrl"] isKindOfClass:[NSString class]] ? info[@"macDmgUrl"] : @"";
+        NSString *notes = [info[@"macNotes"] isKindOfClass:[NSString class]] ? info[@"macNotes"] : @"";
+
+        if (remoteCode > kMacAppVersionCode && dmgUrlStr.length > 0) {
+            NSURL *dmgURL = [NSURL URLWithString:dmgUrlStr];
+            if (!dmgURL) return;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NSAlert *alert = [[NSAlert alloc] init];
+                alert.messageText = [NSString stringWithFormat:@"Update CreativeFlow Studio v%@", remoteName];
+                alert.informativeText = notes.length > 0
+                    ? [NSString stringWithFormat:@"%@\n\nUnduh dan buka installer .dmg sekarang?", notes]
+                    : @"Versi baru aplikasi Mac tersedia. Unduh dan buka installer .dmg sekarang?";
+                [alert addButtonWithTitle:@"Download & Install"];
+                [alert addButtonWithTitle:@"Nanti"];
+                if ([alert runModal] == NSAlertFirstButtonReturn) {
+                    [self downloadAndOpenMacUpdate:dmgURL];
+                }
+            });
+        }
+    }] resume];
+}
+
+- (void)downloadAndOpenMacUpdate:(NSURL *)dmgURL {
+    NSURLRequest *req = [NSURLRequest requestWithURL:dmgURL
+                                         cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                     timeoutInterval:60.0];
+    [[[NSURLSession sharedSession] downloadTaskWithRequest:req
+                                         completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+        if (error || !location) return;
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSURL *downloadsDir = [[fm URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask] firstObject];
+        NSURL *destURL = [downloadsDir URLByAppendingPathComponent:@"CreativeFlow-Studio-Mac.dmg"];
+        [fm removeItemAtURL:destURL error:nil];
+        NSError *moveErr = nil;
+        [fm moveItemAtURL:location toURL:destURL error:&moveErr];
+        if (!moveErr) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSWorkspace sharedWorkspace] openURL:destURL];
+            });
+        }
+    }] resume];
 }
 
 - (void)updateDockBadge:(NSInteger)count {
