@@ -297,7 +297,7 @@ export default function TiktokGrowthPanel({
 }) {
   const [range, setRange] = useState("month"); // "month" | "7d" | "30d" | "prev_month"
   const [selectedHandle, setSelectedHandle] = useState("");
-  const [normalizeScale, setNormalizeScale] = useState(true);
+  const [normalizeScale, setNormalizeScale] = useState(false);
   const [visibleSeries, setVisibleSeries] = useState({
     views: true,
     followers: true,

@@ -375,23 +375,28 @@ function resolveCurrentUserWhatsApp(user, usersList = []) {
   return "";
 }
 
-function BrandLogo({ sizeClass = "w-12 h-12 sm:w-14 sm:h-14" }) {
+function BrandLogo({ sizeClass = "w-14 h-14 sm:w-16 sm:h-16", bordered = false }) {
   const [imgError, setImgError] = useState(false);
 
   return (
     <div
       className={
         sizeClass +
-        " aspect-square rounded-xl overflow-hidden border border-amber-400 bg-white shadow-sm flex items-center justify-center shrink-0"
+        " aspect-square rounded-xl flex items-center justify-center shrink-0" +
+        (bordered ? " overflow-hidden bg-white border-2 border-amber-400 shadow-sm" : " bg-transparent")
       }
       aria-label="CreativeFlow Studio Logo"
     >
       {!imgError ? (
         <img
-          src="/Logo_3.jpeg"
+          src={bordered ? "/Logo_3.jpeg" : "/logo-transparent.png"}
           alt="CreativeFlow Studio Logo"
           onError={() => setImgError(true)}
-          className="w-full h-full object-contain p-0.5"
+          className={
+            bordered
+              ? "w-full h-full object-contain p-1"
+              : "w-full h-full object-contain"
+          }
         />
       ) : (
         <span className="font-bold text-xs text-sky-700">ADSY</span>
@@ -468,13 +473,20 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
 
   const handleDownload = async () => {
     if (!previewUrl) return;
+    const safeName = (title || "video-9x16").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "video-9x16";
+    const filename = safeName + ".mp4";
     if (driveId) {
+      if (window.webkit?.messageHandlers?.downloadFile) {
+        window.webkit.messageHandlers.downloadFile.postMessage({
+          url: driveDownloadUrl,
+          filename,
+        });
+        return;
+      }
       window.open(driveDownloadUrl, "_blank", "noopener,noreferrer");
       return;
     }
-    const safeName = (title || "video-9x16").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "video-9x16";
-    const filename = safeName + ".mp4";
-    if (window.webkit?.messageHandlers?.downloadFile && !driveId) {
+    if (window.webkit?.messageHandlers?.downloadFile) {
       window.webkit.messageHandlers.downloadFile.postMessage({
         url: previewUrl,
         filename,
@@ -832,6 +844,14 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
   const handleDownloadRef = async () => {
     if (!info.url) return;
     if (info.kind === "drive_file" && info.downloadUrl) {
+      const safeName = (title || "referensi-drive").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "referensi-drive";
+      if (window.webkit?.messageHandlers?.downloadFile) {
+        window.webkit.messageHandlers.downloadFile.postMessage({
+          url: info.downloadUrl,
+          filename: `${safeName}.mp4`,
+        });
+        return;
+      }
       window.open(info.downloadUrl, "_blank", "noopener,noreferrer");
       return;
     }
@@ -1019,7 +1039,41 @@ function CreativeFlowApp() {
   const [profileError, setProfileError] = useState("");
   const [profileEmailDraft, setProfileEmailDraft] = useState("");
   const [profileWaDraft, setProfileWaDraft] = useState("");
+  const [uiTheme, setUiTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem("cf_ui_theme");
+      return saved === "default" ? "default" : "liquidglass";
+    } catch {
+      return "liquidglass";
+    }
+  });
+  const [profileThemeDraft, setProfileThemeDraft] = useState(() => {
+    try {
+      const saved = localStorage.getItem("cf_ui_theme");
+      return saved === "default" ? "default" : "liquidglass";
+    } catch {
+      return "liquidglass";
+    }
+  });
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.theme = uiTheme === "liquidglass" ? "liquidglass" : "default";
+    }
+    try {
+      localStorage.setItem("cf_ui_theme", uiTheme === "liquidglass" ? "liquidglass" : "default");
+    } catch {
+      // ignore storage errors
+    }
+  }, [uiTheme]);
+
+  useEffect(() => {
+    const remoteTheme = currentUser?.uiTheme;
+    if (remoteTheme === "liquidglass" || remoteTheme === "default") {
+      setUiTheme(remoteTheme);
+    }
+  }, [currentUser?.uiTheme]);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const profileBtnRef = useRef(null);
   const [profilePopupPos, setProfilePopupPos] = useState({ left: 16, bottom: 84, width: 380 });
@@ -1085,6 +1139,7 @@ function CreativeFlowApp() {
     setProfileEmailDraft(displayUserEmail);
     setProfileWaDraft(displayUserWa);
     setProfilePhotoDraft(displayUserPhoto);
+    setProfileThemeDraft(uiTheme);
     setProfileError("");
     setIsProfileModalOpen(true);
   };
@@ -1168,13 +1223,16 @@ function CreativeFlowApp() {
     setIsSavingProfile(true);
     setProfileError("");
 
+    const nextTheme = profileThemeDraft === "liquidglass" ? "liquidglass" : "default";
     const nextData = {
       name: cleanedName,
       email: cleanedEmail,
       whatsapp: cleanedWa,
       photo: profilePhotoDraft || "",
+      uiTheme: nextTheme,
     };
 
+    setUiTheme(nextTheme);
     setProfileOverrides(nextData);
     try {
       localStorage.setItem(profileStorageKey, JSON.stringify(nextData));
@@ -1197,6 +1255,7 @@ function CreativeFlowApp() {
           ...(cleanedEmail ? { email: cleanedEmail } : {}),
           whatsapp: cleanedWa,
           photoURL: profilePhotoDraft || "",
+          uiTheme: nextTheme,
           updatedAt: typeof serverTimestamp === "function" ? serverTimestamp() : new Date().toISOString(),
         };
         await setDoc(doc(db, "teamUsers", String(targetUserDocId)), firestorePayload, { merge: true });
@@ -1218,6 +1277,7 @@ function CreativeFlowApp() {
               ...(cleanedEmail ? { email: cleanedEmail } : {}),
               whatsapp: cleanedWa,
               photoURL: profilePhotoDraft || "",
+              uiTheme: nextTheme,
             }
           : prev
       );
@@ -4144,7 +4204,7 @@ function CreativeFlowApp() {
         <div className="w-full max-w-4xl rounded-3xl bg-white/90 backdrop-blur-md border border-sky-100/90 shadow-xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-5">
             <div className="flex items-center gap-3.5">
-              <BrandLogo sizeClass="w-12 h-12" />
+              <BrandLogo sizeClass="w-12 h-12" bordered />
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
@@ -4199,7 +4259,7 @@ function CreativeFlowApp() {
           <div className="lg:col-span-6 p-6 sm:p-8 md:p-10 bg-gradient-to-b from-sky-600 to-sky-700 text-white flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-3">
-                <BrandLogo sizeClass="w-12 h-12 sm:w-14 sm:h-14 shrink-0" />
+                <BrandLogo sizeClass="w-14 h-14 sm:w-16 sm:h-16 shrink-0" bordered />
                 <div className="text-left min-w-0">
                   <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight leading-tight whitespace-nowrap">CreativeFlow Studio</h1>
                   <p className="text-amber-200 text-[11px] sm:text-sm font-medium leading-snug mt-0.5">Portal Order & Antrean Edit Video Sosial Media Tim</p>
@@ -4523,9 +4583,9 @@ function CreativeFlowApp() {
       )}
       <div className="w-full max-w-none py-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0 overflow-x-clip">
         <aside className={`w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} lg:overflow-y-auto`}>
-            <div className="space-y-2">
-              <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-slate-100 w-full min-w-0">
-                <div className="w-[clamp(2.35rem,19cqw,3.15rem)] shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>img]:w-full [&>img]:h-full">
+            <div className="flex flex-col gap-2">
+              <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-amber-300/80 w-full min-w-0">
+                <div className="w-[clamp(2.75rem,24cqw,3.65rem)] shrink-0 flex items-center justify-center">
                   <BrandLogo sizeClass="w-full h-full aspect-square" />
                 </div>
                 <div className="min-w-0 flex flex-col justify-center text-left">
@@ -4656,6 +4716,8 @@ function CreativeFlowApp() {
                 Analytic Performa
               </button>
 
+              <div className="border-t border-amber-300/80 my-0.5" />
+
               <button
                 type="button"
                 onClick={() => setActiveLeftNav("tiktok_profile")}
@@ -4671,6 +4733,8 @@ function CreativeFlowApp() {
               >
                 Account Growth
               </button>
+
+              <div className="border-t border-amber-300/80 my-0.5" />
 
               <button
                 type="button"
@@ -7489,6 +7553,42 @@ function CreativeFlowApp() {
                         </div>
                       </div>
 
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-700">Tema Tampilan</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileThemeDraft("liquidglass");
+                              document.documentElement.dataset.theme = "liquidglass";
+                            }}
+                            className={`px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              profileThemeDraft === "liquidglass"
+                                ? "bg-indigo-50/80 border-indigo-400 ring-2 ring-indigo-400/25 text-indigo-950"
+                                : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
+                            }`}
+                          >
+                            <div className="text-xs font-bold">Liquid Glass</div>
+                            <div className="text-[10.5px] text-slate-500">Default · Efek kaca Apple</div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileThemeDraft("default");
+                              document.documentElement.dataset.theme = "default";
+                            }}
+                            className={`px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              profileThemeDraft === "default"
+                                ? "bg-sky-50 border-sky-400 ring-2 ring-sky-400/25 text-sky-950"
+                                : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
+                            }`}
+                          >
+                            <div className="text-xs font-bold">Standar</div>
+                            <div className="text-[10.5px] text-slate-500">Tanpa efek Liquid Glass</div>
+                          </button>
+                        </div>
+                      </div>
+
                       {profileError && (
                         <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
                           {profileError}
@@ -7498,7 +7598,11 @@ function CreativeFlowApp() {
                       <div className="flex items-center justify-end gap-2 pt-2">
                         <button
                           type="button"
-                          onClick={() => setIsProfileModalOpen(false)}
+                          onClick={() => {
+                            document.documentElement.dataset.theme = uiTheme;
+                            setProfileThemeDraft(uiTheme);
+                            setIsProfileModalOpen(false);
+                          }}
                           className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                         >
                           Batal
@@ -10094,16 +10198,14 @@ function ScheduledCatWidget() {
         };
         const asset = gifMap[sceneKey] || gifMap.work_energetic;
         return (
-          <div className="w-full h-44 sm:h-52 rounded-xl overflow-hidden flex items-center justify-center">
+          <div className="cf-cat-card w-full h-44 sm:h-52 rounded-2xl flex items-center justify-center">
             <img
               src={asset.src}
               alt={asset.alt}
               className="w-full h-full object-contain block"
               style={{
-                filter: "contrast(1.14) brightness(1.04)",
+                filter: "contrast(1.08) brightness(1.02)",
                 mixBlendMode: "multiply",
-                WebkitMaskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
-                maskImage: "radial-gradient(ellipse 94% 92% at 50% 50%, #000 82%, transparent 100%)",
               }}
             />
           </div>

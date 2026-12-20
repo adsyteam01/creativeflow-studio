@@ -25,6 +25,7 @@
     config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
     [config.userContentController addScriptMessageHandler:self name:@"dockBadge"];
     [config.userContentController addScriptMessageHandler:self name:@"notify"];
+    [config.userContentController addScriptMessageHandler:self name:@"downloadFile"];
 
     self.webView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
     self.webView.navigationDelegate = self;
@@ -106,7 +107,61 @@
         NSString *ident = [[NSUUID UUID] UUIDString];
         UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:ident content:content trigger:nil];
         [[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:req withCompletionHandler:nil];
+    } else if ([message.name isEqualToString:@"downloadFile"]) {
+        if (![message.body isKindOfClass:[NSDictionary class]]) return;
+        NSDictionary *dict = (NSDictionary *)message.body;
+        NSString *urlStr = [dict[@"url"] isKindOfClass:[NSString class]] ? dict[@"url"] : @"";
+        NSString *rawName = [dict[@"filename"] isKindOfClass:[NSString class]] ? dict[@"filename"] : @"video.mp4";
+        NSURL *url = [NSURL URLWithString:urlStr];
+        if (!url) return;
+        [self downloadURLToDownloadsFolder:url suggestedFilename:rawName];
     }
+}
+
+- (void)downloadURLToDownloadsFolder:(NSURL *)url suggestedFilename:(NSString *)suggestedFilename {
+    NSString *cleanName = [[suggestedFilename stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lastPathComponent];
+    if (!cleanName || cleanName.length == 0) cleanName = @"video.mp4";
+    if ([cleanName pathExtension].length == 0) cleanName = [cleanName stringByAppendingPathExtension:@"mp4"];
+
+    NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL * _Nullable location, NSURLResponse * _Nullable response, NSError * _Nullable error) {
+        if (error || !location) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+                content.title = @"Download Gagal";
+                content.body = error ? error.localizedDescription : @"Gagal mengunduh file video.";
+                content.sound = [UNNotificationSound defaultSound];
+                UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:[[NSUUID UUID] UUIDString] content:content trigger:nil];
+                [[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:req withCompletionHandler:nil];
+            });
+            return;
+        }
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSURL *downloadsDir = [[fm URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask] firstObject];
+        if (!downloadsDir) return;
+
+        NSString *base = [cleanName stringByDeletingPathExtension];
+        NSString *ext = [cleanName pathExtension];
+        NSURL *destURL = [downloadsDir URLByAppendingPathComponent:cleanName];
+        NSInteger counter = 1;
+        while ([fm fileExistsAtPath:destURL.path]) {
+            NSString *altName = [NSString stringWithFormat:@"%@-%ld.%@", base, (long)counter, ext];
+            destURL = [downloadsDir URLByAppendingPathComponent:altName];
+            counter++;
+        }
+        NSError *moveErr = nil;
+        if ([fm moveItemAtURL:location toURL:destURL error:&moveErr]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[destURL]];
+                UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+                content.title = @"Download Selesai";
+                content.body = [NSString stringWithFormat:@"%@ tersimpan di folder Downloads.", destURL.lastPathComponent];
+                content.sound = [UNNotificationSound defaultSound];
+                UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:[[NSUUID UUID] UUIDString] content:content trigger:nil];
+                [[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:req withCompletionHandler:nil];
+            });
+        }
+    }];
+    [task resume];
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center

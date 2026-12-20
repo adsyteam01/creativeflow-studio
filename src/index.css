@@ -1,1 +1,176 @@
 @import "tailwindcss";
+
+/* =========================================================
+   CreativeFlow Studio — Apple-Style Liquid Glass Theme
+   Scoped strictly to data-theme="liquidglass" so Default
+   remains 100% untouched.
+   ========================================================= */
+
+:root[data-theme="liquidglass"] body {
+  background-color: #dce9f7 !important;
+  background-image:
+    radial-gradient(ellipse 75% 65% at 10% 10%, rgba(147, 197, 253, 0.48) 0%, transparent 72%),
+    radial-gradient(ellipse 65% 60% at 90% 14%, rgba(196, 181, 253, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 70% 60% at 80% 90%, rgba(253, 230, 138, 0.30) 0%, transparent 72%),
+    linear-gradient(145deg, #d6e6f5 0%, #e1ecf5 48%, #ebe8e1 100%) !important;
+  background-attachment: fixed !important;
+  color: #0f172a;
+}
+
+/* Override App.jsx inline white-middle gradient so Liquid Glass body mesh shows through */
+:root[data-theme="liquidglass"] #root > div.min-h-screen {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* Main surfaces: sidebar, cards, panels, modals */
+:root[data-theme="liquidglass"] aside,
+:root[data-theme="liquidglass"] main > div > .bg-white,
+:root[data-theme="liquidglass"] .bg-white.rounded-2xl,
+:root[data-theme="liquidglass"] .bg-white.rounded-3xl,
+:root[data-theme="liquidglass"] .bg-white.rounded-xl {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(244, 249, 255, 0.46) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  border-color: rgba(255, 255, 255, 0.78) !important;
+  box-shadow:
+    0 8px 20px -6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Give main column breathing room so glass card shadows never clip straight */
+:root[data-theme="liquidglass"] main {
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+}
+
+/* Keep Yellow Basket cards clearly distinct in warm amber glass */
+:root[data-theme="liquidglass"] .bg-amber-50\/75,
+:root[data-theme="liquidglass"] .bg-amber-50\/70,
+:root[data-theme="liquidglass"] .bg-amber-50\/80 {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 251, 235, 0.74) 0%,
+    rgba(254, 243, 199, 0.56) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+  backdrop-filter: blur(20px) saturate(185%) !important;
+  border-color: rgba(251, 191, 36, 0.72) !important;
+  box-shadow:
+    0 8px 24px rgba(180, 83, 9, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+}
+
+/* Subtle secondary glass surfaces */
+:root[data-theme="liquidglass"] .bg-slate-50,
+:root[data-theme="liquidglass"] .bg-slate-50\/90,
+:root[data-theme="liquidglass"] .bg-slate-50\/80,
+:root[data-theme="liquidglass"] .bg-slate-50\/70,
+:root[data-theme="liquidglass"] .bg-slate-100,
+:root[data-theme="liquidglass"] .bg-slate-100\/90 {
+  background: rgba(255, 255, 255, 0.44) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(165%) !important;
+  backdrop-filter: blur(14px) saturate(165%) !important;
+  border-color: rgba(255, 255, 255, 0.65) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Glossy translucent modal backdrop */
+:root[data-theme="liquidglass"] .bg-slate-900\/40,
+:root[data-theme="liquidglass"] .bg-slate-900\/50 {
+  background-color: rgba(15, 23, 42, 0.28) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+/* Modal cards keep slightly higher opacity for maximum text readability */
+:root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl,
+:root[data-theme="liquidglass"] form.fixed.bg-white {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(241, 247, 255, 0.66) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(195%) !important;
+  backdrop-filter: blur(28px) saturate(195%) !important;
+  border-color: rgba(255, 255, 255, 0.86) !important;
+  box-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+/* Inputs & selects */
+:root[data-theme="liquidglass"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+:root[data-theme="liquidglass"] select,
+:root[data-theme="liquidglass"] textarea {
+  background-color: rgba(255, 255, 255, 0.68) !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  color: #0f172a !important;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+/* Specular top sheen on dark/primary action buttons */
+:root[data-theme="liquidglass"] button.bg-slate-900,
+:root[data-theme="liquidglass"] button.bg-sky-600,
+:root[data-theme="liquidglass"] button.bg-emerald-600,
+:root[data-theme="liquidglass"] button.bg-rose-600 {
+  box-shadow:
+    0 6px 18px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
+}
+
+:root[data-theme="liquidglass"] button.bg-slate-900 {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 59, 0.92) 0%,
+    rgba(15, 23, 42, 0.96) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* Tables stay clean & easy to read */
+:root[data-theme="liquidglass"] thead tr {
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+:root[data-theme="liquidglass"] tbody tr:hover {
+  background: rgba(255, 255, 255, 0.36) !important;
+}
+
+/* Ensure crisp text contrast across glass cards */
+:root[data-theme="liquidglass"] .text-slate-500 {
+  color: #475569;
+}
+
+/* Cat GIF feathers smoothly into the Liquid Glass sidebar with a long radial fade */
+:root[data-theme="liquidglass"] .cf-cat-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+:root[data-theme="liquidglass"] .cf-cat-card img {
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 44% at 50% 56%,
+    #000 64%,
+    rgba(0, 0, 0, 0.55) 82%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 44% at 50% 56%,
+    #000 64%,
+    rgba(0, 0, 0, 0.55) 82%,
+    transparent 100%
+  );
+}
