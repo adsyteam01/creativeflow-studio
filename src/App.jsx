@@ -10407,7 +10407,7 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className={`w-full min-w-0 relative z-0 mt-2 lg:mt-0 h-auto lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out lg:overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" || activeLeftNav === "tiktok_growth" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : activeLeftNav === "team" || activeLeftNav === "tiktok_profile" ? "hidden lg:flex lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0" : "w-full lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
+        <div className={`w-full min-w-0 relative z-0 mt-2 lg:mt-0 h-auto lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out lg:overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" || activeLeftNav === "tiktok_growth" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : activeLeftNav === "team" || activeLeftNav === "tiktok_profile" ? "hidden lg:flex lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0" : "w-full max-lg:landscape:hidden lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
           <div className="w-full h-full flex flex-col gap-2.5 min-h-0">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>
