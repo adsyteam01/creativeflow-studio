@@ -3592,7 +3592,10 @@ function CreativeFlowApp() {
     };
   }, [currentUser, devPreviewUseRealtime]);
 
-  const handleSyncTiktokProfile = async (accountObj, { forceFull = true, isAuto = false } = {}) => {
+  const handleSyncTiktokProfile = async (accountObj, { isAuto = false } = {}) => {
+    // Manual sync is disabled to strictly protect RapidAPI quota (300/month)
+    if (!isAuto) return null;
+
     const rawHandle = String(
       accountObj?.accountName || accountObj?.tiktokAccountName || accountObj || ""
     )
@@ -3600,6 +3603,24 @@ function CreativeFlowApp() {
       .replace(/^@+/, "");
     if (!rawHandle) return null;
     const cacheKey = rawHandle.toLowerCase();
+    const nowInitMs = Date.now();
+    const activeSlot = getWibDailySyncSlot(nowInitMs);
+    if (!activeSlot) return null;
+
+    const shiftedNow = new Date(nowInitMs + 7 * 3600000);
+    const todayWibKey = `${shiftedNow.getUTCFullYear()}-${String(
+      shiftedNow.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(shiftedNow.getUTCDate()).padStart(2, "0")}`;
+
+    // LocalStorage fast lock so page refreshes never repeat auto-sync on the same day
+    try {
+      if (localStorage.getItem(`cf_auto_sync_${cacheKey}`) === todayWibKey) {
+        return null;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     let existing = tiktokProfileCacheRef.current?.[cacheKey] || tiktokProfileCache[cacheKey] || {};
     if (!currentUser?.isDevPreview && typeof db !== "undefined" && db && typeof getDoc === "function") {
       try {
@@ -3609,19 +3630,44 @@ function CreativeFlowApp() {
         }
       } catch (err) {
         console.warn("[CF_TIKTOK_CACHE_READ]", cacheKey, err?.message || err);
+        return null;
       }
     }
-    const shiftedNow = new Date(Date.now() + 7 * 3600000);
-    const todayWibKey = `${shiftedNow.getUTCFullYear()}-${String(
-      shiftedNow.getUTCMonth() + 1
-    ).padStart(2, "0")}-${String(shiftedNow.getUTCDate()).padStart(2, "0")}`;
-    const prevManualCount =
-      existing?.manualSyncDate === todayWibKey ? Number(existing?.manualSyncCount || 0) : 0;
-    if (!isAuto && prevManualCount >= 2) {
-      setTiktokSyncError(
-        `Batas sync manual untuk @${rawHandle} hari ini sudah mencapai maksimal (2/2).`
-      );
+
+    // Strict Firestore once-per-day lock: skip if already synced OR already attempted today
+    const alreadySyncedToday =
+      existing?.lastSyncedSlot === activeSlot ||
+      existing?.lastSyncedDate === todayWibKey ||
+      existing?.autoSyncAttemptDate === todayWibKey;
+    if (alreadySyncedToday) {
+      try {
+        localStorage.setItem(`cf_auto_sync_${cacheKey}`, todayWibKey);
+      } catch {
+        // ignore storage errors
+      }
       return null;
+    }
+
+    // Write attempt lock BEFORE calling RapidAPI so concurrent tabs/users never double-call
+    try {
+      localStorage.setItem(`cf_auto_sync_${cacheKey}`, todayWibKey);
+    } catch {
+      // ignore storage errors
+    }
+    if (!currentUser?.isDevPreview && typeof db !== "undefined" && db) {
+      try {
+        await setDoc(
+          doc(db, "tiktokProfileCache", cacheKey),
+          {
+            autoSyncAttemptDate: todayWibKey,
+            autoSyncAttemptAtMs: nowInitMs,
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        console.warn("[CF_TIKTOK_LOCK_ERR]", cacheKey, err?.message || err);
+        return null;
+      }
     }
 
     const targetHandle = String(existing?.customHandle || rawHandle)
@@ -3631,7 +3677,6 @@ function CreativeFlowApp() {
     const mode = "full";
 
     setSyncingTiktokAccount(cacheKey);
-    if (!isAuto) setTiktokSyncError("");
     try {
       const res = await fetch(
         `/api/tiktok-profile?username=${encodeURIComponent(targetHandle)}&mode=${mode}`
@@ -3713,8 +3758,8 @@ function CreativeFlowApp() {
           ? nowMs
           : Number(existing?.lastProfileSyncedAtMs || nowMs),
         lastSyncedSlot: slot || existing?.lastSyncedSlot || "",
-        manualSyncDate: isAuto ? existing?.manualSyncDate || todayWibKey : todayWibKey,
-        manualSyncCount: isAuto ? prevManualCount : prevManualCount + 1,
+        lastSyncedDate: todayWibKey,
+        autoSyncAttemptDate: todayWibKey,
       };
 
       setTiktokProfileCache((prev) => ({
@@ -3808,10 +3853,16 @@ function CreativeFlowApp() {
 
   useEffect(() => {
     if (!currentUser || currentUser?.isDevPreview || !tiktokProfileCacheLoaded) return;
-    const activeSlot = getWibDailySyncSlot(Date.now());
+    const nowMs = Date.now();
+    const activeSlot = getWibDailySyncSlot(nowMs);
     if (!activeSlot || autoTiktokSyncRanSlotRef.current === activeSlot) return;
     const accountsList = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
     if (accountsList.length === 0) return;
+
+    const shiftedNow = new Date(nowMs + 7 * 3600000);
+    const todayWibKey = `${shiftedNow.getUTCFullYear()}-${String(
+      shiftedNow.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(shiftedNow.getUTCDate()).padStart(2, "0")}`;
 
     const pendingAccounts = accountsList.filter((acc) => {
       const handle = String(acc?.accountName || acc?.tiktokAccountName || "")
@@ -3819,24 +3870,30 @@ function CreativeFlowApp() {
         .replace(/^@+/, "")
         .toLowerCase();
       if (!handle) return false;
+      try {
+        if (localStorage.getItem(`cf_auto_sync_${handle}`) === todayWibKey) return false;
+      } catch {
+        // ignore storage errors
+      }
       const cached = tiktokProfileCache[handle];
-      return !cached || cached.lastSyncedSlot !== activeSlot;
+      if (!cached) return true;
+      return (
+        cached.lastSyncedSlot !== activeSlot &&
+        cached.lastSyncedDate !== todayWibKey &&
+        cached.autoSyncAttemptDate !== todayWibKey
+      );
     });
 
+    // Mark slot as executed permanently for this session — NEVER retry-loop on failure
     autoTiktokSyncRanSlotRef.current = activeSlot;
     if (pendingAccounts.length === 0) return;
 
     let cancelled = false;
-    let hadFailure = false;
     (async () => {
       for (const acc of pendingAccounts) {
         if (cancelled) break;
-        const result = await handleSyncTiktokProfile(acc, { forceFull: false, isAuto: true });
-        if (!result) hadFailure = true;
-        await new Promise((resolve) => window.setTimeout(resolve, 400));
-      }
-      if (hadFailure && autoTiktokSyncRanSlotRef.current === activeSlot) {
-        autoTiktokSyncRanSlotRef.current = "";
+        await handleSyncTiktokProfile(acc, { isAuto: true });
+        await new Promise((resolve) => window.setTimeout(resolve, 600));
       }
     })();
 

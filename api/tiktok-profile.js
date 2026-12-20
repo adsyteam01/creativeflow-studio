@@ -109,6 +109,17 @@ function normalizeTikwmVideos(postsPayload, username) {
   });
 }
 
+const DAILY_CACHE_MAP = new Map();
+const MAX_DAILY_CACHE = 100;
+
+function getWibDateKey(ms = Date.now()) {
+  const shifted = new Date(ms + 7 * 3600000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
@@ -140,6 +151,15 @@ export default async function handler(req, res) {
   )
     .trim()
     .toLowerCase();
+
+  // Strict once-per-day server cache per username (WIB) so RapidAPI quota is never wasted
+  const todayWibKey = getWibDateKey(Date.now());
+  const dailyCacheKey = `${username.toLowerCase()}_${todayWibKey}_${mode}`;
+  const cachedEntry = DAILY_CACHE_MAP.get(dailyCacheKey);
+  if (cachedEntry && cachedEntry.payload) {
+    res.setHeader("Cache-Control", "public, s-maxage=43200, stale-while-revalidate=43200");
+    return res.status(200).json({ ...cachedEntry.payload, cached: true, cacheDate: todayWibKey });
+  }
 
   const headers = {
     "x-rapidapi-key": apiKey,
@@ -187,14 +207,24 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(200).json({
+    const responsePayload = {
       ok: true,
       username,
       mode,
       profile,
       videos,
       fetchedAtMs: Date.now(),
-    });
+      cacheDate: todayWibKey,
+    };
+
+    if (DAILY_CACHE_MAP.size >= MAX_DAILY_CACHE) {
+      const oldestKey = DAILY_CACHE_MAP.keys().next().value;
+      if (oldestKey) DAILY_CACHE_MAP.delete(oldestKey);
+    }
+    DAILY_CACHE_MAP.set(dailyCacheKey, { payload: responsePayload, savedAt: Date.now() });
+
+    res.setHeader("Cache-Control", "public, s-maxage=43200, stale-while-revalidate=43200");
+    return res.status(200).json(responsePayload);
   } catch (err) {
     return res.status(502).json({
       ok: false,

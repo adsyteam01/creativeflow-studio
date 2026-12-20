@@ -309,29 +309,11 @@ export default function TiktokProfilePanel({
                   })}
                 </span>
               )}
-              {canManageSync && (
-                <button
-                  type="button"
-                  disabled={
-                    isSyncing ||
-                    isManualSyncLimitReached ||
-                    typeof onSyncTiktokProfile !== "function"
-                  }
-                  title={
-                    isManualSyncLimitReached
-                      ? "Maksimal 2x sync manual per akun dalam sehari"
-                      : `Sisa sync manual hari ini: ${maxManualSyncPerDay - todayManualSyncCount}x`
-                  }
-                  onClick={() => onSyncTiktokProfile(activeItem.acc, { forceFull: true })}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-                  {isSyncing
-                    ? "Menyinkronkan..."
-                    : isManualSyncLimitReached
-                    ? `Batas Sync (${todayManualSyncCount}/${maxManualSyncPerDay})`
-                    : `Sync Sekarang (${todayManualSyncCount}/${maxManualSyncPerDay})`}
-                </button>
+              {isSyncing && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                  Menyinkronkan otomatis...
+                </span>
               )}
               <a
                 href={`https://www.tiktok.com/@${activeHandle}`}
