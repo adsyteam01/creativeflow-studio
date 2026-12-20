@@ -100,22 +100,35 @@
   backdrop-filter: blur(8px) !important;
 }
 
-/* Modal cards: crisp high-opacity white matching the Order Video modal.
-   No heavy backdrop-filter on the card itself so Chrome plays Google Drive
-   iframe videos smoothly without GPU stutter. */
+/* Modal cards: restore Liquid Glass look with crisp readability */
 :root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl,
 :root[data-theme="liquidglass"] form.fixed.bg-white {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(244, 249, 255, 0.93) 100%
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(241, 247, 255, 0.74) 100%
   ) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  border-color: rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+/* While any popup modal is open, pause background animations & drop redundant
+   sidebar blur so the GPU stays light and smooth; resumes automatically on close. */
+body:has(.fixed.inset-0) aside {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  border-color: rgba(255, 255, 255, 0.92) !important;
-  box-shadow:
-    0 24px 60px rgba(15, 23, 42, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+}
+body:has(.fixed.inset-0) :is(.animate-pulse, .animate-ping, .animate-bounce, .animate-spin):not(.fixed.inset-0 *) {
+  animation-play-state: paused !important;
+}
+body:has(.fixed.inset-0) aside *,
+body:has(.fixed.inset-0) .cf-mobile-nav {
+  transition: none !important;
+  animation-play-state: paused !important;
 }
 
 /* Inputs & selects */
