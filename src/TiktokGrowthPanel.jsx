@@ -1089,7 +1089,7 @@ export default function TiktokGrowthPanel({
                       }}
                       title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold ${
-                        isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-slate-800 cursor-pointer"
+                        isAuditor ? "cursor-not-allowed" : "hover:bg-slate-800 cursor-pointer"
                       }`}
                     >
                       {isAuditor ? <Lock className="w-3 h-3" /> : <Pencil className="w-3 h-3" />} Edit Target

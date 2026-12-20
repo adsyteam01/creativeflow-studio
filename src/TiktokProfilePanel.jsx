@@ -246,7 +246,7 @@ export default function TiktokProfilePanel({
                         setHandleDraft(activeHandle);
                       }}
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold ${
-                        isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-slate-200 cursor-pointer"
+                        isAuditor ? "cursor-not-allowed" : "hover:bg-slate-200 cursor-pointer"
                       }`}
                       title={isAuditor ? "Dikunci (Mode Auditor)" : "Ubah @username TikTok jika berbeda dengan nama akun di aplikasi"}
                     >

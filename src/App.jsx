@@ -5464,7 +5464,7 @@ function CreativeFlowApp() {
                             }}
                             title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold ${
-                              isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-amber-500 cursor-pointer"
+                              isAuditor ? "cursor-not-allowed" : "hover:bg-amber-500 cursor-pointer"
                             }`}
                           >
                             {isAuditor && <Lock className="w-3 h-3 shrink-0" />}
@@ -5487,7 +5487,7 @@ function CreativeFlowApp() {
                             if (typeof setNewDeadline === "function") setNewDeadline("");
                             if (typeof setNewPriority === "function") setNewPriority("Normal");
                             if (typeof setIsNewOrderOpen === "function") setIsNewOrderOpen(true);
-                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-sky-700 cursor-pointer"}`}>
+                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-sky-700 cursor-pointer"}`}>
                             {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-4 h-4" />}Buat Order Video
                           </button>
                         )}
@@ -8618,7 +8618,7 @@ function CreativeFlowApp() {
                               title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
                                 isAuditor
-                                  ? "bg-sky-50 text-sky-700 border border-sky-200 opacity-65 cursor-not-allowed"
+                                  ? "bg-sky-50 text-sky-700 border border-sky-200 cursor-not-allowed"
                                   : isEditingOrder
                                   ? "bg-slate-200 text-slate-800 cursor-pointer"
                                   : "bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 cursor-pointer"
@@ -9149,7 +9149,7 @@ function CreativeFlowApp() {
                                   title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
                                   className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-rose-600 text-white font-semibold text-xs transition ${
                                     isAuditor
-                                      ? "opacity-60 cursor-not-allowed"
+                                      ? "cursor-not-allowed"
                                       : "hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
                                   }`}
                                 >
@@ -9164,7 +9164,7 @@ function CreativeFlowApp() {
                                   title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
                                   className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-xs transition-all duration-150 ${
                                     isAuditor
-                                      ? "opacity-60 cursor-not-allowed"
+                                      ? "cursor-not-allowed"
                                       : "hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
                                   }`}
                                 >
@@ -9222,8 +9222,8 @@ function CreativeFlowApp() {
                                     disabled={isAuditor || isDeletingOrder}
                                     onClick={() => handleDeleteVideoOrder(selectedOrder)}
                                     title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
-                                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 disabled:bg-slate-300 text-white text-xs font-bold transition ${
-                                      isAuditor ? "opacity-60 cursor-not-allowed" : "hover:bg-rose-700 cursor-pointer"
+                                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold transition ${
+                                      isAuditor ? "cursor-not-allowed" : "hover:bg-rose-700 disabled:bg-slate-300 cursor-pointer"
                                     }`}
                                   >
                                     {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
