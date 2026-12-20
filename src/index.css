@@ -8,18 +8,22 @@
 
 :root[data-theme="liquidglass"] body {
   background-color: #dce9f7 !important;
-  background-image:
-    radial-gradient(ellipse 75% 65% at 10% 10%, rgba(147, 197, 253, 0.48) 0%, transparent 72%),
-    radial-gradient(ellipse 65% 60% at 90% 14%, rgba(196, 181, 253, 0.28) 0%, transparent 70%),
-    radial-gradient(ellipse 70% 60% at 80% 90%, rgba(253, 230, 138, 0.30) 0%, transparent 72%),
-    linear-gradient(145deg, #d6e6f5 0%, #e1ecf5 48%, #ebe8e1 100%) !important;
-  background-attachment: scroll !important;
   color: #0f172a;
 }
-@media (min-width: 1024px) {
-  :root[data-theme="liquidglass"] body {
-    background-attachment: fixed !important;
-  }
+/* Fixed mesh backdrop layer (works identically on Browser, macOS, and Android WebView
+   without triggering background-attachment: fixed compositor clipping bugs). */
+:root[data-theme="liquidglass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #dce9f7;
+  background-image:
+    radial-gradient(ellipse 75% 65% at 10% 10%, rgba(147, 197, 253, 0.54) 0%, transparent 72%),
+    radial-gradient(ellipse 65% 60% at 90% 14%, rgba(196, 181, 253, 0.34) 0%, transparent 70%),
+    radial-gradient(ellipse 70% 60% at 80% 90%, rgba(253, 230, 138, 0.36) 0%, transparent 72%),
+    linear-gradient(145deg, #d6e6f5 0%, #e1ecf5 48%, #ebe8e1 100%);
 }
 
 /* Override App.jsx inline white-middle gradient so Liquid Glass body mesh shows through */
@@ -28,10 +32,22 @@
   background-image: none !important;
 }
 
-/* Main surfaces: sidebar, cards, panels, modals (blur kept only on sidebars/modals for 60fps smoothness) */
-:root[data-theme="liquidglass"] aside {
-  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
-  backdrop-filter: blur(14px) saturate(145%) !important;
+/* Main surfaces: sidebar, mobile header, cards, panels */
+:root[data-theme="liquidglass"] aside,
+:root[data-theme="liquidglass"] header.lg\:hidden {
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+}
+:root[data-theme="liquidglass"] header.lg\:hidden {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(244, 249, 255, 0.56) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    0 8px 22px -6px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 :root[data-theme="liquidglass"] aside,
 :root[data-theme="liquidglass"] main > div > .bg-white,
