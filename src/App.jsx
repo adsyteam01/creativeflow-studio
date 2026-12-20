@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings, Lock } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
@@ -9,9 +9,9 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole, isAuditorRole,
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
-import AnalyticsPanel from "./AnalyticsPanel.jsx";
-import TiktokProfilePanel from "./TiktokProfilePanel.jsx";
-import TiktokGrowthPanel from "./TiktokGrowthPanel.jsx";
+const AnalyticsPanel = lazy(() => import("./AnalyticsPanel.jsx"));
+const TiktokProfilePanel = lazy(() => import("./TiktokProfilePanel.jsx"));
+const TiktokGrowthPanel = lazy(() => import("./TiktokGrowthPanel.jsx"));
 import AnimatedNumber from "./AnimatedNumber.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
@@ -5342,40 +5342,46 @@ function CreativeFlowApp() {
               />
             )}
             {activeLeftNav === "analytics" && (
-              <AnalyticsPanel
-                orders={orders}
-                tiktokAccounts={tiktokAccounts}
-                teamUsers={teamUsers}
-                scripts={preProductionScripts}
-                pilarTypes={PILAR_KONTEN_TYPES}
-                formatTypes={FORMAT_KONTEN_TYPES}
-                tiktokProfileCache={tiktokProfileCache}
-              />
+              <Suspense fallback={<div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-semibold text-slate-500">Memuat Analytic Performa...</div>}>
+                <AnalyticsPanel
+                  orders={orders}
+                  tiktokAccounts={tiktokAccounts}
+                  teamUsers={teamUsers}
+                  scripts={preProductionScripts}
+                  pilarTypes={PILAR_KONTEN_TYPES}
+                  formatTypes={FORMAT_KONTEN_TYPES}
+                  tiktokProfileCache={tiktokProfileCache}
+                />
+              </Suspense>
             )}
 
             {activeLeftNav === "tiktok_growth" && (
-              <TiktokGrowthPanel
-                tiktokAccounts={tiktokAccounts}
-                tiktokProfileCache={tiktokProfileCache}
-                onSaveTargets={handleSaveGrowthTargets}
-                canManageTargets={isBrandManager}
-                isAuditor={isAuditor}
-                onAuditorLocked={triggerAuditorLockToast}
-              />
+              <Suspense fallback={<div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-semibold text-slate-500">Memuat Account Growth...</div>}>
+                <TiktokGrowthPanel
+                  tiktokAccounts={tiktokAccounts}
+                  tiktokProfileCache={tiktokProfileCache}
+                  onSaveTargets={handleSaveGrowthTargets}
+                  canManageTargets={isBrandManager}
+                  isAuditor={isAuditor}
+                  onAuditorLocked={triggerAuditorLockToast}
+                />
+              </Suspense>
             )}
 
             {activeLeftNav === "tiktok_profile" && (
-              <TiktokProfilePanel
-                tiktokAccounts={tiktokAccounts}
-                tiktokProfileCache={tiktokProfileCache}
-                syncingTiktokAccount={syncingTiktokAccount}
-                tiktokSyncError={tiktokSyncError}
-                onSyncTiktokProfile={handleSyncTiktokProfile}
-                onSaveCustomHandle={handleSaveCustomTiktokHandle}
-                canManageSync={isBrandManager}
-                isAuditor={isAuditor}
-                onAuditorLocked={triggerAuditorLockToast}
-              />
+              <Suspense fallback={<div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-semibold text-slate-500">Memuat Profil TikTok...</div>}>
+                <TiktokProfilePanel
+                  tiktokAccounts={tiktokAccounts}
+                  tiktokProfileCache={tiktokProfileCache}
+                  syncingTiktokAccount={syncingTiktokAccount}
+                  tiktokSyncError={tiktokSyncError}
+                  onSyncTiktokProfile={handleSyncTiktokProfile}
+                  onSaveCustomHandle={handleSaveCustomTiktokHandle}
+                  canManageSync={isBrandManager}
+                  isAuditor={isAuditor}
+                  onAuditorLocked={triggerAuditorLockToast}
+                />
+              </Suspense>
             )}
 
             {activeLeftNav === "team" && (
