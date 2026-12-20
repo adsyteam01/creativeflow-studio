@@ -100,36 +100,38 @@
   backdrop-filter: blur(8px) !important;
 }
 
-/* Modal cards: restore Liquid Glass look with crisp readability */
+/* Modal cards: glossy Liquid Glass translucent styling WITHOUT backdrop-filter
+   on the card itself (prevents Android WebView collapse bug & Chrome video lag;
+   the outer modal backdrop already provides the smooth blur). */
 :root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
 :root[data-theme="liquidglass"] form.fixed.bg-white {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(241, 247, 255, 0.74) 100%
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(241, 247, 255, 0.86) 100%
   ) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
-  backdrop-filter: blur(22px) saturate(185%) !important;
-  border-color: rgba(255, 255, 255, 0.88) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: rgba(255, 255, 255, 0.90) !important;
   box-shadow:
     0 24px 60px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
 }
 
 /* Yellow Basket Order Modal stays unmistakably warm amber Liquid Glass */
 :root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl.border-amber-300 {
   background: linear-gradient(
     145deg,
-    rgba(255, 251, 235, 0.90) 0%,
-    rgba(254, 243, 199, 0.78) 55%,
-    rgba(255, 251, 235, 0.86) 100%
+    rgba(255, 251, 235, 0.94) 0%,
+    rgba(254, 243, 199, 0.84) 55%,
+    rgba(255, 251, 235, 0.92) 100%
   ) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
-  backdrop-filter: blur(22px) saturate(185%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border: 2px solid rgba(251, 191, 36, 0.85) !important;
   box-shadow:
     0 24px 60px rgba(180, 83, 9, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
 }
 
 /* While any popup modal is open, pause background animations & drop redundant
