@@ -35,6 +35,7 @@ const AnalyticsPanel = lazyWithRetry(() => import("./AnalyticsPanel.jsx"), "anal
 const TiktokProfilePanel = lazyWithRetry(() => import("./TiktokProfilePanel.jsx"), "tiktok_profile");
 const TiktokGrowthPanel = lazyWithRetry(() => import("./TiktokGrowthPanel.jsx"), "tiktok_growth");
 import AnimatedNumber from "./AnimatedNumber.jsx";
+import AppDownloadPromoModal from "./AppDownloadPromoModal.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
   const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
@@ -4988,6 +4989,7 @@ function CreativeFlowApp() {
           <span>{auditorToastMsg}</span>
         </div>
       )}
+      <AppDownloadPromoModal />
 
       {import.meta.env.DEV && devPreviewRole && (
         <div className="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
