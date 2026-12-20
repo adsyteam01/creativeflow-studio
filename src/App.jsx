@@ -8068,16 +8068,16 @@ function CreativeFlowApp() {
                 </main>
 
                 {isProfileModalOpen && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:block lg:p-0 pointer-events-none">
+                  <div className="fixed inset-0 z-[65] flex items-center justify-center p-4 lg:block lg:p-0 pointer-events-none">
                     <div
                       onClick={() => setIsProfileModalOpen(false)}
-                      className="fixed inset-0 bg-slate-900/25 lg:bg-slate-900/15 backdrop-blur-[2px] lg:backdrop-blur-none pointer-events-auto"
+                      className="fixed inset-0 bg-slate-900/30 lg:bg-slate-900/15 backdrop-blur-[4px] lg:backdrop-blur-none pointer-events-auto"
                     />
                     <form
                       onSubmit={handleSaveProfile}
                       style={
                         profilePopupPos.centered
-                          ? { width: `${profilePopupPos.width}px` }
+                          ? undefined
                           : {
                               left: `${profilePopupPos.left}px`,
                               bottom: `${profilePopupPos.bottom}px`,
@@ -8085,8 +8085,10 @@ function CreativeFlowApp() {
                             }
                       }
                       className={`${
-                        profilePopupPos.centered ? "relative" : "fixed origin-bottom-left"
-                      } z-10 pointer-events-auto bg-white rounded-2xl border border-sky-100 p-5 shadow-2xl space-y-4 max-h-[calc(100vh-32px)] overflow-y-auto transition-all duration-150`}
+                        profilePopupPos.centered
+                          ? "relative w-full max-w-[416px] max-h-[82dvh]"
+                          : "fixed origin-bottom-left max-h-[calc(100vh-32px)]"
+                      } z-10 pointer-events-auto bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-2xl space-y-3.5 overflow-y-auto no-scrollbar transition-all duration-150`}
                     >
                       <div className="flex items-center justify-between">
                         <div>
