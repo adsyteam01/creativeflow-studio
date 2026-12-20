@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Calendar as CalendarIcon,
   CheckCircle2,
@@ -1761,19 +1762,32 @@ export default function PreProductionPanel({
         );
       })()}
 
-      {/* Lightbox Zoom Storyboard */}
-      {lightboxImageUrl && (
-        <div
-          onClick={() => setLightboxImageUrl("")}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-4 cursor-zoom-out"
-        >
-          <img
-            src={lightboxImageUrl}
-            alt="Storyboard Zoom"
-            className="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain"
-          />
-        </div>
-      )}
+      {/* Lightbox Zoom Storyboard (Portal ensures it renders above all modals on Android WebView) */}
+      {lightboxImageUrl &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            onClick={() => setLightboxImageUrl("")}
+            className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-slate-950/92 p-4 overflow-y-auto no-scrollbar"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxImageUrl("")}
+              aria-label="Tutup pratinjau gambar"
+              className="fixed top-4 right-4 z-[121] inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/90 text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>Tutup</span>
+            </button>
+            <img
+              src={lightboxImageUrl}
+              alt="Storyboard Zoom"
+              onClick={(e) => e.stopPropagation()}
+              className="block w-auto h-auto max-w-full max-h-[85dvh] rounded-2xl shadow-2xl object-contain shrink-0"
+            />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
