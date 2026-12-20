@@ -242,9 +242,20 @@ export default function AppDownloadPromoModal() {
             <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
               CreativeFlow Studio
             </h2>
-            <p className="text-xs sm:text-[13px] text-slate-600 max-w-md leading-relaxed">
-              Lebih cepat, ringan, dan lengkap dengan notifikasi langsung di perangkat kamu.
+            <p className="text-xs sm:text-[13px] text-slate-600 max-w-lg leading-relaxed">
+              Akses ruang kerja tim lebih cepat, ringan, dan langsung dari perangkatmu.
             </p>
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 border border-white text-[11px] font-semibold text-slate-700 shadow-xs">
+                ⚡ <span>Lebih Cepat</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 border border-white text-[11px] font-semibold text-slate-700 shadow-xs">
+                🔔 <span>Notifikasi Real-Time</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 border border-white text-[11px] font-semibold text-slate-700 shadow-xs">
+                🔄 <span>Auto Update</span>
+              </span>
+            </div>
           </div>
         </div>
 
