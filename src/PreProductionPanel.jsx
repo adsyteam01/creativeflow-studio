@@ -1762,42 +1762,212 @@ export default function PreProductionPanel({
         );
       })()}
 
-      {/* Lightbox Zoom Storyboard (Portal ensures it renders above all modals on Android WebView) */}
+      {/* Lightbox Zoom Storyboard (Centered + 2-finger pinch zoom & double-tap zoom) */}
       {lightboxImageUrl &&
         typeof document !== "undefined" &&
         createPortal(
-          <div
-            onClick={() => setLightboxImageUrl("")}
-            style={{ backgroundColor: "rgba(2, 6, 23, 0.94)" }}
-            className="fixed inset-0 z-[120] overflow-y-auto no-scrollbar p-4 pt-16 pb-12"
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxImageUrl("")}
-              aria-label="Tutup pratinjau gambar"
-              className="fixed top-4 right-4 z-[121] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              <span>Tutup</span>
-            </button>
-            <div style={{ textAlign: "center", width: "100%" }}>
-              <img
-                src={lightboxImageUrl}
-                alt="Storyboard Zoom"
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  display: "inline-block",
-                  width: "100%",
-                  height: "auto",
-                  maxWidth: "760px",
-                  backgroundColor: "#ffffff",
-                  borderRadius: "12px",
-                }}
-              />
-            </div>
-          </div>,
+          <StoryboardLightbox
+            src={lightboxImageUrl}
+            onClose={() => setLightboxImageUrl("")}
+          />,
           document.body
         )}
+    </div>
+  );
+}
+
+function StoryboardLightbox({ src, onClose }) {
+  const [scale, setScale] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const gestureRef = React.useRef({
+    pinching: false,
+    panning: false,
+    startDist: 0,
+    startScale: 1,
+    startX: 0,
+    startY: 0,
+    startOffsetX: 0,
+    startOffsetY: 0,
+    lastTap: 0,
+  });
+
+  const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+  const clampScale = (s) => Math.min(4, Math.max(1, Number(s.toFixed(3))));
+
+  const handleTouchStart = (e) => {
+    const g = gestureRef.current;
+    if (e.touches.length === 2) {
+      e.stopPropagation();
+      g.pinching = true;
+      g.panning = false;
+      g.startDist = getTouchDist(e.touches[0], e.touches[1]);
+      g.startScale = scale;
+      return;
+    }
+    if (e.touches.length === 1) {
+      const now = Date.now();
+      if (now - g.lastTap < 280) {
+        e.stopPropagation();
+        if (scale > 1.05) {
+          setScale(1);
+          setOffset({ x: 0, y: 0 });
+        } else {
+          setScale(2.2);
+          setOffset({ x: 0, y: 0 });
+        }
+        g.lastTap = 0;
+        return;
+      }
+      g.lastTap = now;
+      if (scale > 1.02) {
+        e.stopPropagation();
+        g.panning = true;
+        g.pinching = false;
+        g.startX = e.touches[0].clientX;
+        g.startY = e.touches[0].clientY;
+        g.startOffsetX = offset.x;
+        g.startOffsetY = offset.y;
+      }
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    const g = gestureRef.current;
+    if (g.pinching && e.touches.length === 2 && g.startDist > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dist = getTouchDist(e.touches[0], e.touches[1]);
+      const nextScale = clampScale(g.startScale * (dist / g.startDist));
+      setScale(nextScale);
+      if (nextScale <= 1.02) setOffset({ x: 0, y: 0 });
+      return;
+    }
+    if (g.panning && e.touches.length === 1 && scale > 1.02) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dx = e.touches[0].clientX - g.startX;
+      const dy = e.touches[0].clientY - g.startY;
+      const limit = Math.max(120, (scale - 1) * 260);
+      setOffset({
+        x: Math.max(-limit, Math.min(limit, g.startOffsetX + dx)),
+        y: Math.max(-limit, Math.min(limit, g.startOffsetY + dy)),
+      });
+    }
+  };
+
+  const handleTouchEnd = () => {
+    const g = gestureRef.current;
+    g.pinching = false;
+    g.panning = false;
+    if (scale <= 1.02) {
+      setScale(1);
+      setOffset({ x: 0, y: 0 });
+    }
+  };
+
+  const adjustZoom = (delta) => {
+    setScale((prev) => {
+      const next = clampScale(prev + delta);
+      if (next <= 1.02) setOffset({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        backgroundColor: "rgba(2, 6, 23, 0.94)",
+        touchAction: "none",
+      }}
+      className="fixed inset-0 z-[120] overflow-hidden"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="fixed top-4 right-4 z-[122] flex items-center gap-1.5"
+      >
+        <button
+          type="button"
+          onClick={() => adjustZoom(-0.5)}
+          aria-label="Perkecil"
+          className="px-2.5 py-2 rounded-full bg-white/90 text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setScale(1);
+            setOffset({ x: 0, y: 0 });
+          }}
+          aria-label="Reset zoom"
+          className="px-2.5 py-2 rounded-full bg-white/90 text-slate-900 text-[11px] font-bold shadow-lg cursor-pointer min-w-[46px]"
+        >
+          {Math.round(scale * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => adjustZoom(0.5)}
+          aria-label="Perbesar"
+          className="px-2.5 py-2 rounded-full bg-white/90 text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup pratinjau gambar"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+          <span>Tutup</span>
+        </button>
+      </div>
+
+      {/* Table-cell vertical centering avoids Android WebView flex collapse bugs */}
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        style={{
+          display: "table",
+          width: "100%",
+          height: "100%",
+          touchAction: "none",
+        }}
+      >
+        <div
+          style={{
+            display: "table-cell",
+            verticalAlign: "middle",
+            textAlign: "center",
+            padding: "64px 12px 24px 12px",
+          }}
+        >
+          <img
+            src={src}
+            alt="Storyboard Zoom"
+            draggable={false}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              display: "inline-block",
+              width: "100%",
+              height: "auto",
+              maxWidth: "760px",
+              backgroundColor: "#ffffff",
+              borderRadius: "12px",
+              transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+              transformOrigin: "center center",
+              transition: gestureRef.current.pinching || gestureRef.current.panning ? "none" : "transform 0.12s ease-out",
+              userSelect: "none",
+              WebkitUserSelect: "none",
+              touchAction: "none",
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
