@@ -6,5 +6,9 @@
   "macVersionCode": 1,
   "macVersionName": "1.0.0",
   "macDmgUrl": "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlow-Studio-Mac.dmg",
-  "macNotes": "Auto-update DMG bawaan untuk aplikasi Mac CreativeFlow Studio."
+  "macNotes": "Auto-update DMG bawaan untuk aplikasi Mac CreativeFlow Studio.",
+  "winVersionCode": 1,
+  "winVersionName": "1.0.0",
+  "winExeUrl": "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlow-Studio-Setup.exe",
+  "winNotes": "Aplikasi desktop Windows dengan toolbar & auto-update seperti versi Mac."
 }
