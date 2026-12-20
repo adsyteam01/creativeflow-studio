@@ -6368,14 +6368,14 @@ function CreativeFlowApp() {
                             const isHistoryPopup = publisherSummaryPopup === "history";
                             const popupList = isHistoryPopup ? postedOrdersAll : readyOrdersAll;
                             return (
-                              <div
-                                onClick={() => setPublisherSummaryPopup(null)}
-                                className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
-                              >
                                 <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
+                                  onClick={() => setPublisherSummaryPopup(null)}
+                                  className="fixed inset-0 z-50 bg-slate-900/50 flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
                                 >
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shrink-0 lg:max-h-[85vh] lg:flex lg:flex-col lg:overflow-hidden shadow-xl"
+                                  >
                                   <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
                                     <div>
                                       <h3 className="text-base font-bold text-slate-900">
@@ -6398,7 +6398,7 @@ function CreativeFlowApp() {
                                     </button>
                                   </div>
           
-                                  <div className="p-5 overflow-y-auto space-y-3 flex-1">
+                                  <div className="p-5 lg:overflow-y-auto space-y-3 lg:flex-1">
                                     {popupList.length === 0 ? (
                                       <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
                                         {isHistoryPopup
@@ -6454,11 +6454,11 @@ function CreativeFlowApp() {
                           {publisherAccountPopup && (
                             <div
                               onClick={() => setPublisherAccountPopup(null)}
-                              className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+                              className="fixed inset-0 z-50 bg-slate-900/50 flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
                             >
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
+                                className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shrink-0 lg:max-h-[85vh] lg:flex lg:flex-col lg:overflow-hidden shadow-xl"
                               >
                                 <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
                                   <div>
@@ -6478,7 +6478,7 @@ function CreativeFlowApp() {
                                   </button>
                                 </div>
           
-                                <div className="p-5 overflow-y-auto space-y-3 flex-1">
+                                <div className="p-5 lg:overflow-y-auto space-y-3 lg:flex-1">
                                   {popupAccountReadyList.length === 0 ? (
                                     <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
                                       0 video siap posting pada akun ini.
@@ -6551,11 +6551,11 @@ function CreativeFlowApp() {
                         {activeCardCfg && (
                           <div
                             onClick={() => setSummaryPopupKey(null)}
-                            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+                            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
                           >
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[82vh] flex flex-col overflow-hidden"
+                              className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl shrink-0 lg:max-h-[82vh] lg:flex lg:flex-col lg:overflow-hidden"
                             >
                               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
                                 <div className="flex items-baseline gap-2.5">
@@ -6573,7 +6573,7 @@ function CreativeFlowApp() {
                                 </button>
                               </div>
           
-                              <div className="p-5 overflow-y-auto space-y-2.5">
+                              <div className="p-5 lg:overflow-y-auto space-y-2.5 lg:flex-1">
                                 {popupOrders.length === 0 ? (
                                   <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
                                     Belum ada konten untuk kategori {activeCardCfg.title}.

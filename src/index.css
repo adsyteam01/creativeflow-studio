@@ -94,30 +94,17 @@
   border-color: rgba(148, 163, 184, 0.50) !important;
 }
 
-/* Glossy translucent modal backdrop:
-   Use smooth blur on desktop/Mac (>=1024px) and clean dark scrim on mobile/Android WebView
-   to avoid the Chromium/Android WebView compositor bug that slices modals into thin strips. */
+/* Glossy translucent modal backdrop — consistent Liquid Glass blur across all popups */
 :root[data-theme="liquidglass"] .bg-slate-900\/35,
 :root[data-theme="liquidglass"] .bg-slate-900\/40,
+:root[data-theme="liquidglass"] .bg-slate-900\/45,
 :root[data-theme="liquidglass"] .bg-slate-900\/50,
 :root[data-theme="liquidglass"] .bg-slate-900\/60,
 :root[data-theme="liquidglass"] .bg-slate-950\/50,
 :root[data-theme="liquidglass"] .bg-slate-950\/60 {
-  background-color: rgba(15, 23, 42, 0.48) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-@media (min-width: 1024px) {
-  :root[data-theme="liquidglass"] .bg-slate-900\/35,
-  :root[data-theme="liquidglass"] .bg-slate-900\/40,
-  :root[data-theme="liquidglass"] .bg-slate-900\/50,
-  :root[data-theme="liquidglass"] .bg-slate-900\/60,
-  :root[data-theme="liquidglass"] .bg-slate-950\/50,
-  :root[data-theme="liquidglass"] .bg-slate-950\/60 {
-    background-color: rgba(15, 23, 42, 0.30) !important;
-    -webkit-backdrop-filter: blur(8px) !important;
-    backdrop-filter: blur(8px) !important;
-  }
+  background-color: rgba(15, 23, 42, 0.30) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(8px) !important;
 }
 
 /* Modal cards: glossy Liquid Glass translucent styling WITHOUT backdrop-filter
@@ -159,21 +146,6 @@
 body:has(.fixed.inset-0) aside {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-}
-@media (max-width: 1023px) {
-  /* Android WebView compositor fix: zero active backdrop-filter layers while any modal is open */
-  body:has(.fixed.inset-0) header,
-  body:has(.fixed.inset-0) .cf-mobile-nav,
-  body:has(.fixed.inset-0) .fixed.inset-0,
-  body:has(.fixed.inset-0) .fixed.inset-0 > div {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-  /* Keep modal cards crisp solid-translucent on Android WebView without nested GPU clipping */
-  :root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
-  :root[data-theme="liquidglass"] form.fixed.bg-white {
-    background: #ffffff !important;
-  }
 }
 body:has(.fixed.inset-0) :is(.animate-pulse, .animate-ping, .animate-bounce, .animate-spin):not(.fixed.inset-0 *) {
   animation-play-state: paused !important;
