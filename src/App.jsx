@@ -9,9 +9,31 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole, isAuditorRole,
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
-const AnalyticsPanel = lazy(() => import("./AnalyticsPanel.jsx"));
-const TiktokProfilePanel = lazy(() => import("./TiktokProfilePanel.jsx"));
-const TiktokGrowthPanel = lazy(() => import("./TiktokGrowthPanel.jsx"));
+function lazyWithRetry(importer, key) {
+  return lazy(() =>
+    importer()
+      .then((mod) => {
+        try {
+          sessionStorage.removeItem(`cf_chunk_retry_${key}`);
+        } catch {}
+        return mod;
+      })
+      .catch((err) => {
+        try {
+          const retryKey = `cf_chunk_retry_${key}`;
+          if (!sessionStorage.getItem(retryKey)) {
+            sessionStorage.setItem(retryKey, "1");
+            window.location.reload();
+            return new Promise(() => {});
+          }
+        } catch {}
+        throw err;
+      })
+  );
+}
+const AnalyticsPanel = lazyWithRetry(() => import("./AnalyticsPanel.jsx"), "analytics");
+const TiktokProfilePanel = lazyWithRetry(() => import("./TiktokProfilePanel.jsx"), "tiktok_profile");
+const TiktokGrowthPanel = lazyWithRetry(() => import("./TiktokGrowthPanel.jsx"), "tiktok_growth");
 import AnimatedNumber from "./AnimatedNumber.jsx";
 import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
