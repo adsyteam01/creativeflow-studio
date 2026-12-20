@@ -538,7 +538,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
               title={title || "Preview Video Google Drive"}
               allow="autoplay; encrypted-media"
               allowFullScreen
-              className="absolute inset-0 w-full h-full border-0 block"
+              className="absolute inset-0 w-full h-full border-0 block origin-center scale-[1.04]"
             />
           ) : (
             <>
@@ -8921,7 +8921,7 @@ function CreativeFlowApp() {
                                   </div>
                                   <OrderScheduleInfoCard
                           order={selectedOrder}
-                          canEditSchedule={Boolean(isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role)))}
+                          canEditSchedule={Boolean(!isAuditor && (isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role))))}
                           onSaveScheduleInline={async (ord, values) => {
                             if (!ord || !ord.docId) return;
                             const scheduledDate = String(values.scheduledDate || "").trim();
@@ -9086,7 +9086,7 @@ function CreativeFlowApp() {
                               {(isOrderReadyToPostStatus(selectedOrder) || isOrderPostedStatus(selectedOrder)) && (
                       <OrderScheduleInfoCard
                           order={selectedOrder}
-                          canEditSchedule={Boolean(isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role)))}
+                          canEditSchedule={Boolean(!isAuditor && (isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role))))}
                         onSaveScheduleInline={async (ord, values) => {
                           if (!ord || !ord.docId) return;
                           const scheduledDate = String(values.scheduledDate || "").trim();
