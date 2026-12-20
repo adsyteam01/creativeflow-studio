@@ -181,3 +181,34 @@
     transparent 100%
   );
 }
+
+/* Prevent horizontal overflow on mobile viewports without breaking sticky elements */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* Hide scrollbars cleanly for swipeable mobile chip rows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Floating iOS-style Liquid Glass bottom navigation pill (mobile only) */
+.cf-mobile-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(246, 250, 255, 0.72) 100%
+  );
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  box-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.18),
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}

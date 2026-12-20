@@ -129,7 +129,7 @@ export default function TiktokProfilePanel({
             Belum ada akun TikTok tersimpan.
           </span>
         ) : (
-          <div className="flex flex-nowrap items-stretch gap-1 w-full">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-nowrap items-stretch gap-1.5 lg:gap-1 w-full">
             {normalizedAccounts.map((item) => {
               const isActive = item.baseHandle === activeBaseHandle;
               const itemProf = item.cached?.profile || {};
@@ -145,7 +145,7 @@ export default function TiktokProfilePanel({
                     setEditingHandleFor("");
                   }}
                   title={`${itemDisplayName} (@${item.effectiveHandle})`}
-                  className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1.5 px-1.5 xl:px-2 py-1.5 rounded-xl transition cursor-pointer border text-left ${
+                  className={`w-full lg:w-auto lg:flex-auto min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-1.5 xl:px-2 py-1.5 rounded-xl transition cursor-pointer border text-left ${
                     isActive
                       ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                       : "bg-slate-50/80 hover:bg-slate-100 text-slate-800 border-slate-200"
@@ -363,8 +363,8 @@ export default function TiktokProfilePanel({
                           className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-200"
                         />
                       ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-center gap-2 text-slate-400 px-3 text-center">
-                          <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                        <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-center gap-2 text-slate-400 pl-2 pr-12 sm:px-3 text-center">
+                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
                             <Play className="w-4 h-4 text-white/80 fill-white/80 ml-0.5" />
                           </div>
                           <span className="text-[10px] font-semibold text-slate-300/90 leading-snug">

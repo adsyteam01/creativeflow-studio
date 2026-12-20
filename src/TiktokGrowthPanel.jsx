@@ -846,7 +846,7 @@ export default function TiktokGrowthPanel({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 md:ml-auto">
+          <div className="flex flex-wrap items-center justify-start md:justify-end gap-2 md:ml-auto">
             {/* Legend Toggle Warna */}
             <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1">
               {[
@@ -929,9 +929,9 @@ export default function TiktokGrowthPanel({
         </div>
       ) : (
         <>
-          {/* Pilihan 5 Akun TikTok (1 baris penuh tanpa scroll) */}
+          {/* Pilihan 5 Akun TikTok (2-3 baris di HP/tablet, 1 baris penuh di desktop) */}
           <div className="bg-white rounded-2xl border border-slate-200 p-2">
-            <div className="flex flex-nowrap items-stretch gap-1 w-full">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-nowrap items-stretch gap-1.5 lg:gap-1 w-full">
               {accountCards.map((item) => {
                 const isActive = item.baseHandle === activeCard.baseHandle;
                 return (
@@ -940,7 +940,7 @@ export default function TiktokGrowthPanel({
                     type="button"
                     onClick={() => setSelectedHandle(item.baseHandle)}
                     title={`${item.brandName} (@${item.effectiveHandle})`}
-                    className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1.5 px-1.5 xl:px-2 py-1.5 rounded-xl transition cursor-pointer border text-left ${
+                    className={`w-full lg:w-auto lg:flex-auto min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-1.5 xl:px-2 py-1.5 rounded-xl transition cursor-pointer border text-left ${
                       isActive
                         ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                         : "bg-slate-50/80 hover:bg-slate-100 text-slate-800 border-slate-200"
@@ -1526,9 +1526,11 @@ export default function TiktokGrowthPanel({
                     <Sparkles className="w-4 h-4 text-amber-500" />
                     Masukan &amp; Arahan Akun (@{activeCard.effectiveHandle})
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5 inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    Evaluasi otomatis harian: <strong>{dailyEval.evalStamp}</strong> (dibaca dari data tersimpan)
+                  <p className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 leading-snug">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>Evaluasi otomatis harian:</span>
+                    <strong className="text-slate-700">{dailyEval.evalStamp}</strong>
+                    <span>(dibaca dari data tersimpan)</span>
                   </p>
                 </div>
                 <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border ${dailyEval.statusClass}`}>

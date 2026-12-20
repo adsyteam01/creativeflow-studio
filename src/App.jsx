@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil } from "lucide-react";
+import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
@@ -532,7 +532,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
               title={title || "Preview Video Google Drive"}
               allow="autoplay; encrypted-media"
               allowFullScreen
-              className="w-[112%] h-[106%] -ml-[4%] -mt-[3%] border-0 block"
+              className="absolute inset-0 w-full h-full border-0 block"
             />
           ) : (
             <>
@@ -1075,6 +1075,7 @@ function CreativeFlowApp() {
     }
   }, [currentUser?.uiTheme]);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const profileBtnRef = useRef(null);
   const [profilePopupPos, setProfilePopupPos] = useState({ left: 16, bottom: 84, width: 380 });
   const resolvedUserName = currentUser?.name || currentUser?.displayName || auth?.currentUser?.displayName || "Pengguna";
@@ -1114,13 +1115,19 @@ function CreativeFlowApp() {
     "";
 
   const updateProfilePopupPosition = () => {
+    if (typeof window === "undefined") return;
+    const isDesktop = window.innerWidth >= 1024;
     const el = profileBtnRef.current;
-    if (!el || typeof window === "undefined") return;
-    const rect = el.getBoundingClientRect();
+    const rect = el ? el.getBoundingClientRect() : null;
     const popupWidth = Math.min(416, window.innerWidth - 24);
+    if (!isDesktop || !rect || (rect.width === 0 && rect.height === 0)) {
+      const centeredLeft = Math.max(12, Math.round((window.innerWidth - popupWidth) / 2));
+      setProfilePopupPos({ left: centeredLeft, bottom: 0, width: popupWidth, centered: true });
+      return;
+    }
     const clampedLeft = Math.max(12, Math.min(rect.left, window.innerWidth - popupWidth - 12));
     const bottomOffset = Math.max(12, window.innerHeight - rect.top + 10);
-    setProfilePopupPos({ left: clampedLeft, bottom: bottomOffset, width: popupWidth });
+    setProfilePopupPos({ left: clampedLeft, bottom: bottomOffset, width: popupWidth, centered: false });
   };
 
   const handleOpenProfileModal = () => {
@@ -4675,8 +4682,35 @@ function CreativeFlowApp() {
           </button>
         </div>
       )}
-      <div className="w-full max-w-none py-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0 overflow-x-clip">
-        <aside className={`w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex flex-col justify-between gap-2 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} lg:overflow-y-auto`}>
+      <div className="w-full max-w-none py-3 pb-24 lg:pb-3 px-3 lg:pl-0 lg:pr-3 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-0 overflow-x-clip">
+        {/* Compact Mobile/Tablet Top Bar (desktop uses sticky left sidebar) */}
+        <header className="lg:hidden flex items-center justify-between gap-3 rounded-2xl bg-white/80 backdrop-blur-md border border-white/85 shadow-sm px-3 py-2 w-full">
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandLogo sizeClass="w-8 h-8 aspect-square shrink-0" />
+            <div className="min-w-0">
+              <span className="block text-sm font-extrabold text-slate-900 leading-tight truncate">
+                CreativeFlow Studio
+              </span>
+              <span className="block text-[10px] font-medium text-slate-500 leading-tight truncate">
+                {getRoleLabel(currentUser?.role)}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenProfileModal}
+            className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs overflow-hidden border border-white/80 shadow-xs shrink-0 cursor-pointer"
+            title="Profil Setting"
+          >
+            {displayUserPhoto ? (
+              <img src={displayUserPhoto} alt={resolvedUserName} className="w-full h-full object-cover" />
+            ) : (
+              String(resolvedUserName || "U").charAt(0).toUpperCase()
+            )}
+          </button>
+        </header>
+
+        <aside className={`hidden lg:flex w-full lg:w-[16.666667%] lg:shrink-0 min-w-0 rounded-2xl lg:rounded-l-none bg-white border border-sky-100/90 shadow-sm p-3 flex-col justify-between gap-2 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} lg:overflow-y-auto`}>
             <div className="flex flex-col gap-2">
               <div className="@container flex items-center justify-center gap-2.5 py-1 pb-2.5 border-b border-amber-300/80 w-full min-w-0">
                 <div className="w-[clamp(2.75rem,24cqw,3.65rem)] shrink-0 flex items-center justify-center">
@@ -4902,6 +4936,176 @@ function CreativeFlowApp() {
               )}
             </div>
           </aside>
+
+        {/* Floating iOS-Style Liquid Glass Bottom Navigation (Mobile Only) */}
+        {(() => {
+          const ordersList = Array.isArray(orders) ? orders : [];
+          const scriptsList = Array.isArray(preProductionScripts) ? preProductionScripts : [];
+          const roleKey = normalizeWorkflowRole(currentUser?.role);
+          const isEditorRole = roleKey === WORKFLOW_ROLES.EDITOR;
+          const isPublisherRole = roleKey === WORKFLOW_ROLES.PUBLISHER;
+          const isProdRole = roleKey === WORKFLOW_ROLES.PRODUCTION;
+          const isCuratorRole = isBrandManager || roleKey === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER;
+
+          let dashBadge = 0;
+          let dashBadgeBg = "bg-rose-500 text-white";
+          if (isEditorRole) {
+            let rev = 0;
+            let todo = 0;
+            ordersList.forEach((o) => {
+              if (!isOrderVisibleToCurrentEditor(o, currentUser)) return;
+              const st = String(o?.status || "").trim();
+              if (st === ORDER_STATUSES.REVISION) rev += 1;
+              else if (st === ORDER_STATUSES.QUEUE || st === ORDER_STATUSES.IN_PROGRESS) todo += 1;
+            });
+            dashBadge = rev + todo;
+            dashBadgeBg = rev > 0 ? "bg-rose-600 text-white" : "bg-amber-400 text-slate-950";
+          } else if (isCuratorRole) {
+            dashBadge = ordersList.filter((o) => {
+              const st = String(o?.status || "").trim();
+              return st === ORDER_STATUSES.BM_CURATION || st === "Review";
+            }).length;
+            dashBadgeBg = "bg-amber-400 text-slate-950";
+          } else if (isPublisherRole) {
+            dashBadge = ordersList.filter((o) => isOrderReadyToPostStatus(o)).length;
+            dashBadgeBg = "bg-emerald-500 text-white";
+          }
+
+          let scriptBadge = 0;
+          let scriptBadgeBg = "bg-amber-400 text-slate-950";
+          if (isBrandManager) {
+            scriptBadge = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.PENDING_BM).length;
+            scriptBadgeBg = "bg-amber-400 text-slate-950";
+          } else if (isProdRole) {
+            const rev = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.REVISION).length;
+            const take = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length;
+            scriptBadge = rev + take;
+            scriptBadgeBg = rev > 0 ? "bg-rose-600 text-white" : "bg-emerald-500 text-white";
+          }
+
+          const moreActive = activeLeftNav === "tiktok_growth" || activeLeftNav === "team" || isMobileMenuOpen;
+
+          const navItems = [
+            { id: "dashboard", label: "Home", icon: Home, badge: dashBadge, badgeBg: dashBadgeBg },
+            { id: "preproduction", label: "Script", icon: FileText, badge: scriptBadge, badgeBg: scriptBadgeBg },
+            { id: "analytics", label: "Analytic", icon: BarChart3, badge: 0, badgeBg: "" },
+            { id: "tiktok_profile", label: "TikTok", icon: Smartphone, badge: 0, badgeBg: "" },
+          ];
+
+          return (
+            <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-1.5rem)] max-w-[380px]">
+              {isMobileMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 -z-10"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  />
+                  <div className="cf-mobile-nav mb-2.5 rounded-3xl p-2 grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveLeftNav("tiktok_growth");
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-bold transition cursor-pointer ${
+                        activeLeftNav === "tiktok_growth"
+                          ? "bg-sky-500/15 text-sky-700"
+                          : "hover:bg-white/60 text-slate-800"
+                      }`}
+                    >
+                      <TrendingUp className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Growth</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveLeftNav("team");
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-bold transition cursor-pointer ${
+                        activeLeftNav === "team"
+                          ? "bg-sky-500/15 text-sky-700"
+                          : "hover:bg-white/60 text-slate-800"
+                      }`}
+                    >
+                      <Users className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Tim</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        handleOpenProfileModal();
+                      }}
+                      className="flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-bold hover:bg-white/60 text-slate-800 transition cursor-pointer"
+                    >
+                      <Settings className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Profil</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setIsLogoutConfirmOpen(true);
+                      }}
+                      className="flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-bold text-rose-600 hover:bg-rose-50/80 transition cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span className="truncate">Logout</span>
+                    </button>
+                  </div>
+                </>
+              )}
+
+              <nav className="cf-mobile-nav rounded-full px-1.5 py-1.5 flex items-center justify-between gap-0.5">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeLeftNav === item.id && !isMobileMenuOpen;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveLeftNav(item.id);
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className={`relative flex-1 flex flex-col items-center justify-center py-1.5 px-1 rounded-full transition cursor-pointer ${
+                        active ? "bg-sky-500/15 text-sky-600" : "text-slate-800 hover:bg-white/50"
+                      }`}
+                    >
+                      <span className="relative">
+                        <Icon className="w-[19px] h-[19px]" strokeWidth={active ? 2.4 : 2} />
+                        {item.badge > 0 && (
+                          <span
+                            className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-extrabold flex items-center justify-center border border-white shadow-xs leading-none ${item.badgeBg}`}
+                          >
+                            {item.badge > 99 ? "99+" : item.badge}
+                          </span>
+                        )}
+                      </span>
+                      <span className={`text-[9.5px] leading-none mt-1 ${active ? "font-extrabold" : "font-semibold"}`}>
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                  className={`relative flex-1 flex flex-col items-center justify-center py-1.5 px-1 rounded-full transition cursor-pointer ${
+                    moreActive ? "bg-sky-500/15 text-sky-600" : "text-slate-800 hover:bg-white/50"
+                  }`}
+                >
+                  <LayoutGrid className="w-[19px] h-[19px]" strokeWidth={moreActive ? 2.4 : 2} />
+                  <span className={`text-[9.5px] leading-none mt-1 ${moreActive ? "font-extrabold" : "font-semibold"}`}>
+                    Menu
+                  </span>
+                </button>
+              </nav>
+            </div>
+          );
+        })()}
       {isLogoutConfirmOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-2xs p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-xl p-5 space-y-4">
@@ -4943,7 +5147,8 @@ function CreativeFlowApp() {
         </div>
       )}
 
-          <div className="w-full lg:flex-1 lg:min-w-0 lg:ml-3 self-stretch space-y-3 transition-all duration-300 ease-in-out">
+          <div className="w-full lg:flex-1 lg:min-w-0 lg:ml-3 self-stretch flex flex-col md:flex-row md:items-start gap-3 lg:gap-0 transition-all duration-300 ease-in-out">
+          <div className="w-full md:flex-1 md:min-w-0 self-stretch space-y-3 transition-all duration-300 ease-in-out">
           <>
               <div className="min-h-full bg-transparent shadow-none text-slate-800">
 
@@ -7551,19 +7756,25 @@ function CreativeFlowApp() {
                 </main>
 
                 {isProfileModalOpen && (
-                  <div className="fixed inset-0 z-50 pointer-events-none">
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:block lg:p-0 pointer-events-none">
                     <div
                       onClick={() => setIsProfileModalOpen(false)}
-                      className="fixed inset-0 bg-slate-900/15 pointer-events-auto"
+                      className="fixed inset-0 bg-slate-900/25 lg:bg-slate-900/15 backdrop-blur-[2px] lg:backdrop-blur-none pointer-events-auto"
                     />
                     <form
                       onSubmit={handleSaveProfile}
-                      style={{
-                        left: `${profilePopupPos.left}px`,
-                        bottom: `${profilePopupPos.bottom}px`,
-                        width: `${profilePopupPos.width}px`,
-                      }}
-                      className="fixed z-10 pointer-events-auto origin-bottom-left bg-white rounded-2xl border border-sky-100 p-5 shadow-2xl space-y-4 max-h-[calc(100vh-28px)] overflow-y-auto transition-all duration-150"
+                      style={
+                        profilePopupPos.centered
+                          ? { width: `${profilePopupPos.width}px` }
+                          : {
+                              left: `${profilePopupPos.left}px`,
+                              bottom: `${profilePopupPos.bottom}px`,
+                              width: `${profilePopupPos.width}px`,
+                            }
+                      }
+                      className={`${
+                        profilePopupPos.centered ? "relative" : "fixed origin-bottom-left"
+                      } z-10 pointer-events-auto bg-white rounded-2xl border border-sky-100 p-5 shadow-2xl space-y-4 max-h-[calc(100vh-32px)] overflow-y-auto transition-all duration-150`}
                     >
                       <div className="flex items-center justify-between">
                         <div>
@@ -8077,9 +8288,9 @@ function CreativeFlowApp() {
                       ? "with"
                       : "unknown";
                   return (
-                  <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-center justify-center p-4 overflow-y-auto">
+                  <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-start lg:items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
                     <div
-                      className={`bg-white rounded-2xl max-w-5xl w-full p-6 shadow-xl my-8 ${
+                      className={`bg-white rounded-2xl max-w-5xl w-full p-4 sm:p-6 shadow-xl my-2 lg:my-4 max-h-[94dvh] overflow-y-auto ${
                         selBasketState === "with"
                           ? "border-2 border-amber-300"
                           : "border border-sky-100"
@@ -8091,8 +8302,8 @@ function CreativeFlowApp() {
                             : "linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.42) 65%, rgba(248, 250, 252, 0.92) 100%)",
                       }}
                     >
-                      <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
-                        <div className="min-w-0 space-y-2">
+                      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 lg:gap-4 pb-4 border-b border-slate-100">
+                        <div className="min-w-0 space-y-2 order-2 lg:order-1 pt-2 lg:pt-0">
                           {(() => {
                             const rawAcc = String(selectedOrder.accountName || selectedOrder.brand || "").trim();
                             const normAcc = rawAcc.replace(/^@+/, "").toLowerCase();
@@ -8137,7 +8348,7 @@ function CreativeFlowApp() {
                               </div>
                             );
                           })()}
-                          <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
+                          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
                             <span
                               style={{ fontSize: "clamp(8.5px, 0.7vw, 11px)" }}
                               className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0"
@@ -8191,7 +8402,7 @@ function CreativeFlowApp() {
                           </div>
                           <h3 className="text-lg font-bold text-slate-900">{selectedOrder.title}</h3>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="sticky top-0 z-20 -mx-4 px-4 -mt-4 sm:-mx-6 sm:px-6 sm:-mt-6 py-3 bg-white border-b border-slate-200/80 lg:static lg:mx-0 lg:px-0 lg:mt-0 lg:py-0 lg:bg-transparent lg:border-b-0 flex items-center justify-between lg:justify-end gap-1.5 shrink-0 order-1 lg:order-2 rounded-t-2xl lg:rounded-none">
                           {(() => {
                             const matchOrder = (o) =>
                               (selectedOrder?.docId && o?.docId === selectedOrder.docId) ||
@@ -8283,8 +8494,8 @@ function CreativeFlowApp() {
                         </div>
                       </div>
           
-                      <div className="grid grid-cols-1 md:grid-cols-[285px_minmax(0,1fr)_285px] gap-5 pt-5 items-stretch">
-                        <div className="min-w-0">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[285px_minmax(0,1fr)_285px] gap-4 lg:gap-5 pt-4 lg:pt-5 items-stretch">
+                        <div className="hidden md:block md:order-1 lg:order-1 min-w-0">
                           <ReferenceVideoPlayer
                             referenceUrl={selectedOrder.referenceUrl}
                             brief={selectedOrder.brief}
@@ -8292,7 +8503,7 @@ function CreativeFlowApp() {
                           />
                         </div>
 
-                        <div className="space-y-4 min-w-0">
+                        <div className="order-2 md:order-3 md:col-span-2 lg:col-span-1 lg:order-2 space-y-4 min-w-0">
                           {isEditingOrder && Boolean(currentUser) && normalizeWorkflowRole(currentUser?.role) !== WORKFLOW_ROLES.PUBLISHER ? (
                             <form
                               onSubmit={async (e) => {
@@ -8912,7 +9123,7 @@ function CreativeFlowApp() {
                           )}
                         </div>
 
-                        <div className="min-w-0">
+                        <div className="order-1 md:order-2 lg:order-3 min-w-0 w-full max-w-[300px] mx-auto md:max-w-none md:mx-0">
                           <VideoPreviewPlayer
                             previewUrl={selectedOrder.previewUrl}
                             title={selectedOrder.title}
@@ -9719,7 +9930,7 @@ function CreativeFlowApp() {
                 )}
               </>
         </div>
-        <div className={`w-full min-w-0 lg:sticky lg:top-3 lg:self-start ${import.meta.env.DEV && devPreviewRole ? "lg:h-[calc(100vh_-_4.25rem)]" : "lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" || activeLeftNav === "tiktok_growth" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : "lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
+        <div className={`w-full min-w-0 md:sticky md:top-3 md:self-start ${import.meta.env.DEV && devPreviewRole ? "md:h-[calc(100vh_-_5.75rem)] lg:h-[calc(100vh_-_4.25rem)]" : "md:h-[calc(100vh_-_5.5rem)] lg:h-[calc(100vh_-_1.5rem)]"} flex flex-col shrink-0 transition-all duration-300 ease-in-out overflow-hidden ${activeLeftNav === "preproduction" || activeLeftNav === "analytics" || activeLeftNav === "tiktok_growth" ? "hidden lg:flex lg:w-0 lg:ml-0 lg:opacity-0 lg:pointer-events-none" : activeLeftNav === "team" || activeLeftNav === "tiktok_profile" ? "hidden lg:flex lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0" : "md:w-[300px] lg:w-[25%] lg:ml-3 lg:opacity-100 lg:translate-x-0"}`}>
           <div className="w-full h-full flex flex-col gap-2.5 min-h-0">
           <div className="bg-white rounded-2xl border border-sky-100/90 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-800 truncate">Notifikasi Tim</span>
@@ -9750,6 +9961,7 @@ function CreativeFlowApp() {
           />
           </div>
           </div>
+        </div>
         </div>
       </div>
     </div>
