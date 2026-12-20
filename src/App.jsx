@@ -538,7 +538,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
               title={title || "Preview Video Google Drive"}
               allow="autoplay; encrypted-media"
               allowFullScreen
-              className="absolute inset-0 w-full h-full border-0 block origin-center scale-[1.04]"
+              className="absolute -top-[2%] -left-[5%] w-[106%] h-[104%] border-0 block"
             />
           ) : (
             <>
