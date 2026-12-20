@@ -1087,6 +1087,38 @@ function CreativeFlowApp() {
         setActiveLeftNav("dashboard");
       },
       back: () => {
+        // 1. Close topmost open modal/popup/lightbox first before navigating tab history
+        if (typeof document !== "undefined") {
+          const overlays = Array.from(document.querySelectorAll(".fixed.inset-0")).filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          });
+          if (overlays.length > 0) {
+            overlays.sort((a, b) => {
+              const za = parseInt(window.getComputedStyle(a).zIndex || "0", 10) || 0;
+              const zb = parseInt(window.getComputedStyle(b).zIndex || "0", 10) || 0;
+              return za - zb;
+            });
+            const top = overlays[overlays.length - 1];
+            const closeBtn = Array.from(top.querySelectorAll("button")).find((btn) => {
+              const label = (btn.getAttribute("aria-label") || "").trim().toLowerCase();
+              const text = (btn.textContent || "").trim().toLowerCase();
+              return (
+                label.includes("tutup") ||
+                label.includes("close") ||
+                text === "tutup" ||
+                text === "batal"
+              );
+            });
+            if (closeBtn) {
+              closeBtn.click();
+            } else {
+              top.click();
+            }
+            return true;
+          }
+        }
+        // 2. Otherwise step back through the 15-step tab history
         if (navHistoryIdxRef.current <= 0) return false;
         navHistoryIdxRef.current -= 1;
         isNavTraversingRef.current = true;
@@ -4631,8 +4663,8 @@ function CreativeFlowApp() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-amber-50 text-slate-800 flex items-center justify-center p-4" style={{ backgroundImage: "linear-gradient(135deg, rgba(186, 230, 253, 0.45) 0%, rgba(240, 249, 255, 0.75) 50%, rgba(253, 230, 138, 0.42) 100%)" }}>
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl border border-sky-100 shadow-xl overflow-hidden">
+      <div className="min-h-dvh bg-gradient-to-br from-sky-50 via-white to-amber-50 text-slate-800 flex flex-col items-center justify-center px-4 py-10 overflow-y-auto" style={{ backgroundImage: "linear-gradient(135deg, rgba(186, 230, 253, 0.45) 0%, rgba(240, 249, 255, 0.75) 50%, rgba(253, 230, 138, 0.42) 100%)" }}>
+        <div className="w-full max-w-5xl my-auto grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl border border-sky-100 shadow-xl overflow-hidden">
           <div className="lg:col-span-6 p-6 sm:p-8 md:p-10 bg-gradient-to-b from-sky-600 to-sky-700 text-white flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-3">
