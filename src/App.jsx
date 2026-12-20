@@ -7088,11 +7088,11 @@ function CreativeFlowApp() {
           
                           {activePopupGroup && (
                             <div
-                              className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+                              className="fixed inset-0 z-50 bg-slate-900/50 flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
                               onClick={() => setEditorContentPopupType(null)}
                             >
                               <div
-                                className="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-6 shadow-xl space-y-4 max-h-[85vh] flex flex-col"
+                                className="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-5 sm:p-6 shadow-xl space-y-4 shrink-0 lg:max-h-[85vh] lg:flex lg:flex-col"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="flex items-start justify-between gap-3">
@@ -7118,7 +7118,7 @@ function CreativeFlowApp() {
                                   </button>
                                 </div>
           
-                                <div className="overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                                <div className="lg:overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
                                   {activePopupGroup.orders.length === 0 ? (
                                     <div className="p-6 text-center text-sm text-slate-500">
                                       Tidak ada order berstatus Antrean atau Revisi untuk jenis konten ini.
@@ -9590,8 +9590,8 @@ function CreativeFlowApp() {
                   ).filter(Boolean);
           
                   return (
-                    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-                      <div className="bg-white rounded-2xl border border-slate-200 max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+                    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar">
+                      <div className="bg-white rounded-2xl border border-slate-200 max-w-5xl w-full shrink-0 lg:max-h-[90vh] lg:flex lg:flex-col shadow-2xl lg:overflow-hidden">
                         {/* Header */}
                         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-slate-50/70">
                           <div className="flex items-center gap-3 min-w-0">

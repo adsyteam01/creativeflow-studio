@@ -995,8 +995,8 @@ export default function PreProductionPanel({
 
       {/* MODAL FORM INPUT / EDIT SCRIPT WRITER */}
       {isFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-3 sm:p-4">
-          <div className="w-full max-w-5xl max-h-[92vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-start lg:items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-3 sm:p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar">
+          <div className="w-full max-w-5xl shrink-0 lg:max-h-[92vh] bg-white rounded-3xl border border-slate-200 shadow-2xl lg:flex lg:flex-col lg:overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
@@ -1278,8 +1278,8 @@ export default function PreProductionPanel({
 
       {/* MODAL DETAIL & REVIEW BM & CHECKLIST TAKE */}
       {activeDetailScript && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-3 sm:p-4">
-          <div className="w-full max-w-4xl max-h-[92vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-start lg:items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-3 sm:p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar">
+          <div className="w-full max-w-4xl shrink-0 lg:max-h-[92vh] bg-white rounded-3xl border border-slate-200 shadow-2xl lg:flex lg:flex-col lg:overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1687,11 +1687,11 @@ export default function PreProductionPanel({
         return (
           <div
             onClick={() => setKpiModalKey(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-4"
+            className="fixed inset-0 z-50 flex items-start lg:items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl max-h-[82vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+              className="w-full max-w-2xl shrink-0 lg:max-h-[82vh] bg-white rounded-3xl border border-slate-200 shadow-2xl lg:flex lg:flex-col lg:overflow-hidden"
             >
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
                 <div>

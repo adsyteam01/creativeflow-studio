@@ -467,11 +467,11 @@ export default function TiktokProfilePanel({
 
         return (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
           onClick={() => setProfileVideoDetail(null)}
         >
           <div
-            className="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full p-5 shadow-2xl space-y-4 shrink-0 lg:max-h-[90vh] lg:overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">

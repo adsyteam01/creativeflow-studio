@@ -1390,11 +1390,11 @@ export default function AnalyticsPanel({
       {topVideoDetail && (
         <div
           onClick={() => setTopVideoDetail(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-4"
+          className="fixed inset-0 z-50 flex items-start lg:items-center justify-center bg-slate-950/60 backdrop-blur-2xs p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[90vh] bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col"
+            className="w-full max-w-3xl shrink-0 lg:max-h-[90vh] bg-white rounded-3xl border border-slate-200 shadow-2xl lg:overflow-hidden lg:flex lg:flex-col"
           >
             <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
               <div className="space-y-1 min-w-0">
