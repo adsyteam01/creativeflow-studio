@@ -1768,7 +1768,8 @@ export default function PreProductionPanel({
         createPortal(
           <div
             onClick={() => setLightboxImageUrl("")}
-            className="fixed inset-0 z-[120] bg-slate-950/92 overflow-y-auto no-scrollbar p-4 pt-16 pb-10"
+            style={{ backgroundColor: "rgba(2, 6, 23, 0.94)" }}
+            className="fixed inset-0 z-[120] overflow-y-auto no-scrollbar p-4 pt-16 pb-12"
           >
             <button
               type="button"
@@ -1779,13 +1780,19 @@ export default function PreProductionPanel({
               <X className="w-4 h-4" />
               <span>Tutup</span>
             </button>
-            <div className="min-h-full w-full flex items-center justify-center">
+            <div style={{ textAlign: "center", width: "100%" }}>
               <img
                 src={lightboxImageUrl}
                 alt="Storyboard Zoom"
                 onClick={(e) => e.stopPropagation()}
-                style={{ maxHeight: "80vh", maxWidth: "100%" }}
-                className="block w-full object-contain rounded-2xl shadow-2xl"
+                style={{
+                  display: "inline-block",
+                  width: "100%",
+                  height: "auto",
+                  maxWidth: "760px",
+                  backgroundColor: "#ffffff",
+                  borderRadius: "12px",
+                }}
               />
             </div>
           </div>,
