@@ -472,6 +472,15 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
       window.open(driveDownloadUrl, "_blank", "noopener,noreferrer");
       return;
     }
+    const safeName = (title || "video-9x16").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "video-9x16";
+    const filename = safeName + ".mp4";
+    if (window.webkit?.messageHandlers?.downloadFile && !driveId) {
+      window.webkit.messageHandlers.downloadFile.postMessage({
+        url: previewUrl,
+        filename,
+      });
+      return;
+    }
     try {
       const response = await fetch(previewUrl);
       if (!response.ok) throw new Error("fetch failed");
@@ -480,8 +489,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      const safeName = (title || "video-9x16").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      a.download = safeName + ".mp4";
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -830,16 +838,25 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
     if (info.kind === "tiktok") {
       setIsDownloadingRef(true);
       try {
-        const proxyUrl = `/api/tiktok-video?url=${encodeURIComponent(info.url)}&download=1`;
-        const res = await fetch(proxyUrl);
+        const safeName = (title || "referensi-tiktok").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "referensi-tiktok";
+        const filename = `${safeName}.mp4`;
+        const proxyPath = `/api/tiktok-video?url=${encodeURIComponent(info.url)}&download=1`;
+        const absoluteProxyUrl = `${window.location.origin}${proxyPath}`;
+        if (window.webkit?.messageHandlers?.downloadFile) {
+          window.webkit.messageHandlers.downloadFile.postMessage({
+            url: absoluteProxyUrl,
+            filename,
+          });
+          return;
+        }
+        const res = await fetch(proxyPath);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
         if (!blob || blob.size === 0) throw new Error("empty blob");
         const blobUrl = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = blobUrl;
-        const safeName = (title || "referensi-tiktok").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-        a.download = `${safeName}.mp4`;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
