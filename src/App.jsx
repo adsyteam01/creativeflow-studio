@@ -8288,9 +8288,9 @@ function CreativeFlowApp() {
                       ? "with"
                       : "unknown";
                   return (
-                  <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-start lg:items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+                  <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-start lg:items-center justify-center p-2.5 sm:p-4 overflow-y-auto no-scrollbar">
                     <div
-                      className={`bg-white rounded-2xl max-w-5xl w-full p-4 sm:p-6 shadow-xl my-2 lg:my-4 max-h-[94dvh] overflow-y-auto ${
+                      className={`bg-white rounded-2xl max-w-5xl w-full p-4 sm:p-6 shadow-xl my-2 lg:my-4 max-h-[94dvh] overflow-y-auto no-scrollbar ${
                         selBasketState === "with"
                           ? "border-2 border-amber-300"
                           : "border border-sky-100"
@@ -8302,8 +8302,8 @@ function CreativeFlowApp() {
                             : "linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.42) 65%, rgba(248, 250, 252, 0.92) 100%)",
                       }}
                     >
-                      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 lg:gap-4 pb-4 border-b border-slate-100">
-                        <div className="min-w-0 space-y-2 order-2 lg:order-1 pt-2 lg:pt-0">
+                      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-2.5 lg:gap-4 pb-4 border-b border-slate-100">
+                        <div className="min-w-0 space-y-2 order-2 lg:order-1">
                           {(() => {
                             const rawAcc = String(selectedOrder.accountName || selectedOrder.brand || "").trim();
                             const normAcc = rawAcc.replace(/^@+/, "").toLowerCase();
@@ -8402,7 +8402,7 @@ function CreativeFlowApp() {
                           </div>
                           <h3 className="text-lg font-bold text-slate-900">{selectedOrder.title}</h3>
                         </div>
-                        <div className="sticky top-0 z-20 -mx-4 px-4 -mt-4 sm:-mx-6 sm:px-6 sm:-mt-6 py-3 bg-white border-b border-slate-200/80 lg:static lg:mx-0 lg:px-0 lg:mt-0 lg:py-0 lg:bg-transparent lg:border-b-0 flex items-center justify-between lg:justify-end gap-1.5 shrink-0 order-1 lg:order-2 rounded-t-2xl lg:rounded-none">
+                        <div className="flex items-center justify-between lg:justify-end gap-1.5 shrink-0 order-1 lg:order-2 pb-2 lg:pb-0 border-b border-slate-100/80 lg:border-b-0">
                           {(() => {
                             const matchOrder = (o) =>
                               (selectedOrder?.docId && o?.docId === selectedOrder.docId) ||
@@ -9123,7 +9123,7 @@ function CreativeFlowApp() {
                           )}
                         </div>
 
-                        <div className="order-1 md:order-2 lg:order-3 min-w-0 w-full max-w-[300px] mx-auto md:max-w-none md:mx-0">
+                        <div className="order-1 md:order-2 lg:order-3 min-w-0 w-full max-w-[280px] mx-auto md:max-w-none md:mx-0 flex flex-col items-center">
                           <VideoPreviewPlayer
                             previewUrl={selectedOrder.previewUrl}
                             title={selectedOrder.title}
