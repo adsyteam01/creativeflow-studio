@@ -102,7 +102,19 @@
         }
         UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
         content.title = title;
-        content.body = body;
+        NSArray<NSString *> *lines = [body componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+        NSMutableArray<NSString *> *nonEmpty = [NSMutableArray array];
+        for (NSString *ln in lines) {
+            NSString *trimmed = [ln stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            if (trimmed.length > 0) [nonEmpty addObject:trimmed];
+        }
+        if (nonEmpty.count > 1) {
+            content.subtitle = nonEmpty[0];
+            [nonEmpty removeObjectAtIndex:0];
+            content.body = [nonEmpty componentsJoinedByString:@"\n"];
+        } else {
+            content.body = body;
+        }
         content.sound = [UNNotificationSound defaultSound];
         NSString *ident = [[NSUUID UUID] UUIDString];
         UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:ident content:content trigger:nil];

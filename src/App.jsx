@@ -489,6 +489,10 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
         });
         return;
       }
+      if (window.AndroidBridge?.downloadFile) {
+        window.AndroidBridge.downloadFile(driveDownloadUrl, filename);
+        return;
+      }
       window.open(driveDownloadUrl, "_blank", "noopener,noreferrer");
       return;
     }
@@ -497,6 +501,10 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
         url: previewUrl,
         filename,
       });
+      return;
+    }
+    if (window.AndroidBridge?.downloadFile) {
+      window.AndroidBridge.downloadFile(previewUrl, filename);
       return;
     }
     try {
@@ -2942,17 +2950,55 @@ function CreativeFlowApp() {
   const prevDockBadgeRef = useRef(null);
   const badgeInitReadyRef = useRef(false);
 
+  const prevWaLogIdRef = useRef(null);
+  const waLogInitReadyRef = useRef(false);
+
   useEffect(() => {
     const t = window.setTimeout(() => {
       badgeInitReadyRef.current = true;
+      waLogInitReadyRef.current = true;
     }, 4000);
     return () => window.clearTimeout(t);
   }, []);
+
+  const dispatchNativeNotification = (title, body) => {
+    const cleanTitle = String(title || "CreativeFlow Studio").replace(/\*/g, "").trim();
+    const cleanBody = String(body || "").replace(/\*/g, "").trim();
+    if (!cleanBody) return;
+    try {
+      window.webkit?.messageHandlers?.notify?.postMessage({ title: cleanTitle, body: cleanBody });
+    } catch (_) {}
+    try {
+      window.AndroidBridge?.notify?.(cleanTitle, cleanBody);
+    } catch (_) {}
+  };
+
+  // Forward newest incoming WA workflow log directly to macOS & Android native notifications
+  useEffect(() => {
+    const list = Array.isArray(waLogs) ? waLogs : [];
+    const latest = list[0];
+    const latestId = latest?.id || latest?.docId || "";
+    if (!waLogInitReadyRef.current) {
+      prevWaLogIdRef.current = latestId || prevWaLogIdRef.current;
+      return;
+    }
+    if (!currentUser || !latestId || latestId === prevWaLogIdRef.current) return;
+    prevWaLogIdRef.current = latestId;
+
+    const rawMessage = String(latest?.message || "").trim();
+    if (!rawMessage) return;
+    const roleLabel = String(latest?.targetRole || latest?.event || "Notifikasi Tim").trim();
+    const title = `CreativeFlow · ${roleLabel}`;
+    dispatchNativeNotification(title, rawMessage);
+  }, [waLogs, currentUser]);
 
   useEffect(() => {
     document.title = dockBadgeCount > 0 ? `(${dockBadgeCount}) CreativeFlow Studio` : "CreativeFlow Studio";
     try {
       window.webkit?.messageHandlers?.dockBadge?.postMessage(dockBadgeCount);
+    } catch (_) {}
+    try {
+      window.AndroidBridge?.setBadge?.(dockBadgeCount);
     } catch (_) {}
 
     const prev = prevDockBadgeRef.current;
@@ -2963,26 +3009,38 @@ function CreativeFlowApp() {
 
     const diff = dockBadgeCount - prev;
     const roleKey = normalizeWorkflowRole(currentUser?.role);
+    const allOrd = Array.isArray(orders) ? orders : [];
+    const latestOrder = allOrd
+      .slice()
+      .sort((a, b) => Number(b?.updatedAtMs || b?.createdAtMs || 0) - Number(a?.updatedAtMs || a?.createdAtMs || 0))[0];
+
+    let header = "NOTIFIKASI TUGAS BARU";
     let title = "CreativeFlow Studio";
-    let body = `Ada ${diff} tugas baru menunggu (total ${dockBadgeCount}).`;
     if (roleKey === WORKFLOW_ROLES.EDITOR) {
+      header = "ORDER / REVISI EDITOR";
       title = "Order Video Baru";
-      body = `Ada ${diff} order video baru / revisi yang perlu dikerjakan (total ${dockBadgeCount}).`;
     } else if (isBrandManager || roleKey === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER) {
+      header = "MENUNGGU REVIEW / ACC BM";
       title = "Perlu Review / ACC BM";
-      body = `Ada ${diff} konten baru menunggu kurasi atau ACC (total ${dockBadgeCount}).`;
     } else if (roleKey === WORKFLOW_ROLES.PUBLISHER) {
+      header = "VIDEO SIAP DIPOSTING";
       title = "Video Siap Posting";
-      body = `Ada ${diff} video baru siap diposting (total ${dockBadgeCount}).`;
     } else if (roleKey === WORKFLOW_ROLES.PRODUCTION) {
+      header = "UPDATE PRA-PRODUKSI";
       title = "Update Pra-Produksi";
-      body = `Ada ${diff} script baru siap take / revisi (total ${dockBadgeCount}).`;
     }
 
-    try {
-      window.webkit?.messageHandlers?.notify?.postMessage({ title, body });
-    } catch (_) {}
-  }, [dockBadgeCount, currentUser, isBrandManager]);
+    const lines = [
+      header,
+      latestOrder?.id ? `Kode: ${latestOrder.id}` : "",
+      latestOrder?.title ? `Judul: ${latestOrder.title}` : "",
+      latestOrder?.accountName || latestOrder?.brand ? `Akun: ${latestOrder.accountName || latestOrder.brand}` : "",
+      latestOrder?.status ? `Status: ${latestOrder.status}` : "",
+      `Tugas baru: +${diff} (Total menunggu: ${dockBadgeCount})`,
+    ].filter(Boolean);
+
+    dispatchNativeNotification(title, lines.join("\n"));
+  }, [dockBadgeCount, currentUser, isBrandManager, orders]);
 
   const productivityData = useMemo(() => {
     const rawOrders = Array.isArray(orders) ? orders : [];
