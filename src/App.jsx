@@ -524,7 +524,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
         </div>
       )}
 
-      <div className="relative w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-sm flex items-center justify-center">
+      <div className="relative w-full aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 border-2 border-sky-200 shadow-sm block">
         {previewUrl ? (
           useIframe ? (
             <iframe
@@ -575,7 +575,7 @@ function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
             </>
           )
         ) : (
-          <div className="p-4 text-center text-slate-300 flex flex-col items-center gap-2">
+          <div className="w-full h-full p-4 text-center text-slate-300 flex flex-col items-center justify-center gap-2">
             <div className="w-10 h-10 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
               <Film className="w-5 h-5" />
             </div>
@@ -9123,7 +9123,7 @@ function CreativeFlowApp() {
                           )}
                         </div>
 
-                        <div className="order-1 md:order-2 lg:order-3 min-w-0 w-full max-w-[280px] mx-auto md:max-w-none md:mx-0 flex flex-col items-center">
+                        <div className="order-1 md:order-2 lg:order-3 min-w-0 w-full max-w-[360px] mx-auto md:max-w-none md:mx-0">
                           <VideoPreviewPlayer
                             previewUrl={selectedOrder.previewUrl}
                             title={selectedOrder.title}
