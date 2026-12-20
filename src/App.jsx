@@ -717,13 +717,58 @@ function parseReferenceVideoInfo(referenceUrl = "", brief = "") {
   };
 }
 
+const tiktokRefVideoCache = new Map();
+
 function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
   const info = useMemo(() => parseReferenceVideoInfo(referenceUrl, brief), [referenceUrl, brief]);
   const [driveFallbackIframe, setDriveFallbackIframe] = useState(false);
+  const [resolvedTiktokPlayUrl, setResolvedTiktokPlayUrl] = useState("");
+  const [resolvingTiktok, setResolvingTiktok] = useState(false);
 
   useEffect(() => {
     setDriveFallbackIframe(false);
-  }, [info.url]);
+    setResolvedTiktokPlayUrl("");
+    if (info.kind !== "tiktok" || !info.url) {
+      setResolvingTiktok(false);
+      return;
+    }
+    const cached = tiktokRefVideoCache.get(info.url);
+    if (cached !== undefined) {
+      setResolvedTiktokPlayUrl(cached);
+      setResolvingTiktok(false);
+      return;
+    }
+    let cancelled = false;
+    setResolvingTiktok(true);
+    fetch(`/api/tiktok-video?url=${encodeURIComponent(info.url)}`)
+      .then((res) => res.json().catch(() => ({})))
+      .then((data) => {
+        if (cancelled) return;
+        const play = data?.ok && data?.playUrl ? String(data.playUrl).trim() : "";
+        tiktokRefVideoCache.set(info.url, play);
+        setResolvedTiktokPlayUrl(play);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        tiktokRefVideoCache.set(info.url, "");
+        setResolvedTiktokPlayUrl("");
+      })
+      .finally(() => {
+        if (!cancelled) setResolvingTiktok(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [info.kind, info.url]);
+
+  const directRefVideoUrl =
+    info.kind === "mp4"
+      ? info.url
+      : info.kind === "drive_file" && !driveFallbackIframe
+      ? info.downloadUrl
+      : info.kind === "tiktok" && resolvedTiktokPlayUrl
+      ? resolvedTiktokPlayUrl
+      : "";
 
   const handleDownloadRef = async () => {
     if (!info.url) return;
@@ -731,9 +776,10 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
       window.open(info.downloadUrl, "_blank", "noopener,noreferrer");
       return;
     }
-    if (info.kind === "mp4") {
+    const targetMp4 = info.kind === "mp4" ? info.url : info.kind === "tiktok" ? resolvedTiktokPlayUrl : "";
+    if (targetMp4) {
       try {
-        const res = await fetch(info.url);
+        const res = await fetch(targetMp4);
         if (!res.ok) throw new Error("fetch failed");
         const blob = await res.blob();
         const blobUrl = window.URL.createObjectURL(blob);
@@ -747,7 +793,7 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
         window.URL.revokeObjectURL(blobUrl);
         return;
       } catch {
-        window.open(info.url, "_blank", "noopener,noreferrer");
+        window.open(targetMp4, "_blank", "noopener,noreferrer");
         return;
       }
     }
@@ -767,16 +813,25 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
               Belum ada link referensi untuk order ini.
             </p>
           </div>
-        ) : info.kind === "mp4" || (info.kind === "drive_file" && !driveFallbackIframe) ? (
+        ) : resolvingTiktok ? (
+          <div className="p-3 text-center text-slate-300 flex flex-col items-center gap-2">
+            <div className="w-7 h-7 rounded-full border-2 border-violet-400/40 border-t-violet-300 animate-spin" />
+            <p className="text-[11px] text-slate-300">Memuat video TikTok...</p>
+          </div>
+        ) : directRefVideoUrl ? (
           <video
-            src={info.kind === "drive_file" ? info.downloadUrl : info.url}
+            src={directRefVideoUrl}
             controls
+            autoPlay
             playsInline
             loop
             muted
             onError={() => {
               if (info.kind === "drive_file" && !driveFallbackIframe) {
                 setDriveFallbackIframe(true);
+              } else if (info.kind === "tiktok") {
+                tiktokRefVideoCache.set(info.url, "");
+                setResolvedTiktokPlayUrl("");
               }
             }}
             className="w-full h-full object-cover block"
@@ -904,7 +959,12 @@ function CreativeFlowApp() {
     currentUser?.phone ??
     ""
   ).trim();
-  const displayUserPhoto = profileOverrides.photo || "";
+  const displayUserPhoto =
+    profileOverrides.photo ||
+    currentUser?.photoURL ||
+    currentUser?.photo ||
+    currentUser?.avatar ||
+    "";
 
   const updateProfilePopupPosition = () => {
     const el = profileBtnRef.current;
@@ -940,22 +1000,48 @@ function CreativeFlowApp() {
     const file = e.target.files?.[0];
     setProfileError("");
     if (!file) return;
-    const maxBytes = 2 * 1024 * 1024;
+    const maxBytes = 5 * 1024 * 1024;
     if (!file.type.startsWith("image/")) {
       setProfileError("Format file harus berupa gambar (JPG, PNG, atau WebP).");
       e.target.value = "";
       return;
     }
     if (file.size > maxBytes) {
-      setProfileError("Ukuran gambar melebihi batas maksimal 2 MB. Pilih file yang lebih kecil.");
+      setProfileError("Ukuran gambar melebihi batas maksimal 5 MB. Pilih file yang lebih kecil.");
       e.target.value = "";
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
+      if (typeof reader.result !== "string") return;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 320;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const targetW = Math.max(1, Math.round((img.width || maxDim) * scale));
+          const targetH = Math.max(1, Math.round((img.height || maxDim) * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            const compressed = canvas.toDataURL("image/jpeg", 0.82);
+            setProfilePhotoDraft(compressed);
+            return;
+          }
+        } catch {
+          // fallback ke data URL asli jika canvas gagal
+        }
         setProfilePhotoDraft(reader.result);
-      }
+      };
+      img.onerror = () => {
+        setProfileError("Gagal memproses file gambar. Coba pilih gambar lain.");
+      };
+      img.src = reader.result;
     };
     reader.onerror = () => {
       setProfileError("Gagal membaca file gambar. Coba pilih ulang.");
@@ -3426,6 +3512,14 @@ function CreativeFlowApp() {
         )}`;
         return ym === monthPrefix ? sum + Number(v?.views || 0) : sum;
       }, 0);
+      const views7d = mergedVideos.reduce((sum, v) => {
+        const tsMs = Number(v?.createdAtSec || 0) * 1000;
+        return tsMs && nowMs - tsMs <= 7 * 86400000 ? sum + Number(v?.views || 0) : sum;
+      }, 0);
+      const views30d = mergedVideos.reduce((sum, v) => {
+        const tsMs = Number(v?.createdAtSec || 0) * 1000;
+        return tsMs && nowMs - tsMs <= 30 * 86400000 ? sum + Number(v?.views || 0) : sum;
+      }, 0);
 
       historyMap.set(todayWibKey, {
         date: todayWibKey,
@@ -3434,6 +3528,8 @@ function CreativeFlowApp() {
         videoCount: mergedVideos.length,
         totalViews: mergedVideos.reduce((sum, v) => sum + Number(v?.views || 0), 0),
         monthViews,
+        views7d,
+        views30d,
       });
       const mergedHistory = Array.from(historyMap.values())
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
@@ -7203,7 +7299,7 @@ function CreativeFlowApp() {
                             />
                           </label>
                           <p className="text-[11px] text-slate-500">
-                            Ukuran maksimal gambar: <span className="font-semibold text-slate-700">2 MB</span> (JPG, PNG, WebP).
+                            Maksimal <span className="font-semibold text-slate-700">5 MB</span> (JPG, PNG, WebP). Otomatis dikompres &amp; tersinkron di semua browser.
                           </p>
                           {profilePhotoDraft && (
                             <button

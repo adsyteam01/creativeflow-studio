@@ -39,6 +39,7 @@ function formatDayNumber(isoDate) {
 function MultiGrowthChart({
   dailyPoints = [],
   visibleSeries = { views: true, followers: true, likes: true },
+  normalizeScale = true,
 }) {
   const [hoverIdx, setHoverIdx] = useState(null);
 
@@ -73,14 +74,27 @@ function MultiGrowthChart({
   });
   const globalMax = Math.max(1, ...allVals);
 
+  const flatBasePos = { views: 0.72, followers: 0.48, likes: 0.24 };
   const coordsBySeries = seriesConfigs.map((cfg) => {
+    const vals = dailyPoints.map((p) => Number(p[cfg.key] || 0));
+    const sMin = Math.min(...vals);
+    const sMax = Math.max(...vals);
     const coords = dailyPoints.map((p, idx) => {
       const x =
         dailyPoints.length === 1
           ? padL + plotW / 2
           : padL + (idx / (dailyPoints.length - 1)) * plotW;
       const val = Number(p[cfg.key] || 0);
-      const normY = Math.max(0, Math.min(1, val / globalMax));
+      let normY;
+      if (normalizeScale) {
+        if (sMax === sMin) {
+          normY = flatBasePos[cfg.key] ?? 0.5;
+        } else {
+          normY = 0.08 + ((val - sMin) / (sMax - sMin)) * 0.84;
+        }
+      } else {
+        normY = Math.max(0, Math.min(1, val / globalMax));
+      }
       const y = padT + plotH - normY * plotH;
       return { x, y, val, date: p.date };
     });
@@ -89,7 +103,7 @@ function MultiGrowthChart({
       .map((c, idx) => `${idx === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
       .join(" ");
 
-    return { ...cfg, coords, linePath };
+    return { ...cfg, coords, linePath, sMin, sMax };
   });
 
   const activeIdx =
@@ -149,6 +163,13 @@ function MultiGrowthChart({
         {[0, 0.5, 1].map((ratio) => {
           const gy = padT + plotH * ratio;
           const labelVal = Math.round(globalMax * (1 - ratio));
+          const tickText = normalizeScale
+            ? ratio === 0
+              ? "Tinggi"
+              : ratio === 0.5
+              ? "Sedang"
+              : "Rendah"
+            : formatCompact(labelVal);
           return (
             <g key={ratio}>
               <line
@@ -164,10 +185,10 @@ function MultiGrowthChart({
                 x={padL - 5}
                 y={gy + 3}
                 textAnchor="end"
-                fontSize="9"
+                fontSize={normalizeScale ? "8" : "9"}
                 fill="#94a3b8"
               >
-                {formatCompact(labelVal)}
+                {tickText}
               </text>
             </g>
           );
@@ -276,6 +297,7 @@ export default function TiktokGrowthPanel({
 }) {
   const [range, setRange] = useState("month"); // "month" | "7d" | "30d" | "prev_month"
   const [selectedHandle, setSelectedHandle] = useState("");
+  const [normalizeScale, setNormalizeScale] = useState(true);
   const [visibleSeries, setVisibleSeries] = useState({
     views: true,
     followers: true,
@@ -340,6 +362,14 @@ export default function TiktokGrowthPanel({
             range === "month"
               ? h?.monthViews !== undefined
                 ? Number(h.monthViews)
+                : totalRangeViews
+              : range === "7d"
+              ? h?.views7d !== undefined
+                ? Number(h.views7d)
+                : totalRangeViews
+              : range === "30d"
+              ? h?.views30d !== undefined
+                ? Number(h.views30d)
                 : totalRangeViews
               : totalRangeViews;
           snapshotMap.set(String(h.date), {
@@ -487,6 +517,31 @@ export default function TiktokGrowthPanel({
               })}
             </div>
 
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+              <button
+                type="button"
+                onClick={() => setNormalizeScale(true)}
+                className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                  normalizeScale
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                Skala Terpisah
+              </button>
+              <button
+                type="button"
+                onClick={() => setNormalizeScale(false)}
+                className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                  !normalizeScale
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                Skala Asli
+              </button>
+            </div>
+
             <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl">
               {[
                 { id: "month", label: "Bulan Ini" },
@@ -626,14 +681,19 @@ export default function TiktokGrowthPanel({
               <MultiGrowthChart
                 dailyPoints={card.dailyPoints}
                 visibleSeries={visibleSeries}
+                normalizeScale={normalizeScale}
               />
 
-              {card.snapshotCount <= 1 && (
+              {card.snapshotCount <= 1 ? (
                 <p className="text-[10.5px] text-slate-400">
                   Grafik mencatat snapshot total <strong>Views</strong>, <strong>Followers</strong>, &amp; <strong>Likes</strong> akun per hari. Baru ada {card.snapshotCount} snapshot sejak{" "}
                   <strong>{card.firstSnapshotDate || "-"}</strong> — pergerakan harian otomatis terlihat mulai sync berikutnya.
                 </p>
-              )}
+              ) : range !== "month" ? (
+                <p className="text-[10.5px] text-slate-400">
+                  Catatan: snapshot harian per filter <strong>7 Hari</strong> &amp; <strong>30 Hari</strong> mulai terekam pada setiap sync berikutnya. Angka di atas grafik tetap akurat menampilkan nilai asli.
+                </p>
+              ) : null}
             </div>
           ))}
         </div>
