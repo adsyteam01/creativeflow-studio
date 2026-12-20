@@ -8068,16 +8068,16 @@ function CreativeFlowApp() {
                 </main>
 
                 {isProfileModalOpen && (
-                  <div className="fixed inset-0 z-[65] flex items-center justify-center p-4 overflow-y-auto lg:block lg:p-0">
+                  <div className="fixed inset-0 z-[65] flex items-start sm:items-center justify-center p-4 pt-14 pb-24 lg:p-0 overflow-y-auto no-scrollbar lg:block">
                     <div
                       onClick={() => setIsProfileModalOpen(false)}
-                      className="fixed inset-0 bg-slate-900/35 lg:bg-slate-900/15 backdrop-blur-[4px] lg:backdrop-blur-none"
+                      className="fixed inset-0 bg-slate-900/45 lg:bg-slate-900/15"
                     />
                     <form
                       onSubmit={handleSaveProfile}
                       style={
                         profilePopupPos.centered
-                          ? { maxHeight: "85vh" }
+                          ? undefined
                           : {
                               left: `${profilePopupPos.left}px`,
                               bottom: `${profilePopupPos.bottom}px`,
@@ -8088,8 +8088,8 @@ function CreativeFlowApp() {
                       className={`${
                         profilePopupPos.centered
                           ? "relative w-full max-w-[416px] shrink-0"
-                          : "fixed origin-bottom-left"
-                      } z-10 bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-2xl space-y-3.5 overflow-y-auto no-scrollbar`}
+                          : "fixed origin-bottom-left lg:overflow-y-auto"
+                      } z-10 bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-2xl space-y-3.5 no-scrollbar`}
                     >
                       <div className="flex items-center justify-between">
                         <div>
@@ -8603,9 +8603,9 @@ function CreativeFlowApp() {
                       ? "with"
                       : "unknown";
                   return (
-                  <div className="fixed inset-0 z-[60] bg-slate-900/40 flex items-start lg:items-center justify-center p-2.5 sm:p-4 overflow-y-auto no-scrollbar">
+                  <div className="fixed inset-0 z-[60] bg-slate-900/45 flex items-start lg:items-center justify-center p-2.5 sm:p-4 pb-24 lg:pb-4 overflow-y-auto no-scrollbar">
                     <div
-                      className={`bg-white rounded-2xl max-w-5xl w-full p-4 sm:p-6 shadow-xl my-2 lg:my-4 max-h-[94dvh] overflow-y-auto no-scrollbar ${
+                      className={`bg-white rounded-2xl max-w-5xl w-full p-4 sm:p-6 shadow-xl my-2 lg:my-4 lg:max-h-[94dvh] lg:overflow-y-auto no-scrollbar ${
                         selBasketState === "with"
                           ? "border-2 border-amber-300"
                           : "border border-sky-100"

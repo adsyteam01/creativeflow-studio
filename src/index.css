@@ -13,8 +13,13 @@
     radial-gradient(ellipse 65% 60% at 90% 14%, rgba(196, 181, 253, 0.28) 0%, transparent 70%),
     radial-gradient(ellipse 70% 60% at 80% 90%, rgba(253, 230, 138, 0.30) 0%, transparent 72%),
     linear-gradient(145deg, #d6e6f5 0%, #e1ecf5 48%, #ebe8e1 100%) !important;
-  background-attachment: fixed !important;
+  background-attachment: scroll !important;
   color: #0f172a;
+}
+@media (min-width: 1024px) {
+  :root[data-theme="liquidglass"] body {
+    background-attachment: fixed !important;
+  }
 }
 
 /* Override App.jsx inline white-middle gradient so Liquid Glass body mesh shows through */
@@ -154,6 +159,21 @@
 body:has(.fixed.inset-0) aside {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+@media (max-width: 1023px) {
+  /* Android WebView compositor fix: zero active backdrop-filter layers while any modal is open */
+  body:has(.fixed.inset-0) header,
+  body:has(.fixed.inset-0) .cf-mobile-nav,
+  body:has(.fixed.inset-0) .fixed.inset-0,
+  body:has(.fixed.inset-0) .fixed.inset-0 > div {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* Keep modal cards crisp solid-translucent on Android WebView without nested GPU clipping */
+  :root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
+  :root[data-theme="liquidglass"] form.fixed.bg-white {
+    background: #ffffff !important;
+  }
 }
 body:has(.fixed.inset-0) :is(.animate-pulse, .animate-ping, .animate-bounce, .animate-spin):not(.fixed.inset-0 *) {
   animation-play-state: paused !important;
