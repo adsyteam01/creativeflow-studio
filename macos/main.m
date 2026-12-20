@@ -2,10 +2,12 @@
 #import <WebKit/WebKit.h>
 #import <UserNotifications/UserNotifications.h>
 
-@interface AppDelegate : NSObject <NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate>
+@interface AppDelegate : NSObject <NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate, NSToolbarDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) NSURL *startURL;
+@property (nonatomic, strong) NSButton *backBtn;
+@property (nonatomic, strong) NSButton *forwardBtn;
 @end
 
 @implementation AppDelegate
@@ -26,6 +28,7 @@
     [config.userContentController addScriptMessageHandler:self name:@"dockBadge"];
     [config.userContentController addScriptMessageHandler:self name:@"notify"];
     [config.userContentController addScriptMessageHandler:self name:@"downloadFile"];
+    [config.userContentController addScriptMessageHandler:self name:@"navState"];
 
     self.webView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
     self.webView.navigationDelegate = self;
@@ -48,8 +51,20 @@
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];
     self.window.title = @"CreativeFlow Studio";
+    self.window.titleVisibility = NSWindowTitleHidden;
     self.window.minSize = NSMakeSize(960, 640);
+    if (@available(macOS 11.0, *)) {
+        self.window.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
+    }
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"CreativeFlowMainToolbar"];
+    toolbar.delegate = self;
+    toolbar.displayMode = NSToolbarDisplayModeIconOnly;
+    toolbar.showsBaselineSeparator = NO;
+    toolbar.allowsUserCustomization = NO;
+    self.window.toolbar = toolbar;
     self.window.contentView = self.webView;
+    [self.webView addObserver:self forKeyPath:@"canGoBack" options:NSKeyValueObservingOptionNew context:nil];
+    [self.webView addObserver:self forKeyPath:@"canGoForward" options:NSKeyValueObservingOptionNew context:nil];
     [self.window setFrameAutosaveName:@"CreativeFlowStudioMainWindow"];
     [self.window makeKeyAndOrderFront:nil];
 
@@ -62,6 +77,103 @@
         NSApp.dockTile.badgeLabel = count > 0 ? [NSString stringWithFormat:@"%ld", (long)count] : nil;
         [NSApp.dockTile display];
     });
+}
+
+- (NSButton *)makeNavButtonWithSymbol:(NSString *)symbolName tooltip:(NSString *)tooltip action:(SEL)action {
+    NSButton *btn = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 28, 24)];
+    btn.bezelStyle = NSBezelStyleTexturedRounded;
+    btn.bordered = NO;
+    btn.buttonType = NSButtonTypeMomentaryPushIn;
+    btn.imagePosition = NSImageOnly;
+    btn.toolTip = tooltip;
+    btn.target = self;
+    btn.action = action;
+    if (@available(macOS 11.0, *)) {
+        NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightMedium];
+        NSImage *img = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:tooltip];
+        btn.image = [img imageWithSymbolConfiguration:cfg];
+    }
+    btn.contentTintColor = [NSColor secondaryLabelColor];
+    return btn;
+}
+
+- (void)updateNavButtonStates {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.backBtn) self.backBtn.enabled = self.webView.canGoBack;
+        if (self.forwardBtn) self.forwardBtn.enabled = self.webView.canGoForward;
+    });
+}
+
+- (void)goBackPage:(id)sender {
+    [self.webView evaluateJavaScript:@"window.__cfNav ? window.__cfNav.back() : false" completionHandler:^(id result, NSError *error) {
+        if (error || ![result boolValue]) {
+            if (self.webView.canGoBack) [self.webView goBack];
+        }
+    }];
+}
+
+- (void)goForwardPage:(id)sender {
+    [self.webView evaluateJavaScript:@"window.__cfNav ? window.__cfNav.forward() : false" completionHandler:^(id result, NSError *error) {
+        if (error || ![result boolValue]) {
+            if (self.webView.canGoForward) [self.webView goForward];
+        }
+    }];
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
+    return @[@"cf.spacer", @"cf.navgroup", NSToolbarFlexibleSpaceItemIdentifier, @"cf.title"];
+}
+
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
+    return @[@"cf.spacer", @"cf.navgroup", NSToolbarFlexibleSpaceItemIdentifier, @"cf.title"];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+     itemForItemIdentifier:(NSToolbarItemIdentifier)itemIdentifier
+ willBeInsertedIntoToolbar:(BOOL)flag {
+    if ([itemIdentifier isEqualToString:@"cf.spacer"]) {
+        NSToolbarItem *spacer = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+        NSView *gap = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 22, 1)];
+        spacer.view = gap;
+        return spacer;
+    }
+    if ([itemIdentifier isEqualToString:@"cf.title"]) {
+        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+        NSTextField *label = [NSTextField labelWithString:@"CreativeFlow Studio"];
+        label.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
+        label.textColor = [NSColor labelColor];
+        label.alignment = NSTextAlignmentRight;
+        label.lineBreakMode = NSLineBreakByTruncatingTail;
+        NSView *wrap = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 152, 24)];
+        label.frame = NSMakeRect(0, 3, 144, 18);
+        [wrap addSubview:label];
+        item.view = wrap;
+        return item;
+    }
+    if ([itemIdentifier isEqualToString:@"cf.navgroup"]) {
+        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+        NSStackView *stack = [[NSStackView alloc] initWithFrame:NSMakeRect(0, 0, 128, 26)];
+        stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        stack.spacing = 4.0;
+        stack.alignment = NSLayoutAttributeCenterY;
+
+        self.backBtn = [self makeNavButtonWithSymbol:@"arrow.left" tooltip:@"Kembali" action:@selector(goBackPage:)];
+        self.forwardBtn = [self makeNavButtonWithSymbol:@"arrow.right" tooltip:@"Maju" action:@selector(goForwardPage:)];
+        NSButton *reloadBtn = [self makeNavButtonWithSymbol:@"arrow.clockwise" tooltip:@"Muat Ulang (⌘R)" action:@selector(reloadPage:)];
+        NSButton *homeBtn = [self makeNavButtonWithSymbol:@"house" tooltip:@"Beranda (⇧⌘H)" action:@selector(goHome:)];
+
+        self.backBtn.enabled = NO;
+        self.forwardBtn.enabled = NO;
+
+        [stack addArrangedSubview:homeBtn];
+        [stack addArrangedSubview:self.backBtn];
+        [stack addArrangedSubview:self.forwardBtn];
+        [stack addArrangedSubview:reloadBtn];
+
+        item.view = stack;
+        return item;
+    }
+    return nil;
 }
 
 - (void)observeValueForKeyPath:(NSString *)keyPath
@@ -79,6 +191,10 @@
             }
         }
         [self updateDockBadge:0];
+        return;
+    }
+    if (object == self.webView && ([keyPath isEqualToString:@"canGoBack"] || [keyPath isEqualToString:@"canGoForward"])) {
+        [self updateNavButtonStates];
         return;
     }
     [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
@@ -119,6 +235,16 @@
         NSString *ident = [[NSUUID UUID] UUIDString];
         UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:ident content:content trigger:nil];
         [[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:req withCompletionHandler:nil];
+    } else if ([message.name isEqualToString:@"navState"]) {
+        if ([message.body isKindOfClass:[NSDictionary class]]) {
+            NSDictionary *dict = (NSDictionary *)message.body;
+            BOOL canBack = [dict[@"canBack"] boolValue];
+            BOOL canForward = [dict[@"canForward"] boolValue];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (self.backBtn) self.backBtn.enabled = canBack;
+                if (self.forwardBtn) self.forwardBtn.enabled = canForward;
+            });
+        }
     } else if ([message.name isEqualToString:@"downloadFile"]) {
         if (![message.body isKindOfClass:[NSDictionary class]]) return;
         NSDictionary *dict = (NSDictionary *)message.body;
@@ -203,7 +329,11 @@
 }
 
 - (void)goHome:(id)sender {
-    [self.webView loadRequest:[NSURLRequest requestWithURL:self.startURL]];
+    [self.webView evaluateJavaScript:@"if (window.__cfNav) { window.__cfNav.home(); true; } else { false; }" completionHandler:^(id result, NSError *error) {
+        if (error || ![result boolValue]) {
+            [self.webView loadRequest:[NSURLRequest requestWithURL:self.startURL]];
+        }
+    }];
 }
 
 - (void)openInBrowser:(id)sender {

@@ -1,0 +1,6 @@
+{
+  "androidVersionCode": 2,
+  "androidVersionName": "1.1.0",
+  "androidApkUrl": "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlowStudio.apk",
+  "notes": "Pull-to-refresh, tombol cek/update otomatis di Menu, dan ikon aplikasi lebih besar."
+}

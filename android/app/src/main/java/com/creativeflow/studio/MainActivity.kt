@@ -6,8 +6,10 @@ import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -29,7 +31,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -39,6 +43,21 @@ class MainActivity : AppCompatActivity() {
     private val appUrl = "https://creativeflow-studio.vercel.app/"
     private val channelId = "creativeflow_workflow_alerts"
     private var notifCounter = 100
+    private var pendingUpdateDownloadId: Long = -1L
+    private var pendingUpdateFile: File? = null
+
+    private val downloadCompleteReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val doneId = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+            if (doneId != -1L && doneId == pendingUpdateDownloadId) {
+                val apkFile = pendingUpdateFile
+                pendingUpdateDownloadId = -1L
+                if (apkFile != null && apkFile.exists()) {
+                    launchApkInstaller(apkFile)
+                }
+            }
+        }
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -58,6 +77,13 @@ class MainActivity : AppCompatActivity() {
 
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
+
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(downloadCompleteReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(downloadCompleteReceiver, filter)
+        }
 
         swipeRefresh = SwipeRefreshLayout(this)
         swipeRefresh.setColorSchemeColors(0xFF0284C7.toInt(), 0xFF0F172A.toInt())
@@ -283,6 +309,61 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startInAppApkUpdate(url: String, filename: String?) {
+        try {
+            val safeName = (filename ?: "CreativeFlowStudio-update.apk")
+                .trim()
+                .replace(Regex("[/\\\\:*?\"<>|]"), "_")
+                .ifEmpty { "CreativeFlowStudio-update.apk" }
+            val finalName = if (safeName.endsWith(".apk", ignoreCase = true)) safeName else "$safeName.apk"
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val destFile = File(downloadsDir, finalName)
+            if (destFile.exists()) destFile.delete()
+            pendingUpdateFile = destFile
+
+            val req = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle("Update CreativeFlow Studio")
+                setDescription("Mengunduh pembaruan aplikasi...")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, finalName)
+                setMimeType("application/vnd.android.package-archive")
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+            }
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            pendingUpdateDownloadId = dm.enqueue(req)
+            Toast.makeText(this, "Mengunduh pembaruan APK...", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Gagal mengunduh pembaruan APK.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        try {
+            val apkUri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "APK tersimpan di folder Downloads (${apkFile.name}). Ketuk untuk install.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     inner class AndroidBridge {
         @JavascriptInterface
         fun notify(title: String?, body: String?) {
@@ -294,6 +375,38 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setBadge(@Suppress("UNUSED_PARAMETER") count: Int) {
             // Reserved for launcher badge compatibility
+        }
+
+        @JavascriptInterface
+        fun getAppVersionCode(): Int {
+            return try {
+                val pInfo = packageManager.getPackageInfo(packageName, 0)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pInfo.longVersionCode.toInt()
+                } else {
+                    @Suppress("DEPRECATION")
+                    pInfo.versionCode
+                }
+            } catch (_: Exception) {
+                1
+            }
+        }
+
+        @JavascriptInterface
+        fun getAppVersionName(): String {
+            return try {
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.0"
+            } catch (_: Exception) {
+                "1.0.0"
+            }
+        }
+
+        @JavascriptInterface
+        fun installUpdate(url: String?, filename: String?) {
+            if (url.isNullOrBlank()) return
+            runOnUiThread {
+                startInAppApkUpdate(url, filename)
+            }
         }
 
         @JavascriptInterface
@@ -313,6 +426,13 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: Exception) {}
             }
         }
+    }
+
+    override fun onDestroy() {
+        try {
+            unregisterReceiver(downloadCompleteReceiver)
+        } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

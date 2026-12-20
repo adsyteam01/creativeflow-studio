@@ -1046,6 +1046,68 @@ class AppErrorBoundary extends React.Component {
 function CreativeFlowApp() {
   const [currentUser, setCurrentUser] = useState(null);
   const [activeLeftNav, setActiveLeftNav] = useState("dashboard");
+  const navHistoryRef = useRef(["dashboard"]);
+  const navHistoryIdxRef = useRef(0);
+  const isNavTraversingRef = useRef(false);
+
+  const pushNavStateToNative = () => {
+    try {
+      const idx = navHistoryIdxRef.current;
+      const len = navHistoryRef.current.length;
+      window.webkit?.messageHandlers?.navState?.postMessage({
+        canBack: idx > 0,
+        canForward: idx < len - 1,
+      });
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    if (isNavTraversingRef.current) {
+      isNavTraversingRef.current = false;
+      pushNavStateToNative();
+      return;
+    }
+    const hist = navHistoryRef.current;
+    const idx = navHistoryIdxRef.current;
+    if (hist[idx] !== activeLeftNav) {
+      const sliced = hist.slice(0, idx + 1);
+      sliced.push(activeLeftNav);
+      // Keep at most 15 navigation steps
+      const trimmed = sliced.length > 15 ? sliced.slice(sliced.length - 15) : sliced;
+      navHistoryRef.current = trimmed;
+      navHistoryIdxRef.current = trimmed.length - 1;
+    }
+    pushNavStateToNative();
+  }, [activeLeftNav]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.__cfNav = {
+      home: () => {
+        setActiveLeftNav("dashboard");
+      },
+      back: () => {
+        if (navHistoryIdxRef.current <= 0) return false;
+        navHistoryIdxRef.current -= 1;
+        isNavTraversingRef.current = true;
+        setActiveLeftNav(navHistoryRef.current[navHistoryIdxRef.current]);
+        return true;
+      },
+      forward: () => {
+        if (navHistoryIdxRef.current >= navHistoryRef.current.length - 1) return false;
+        navHistoryIdxRef.current += 1;
+        isNavTraversingRef.current = true;
+        setActiveLeftNav(navHistoryRef.current[navHistoryIdxRef.current]);
+        return true;
+      },
+    };
+    pushNavStateToNative();
+    return () => {
+      try {
+        delete window.__cfNav;
+      } catch (_) {}
+    };
+  }, []);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [profileOverrides, setProfileOverrides] = useState({});
   const [profileNameDraft, setProfileNameDraft] = useState("");
@@ -1090,6 +1152,33 @@ function CreativeFlowApp() {
   }, [currentUser?.uiTheme]);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [androidUpdateInfo, setAndroidUpdateInfo] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const bridge = window.AndroidBridge;
+    if (!bridge || typeof bridge.getAppVersionCode !== "function") return;
+    let cancelled = false;
+    fetch(`/app-version.json?t=${Date.now()}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((info) => {
+        if (cancelled || !info) return;
+        const remoteCode = Number(info.androidVersionCode || 0);
+        const localCode = Number(bridge.getAppVersionCode() || 0);
+        if (remoteCode > localCode && info.androidApkUrl) {
+          setAndroidUpdateInfo({
+            versionCode: remoteCode,
+            versionName: String(info.androidVersionName || `${remoteCode}`),
+            apkUrl: String(info.androidApkUrl),
+            notes: String(info.notes || ""),
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [auditorToastMsg, setAuditorToastMsg] = useState("");
   const auditorToastTimerRef = useRef(null);
   const triggerAuditorLockToast = (customMsg) => {
@@ -5220,6 +5309,27 @@ function CreativeFlowApp() {
                       <LogOut className="w-4 h-4 shrink-0" />
                       <span className="truncate">Logout</span>
                     </button>
+                    {androidUpdateInfo && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMobileMenuOpen(false);
+                          window.AndroidBridge?.installUpdate?.(
+                            androidUpdateInfo.apkUrl,
+                            `CreativeFlowStudio-v${androidUpdateInfo.versionName}.apk`
+                          );
+                        }}
+                        className="col-span-2 flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <Download className="w-4 h-4 shrink-0" />
+                          <span className="truncate">Update Aplikasi Tersedia</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold shrink-0">
+                          v{androidUpdateInfo.versionName}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -5264,7 +5374,15 @@ function CreativeFlowApp() {
                     moreActive ? "bg-sky-500/15 text-sky-600" : "text-slate-800 hover:bg-white/50"
                   }`}
                 >
-                  <LayoutGrid className="w-[19px] h-[19px]" strokeWidth={moreActive ? 2.4 : 2} />
+                  <span className="relative">
+                    <LayoutGrid className="w-[19px] h-[19px]" strokeWidth={moreActive ? 2.4 : 2} />
+                    {androidUpdateInfo && (
+                      <span
+                        title={`Update v${androidUpdateInfo.versionName} tersedia`}
+                        className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-white shadow-xs"
+                      />
+                    )}
+                  </span>
                   <span className={`text-[9.5px] leading-none mt-1 ${moreActive ? "font-extrabold" : "font-semibold"}`}>
                     Menu
                   </span>
