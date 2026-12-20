@@ -1768,23 +1768,26 @@ export default function PreProductionPanel({
         createPortal(
           <div
             onClick={() => setLightboxImageUrl("")}
-            className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-slate-950/92 p-4 overflow-y-auto no-scrollbar"
+            className="fixed inset-0 z-[120] bg-slate-950/92 overflow-y-auto no-scrollbar p-4 pt-16 pb-10"
           >
             <button
               type="button"
               onClick={() => setLightboxImageUrl("")}
               aria-label="Tutup pratinjau gambar"
-              className="fixed top-4 right-4 z-[121] inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/90 text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
+              className="fixed top-4 right-4 z-[121] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
             >
               <X className="w-4 h-4" />
               <span>Tutup</span>
             </button>
-            <img
-              src={lightboxImageUrl}
-              alt="Storyboard Zoom"
-              onClick={(e) => e.stopPropagation()}
-              className="block w-auto h-auto max-w-full max-h-[85dvh] rounded-2xl shadow-2xl object-contain shrink-0"
-            />
+            <div className="min-h-full w-full flex items-center justify-center">
+              <img
+                src={lightboxImageUrl}
+                alt="Storyboard Zoom"
+                onClick={(e) => e.stopPropagation()}
+                style={{ maxHeight: "80vh", maxWidth: "100%" }}
+                className="block w-full object-contain rounded-2xl shadow-2xl"
+              />
+            </div>
           </div>,
           document.body
         )}
