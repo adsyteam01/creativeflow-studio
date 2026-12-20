@@ -8,7 +8,8 @@ on:
       - "android/**"
       - "public/Logo_3.jpeg"
       - ".github/workflows/build-android.yml"
-  permissions:
+
+permissions:
   contents: write
 
 jobs:
@@ -55,9 +56,6 @@ jobs:
           path: CreativeFlowStudio.apk
           retention-days: 30
 
-      - name: Prepare Release APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk CreativeFlowStudio.apk
-
       - name: Publish Latest Release
         uses: softprops/action-gh-release@v2
         with:
@@ -66,4 +64,3 @@ jobs:
           body: Update otomatis APK Android CreativeFlow Studio.
           files: CreativeFlowStudio.apk
           make_latest: true
-    
