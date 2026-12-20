@@ -455,11 +455,17 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+        webView.evaluateJavascript(
+            "(function(){ return (window.__cfNav && typeof window.__cfNav.back === 'function') ? Boolean(window.__cfNav.back()) : false; })()"
+        ) { result ->
+            if (result != "true") {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    @Suppress("DEPRECATION")
+                    super.onBackPressed()
+                }
+            }
         }
     }
 }

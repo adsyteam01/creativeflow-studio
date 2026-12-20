@@ -1,6 +1,6 @@
 {
-  "androidVersionCode": 3,
-  "androidVersionName": "1.1.1",
+  "androidVersionCode": 4,
+  "androidVersionName": "1.1.2",
   "androidApkUrl": "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlowStudio.apk",
-  "notes": "Matikan tarik-untuk-refresh saat popup terbuka & perbaikan tampilan modal."
+  "notes": "Tombol Kembali Android mengikuti riwayat 15 langkah seperti di Mac sebelum keluar aplikasi."
 }
