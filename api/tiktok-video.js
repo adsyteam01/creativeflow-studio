@@ -19,19 +19,46 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
 
-  const rawUrl = String(
-    (req.method === "POST" ? req.body?.url : req.query?.url) || ""
-  ).trim();
-  if (!rawUrl || !isValidTiktokUrl(rawUrl)) {
-    return res.status(400).json({ ok: false, error: "URL TikTok tidak valid." });
-  }
+    const rawUrl = String(
+      (req.method === "POST" ? req.body?.url : req.query?.url) || ""
+    ).trim();
+    const isDownload = String(req.query?.download || "") === "1";
+    if (!rawUrl || !isValidTiktokUrl(rawUrl)) {
+      return res.status(400).json({ ok: false, error: "URL TikTok tidak valid." });
+    }
 
-  const now = Date.now();
-  const cached = videoCache.get(rawUrl);
-  if (cached && now - cached.savedAt < CACHE_TTL_MS) {
-    res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
-    return res.status(200).json({ ...cached.payload, cached: true });
-  }
+    const sendAsDownload = async (targetPlayUrl, videoId) => {
+      const vidRes = await fetch(targetPlayUrl, {
+        method: "GET",
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          Referer: "https://www.tiktok.com/",
+        },
+      });
+      if (!vidRes.ok) {
+        return res.status(vidRes.status).json({
+          ok: false,
+          error: "Gagal mengunduh stream video TikTok.",
+        });
+      }
+      const safeId = String(videoId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "");
+      const arrBuf = await vidRes.arrayBuffer();
+      res.setHeader("Content-Type", vidRes.headers.get("content-type") || "video/mp4");
+      res.setHeader("Content-Disposition", `attachment; filename="referensi-tiktok-${safeId}.mp4"`);
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).send(Buffer.from(arrBuf));
+    };
+
+    const now = Date.now();
+    const cached = videoCache.get(rawUrl);
+    if (cached && now - cached.savedAt < CACHE_TTL_MS) {
+      if (isDownload && cached.payload?.playUrl) {
+        return await sendAsDownload(cached.payload.playUrl, cached.payload.videoId);
+      }
+      res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
+      return res.status(200).json({ ...cached.payload, cached: true });
+    }
 
   const apiKey = String(
     process.env.RAPIDAPI_KEY || process.env.TIKTOK_RAPIDAPI_KEY || ""
@@ -66,7 +93,8 @@ export default async function handler(req, res) {
 
     const data = json?.data || {};
     const playUrl = String(data?.hdplay || data?.play || data?.wmplay || "").trim();
-    if (!playUrl) {
+    const videoId = String(data?.id || data?.video_id || data?.aweme_id || "").trim();
+    if (!playUrl && !videoId) {
       return res.status(404).json({
         ok: false,
         error: "URL video MP4 TikTok tidak ditemukan.",
@@ -76,6 +104,7 @@ export default async function handler(req, res) {
     const payload = {
       ok: true,
       playUrl,
+      videoId,
       cover: String(data?.cover || data?.origin_cover || "").trim(),
       title: String(data?.title || "").trim(),
       duration: Number(data?.duration || 0) || 0,
@@ -87,6 +116,10 @@ export default async function handler(req, res) {
       if (oldestKey) videoCache.delete(oldestKey);
     }
     videoCache.set(rawUrl, { savedAt: now, payload });
+
+    if (isDownload && playUrl) {
+      return await sendAsDownload(playUrl, videoId);
+    }
 
     res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
     return res.status(200).json(payload);

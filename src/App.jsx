@@ -723,52 +723,72 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
   const info = useMemo(() => parseReferenceVideoInfo(referenceUrl, brief), [referenceUrl, brief]);
   const [driveFallbackIframe, setDriveFallbackIframe] = useState(false);
   const [resolvedTiktokPlayUrl, setResolvedTiktokPlayUrl] = useState("");
+  const [resolvedTiktokVideoId, setResolvedTiktokVideoId] = useState("");
+  const [tiktokPlayRequested, setTiktokPlayRequested] = useState(false);
   const [resolvingTiktok, setResolvingTiktok] = useState(false);
+  const [tiktokLoadFailed, setTiktokLoadFailed] = useState(false);
+  const [isDownloadingRef, setIsDownloadingRef] = useState(false);
 
   useEffect(() => {
     setDriveFallbackIframe(false);
     setResolvedTiktokPlayUrl("");
-    if (info.kind !== "tiktok" || !info.url) {
-      setResolvingTiktok(false);
-      return;
+    setResolvedTiktokVideoId("");
+    setTiktokPlayRequested(false);
+    setResolvingTiktok(false);
+    setTiktokLoadFailed(false);
+    if (info.kind === "tiktok" && info.url) {
+      const cached = tiktokRefVideoCache.get(info.url);
+      if (cached && typeof cached === "object") {
+        setResolvedTiktokPlayUrl(cached.playUrl || "");
+        setResolvedTiktokVideoId(cached.videoId || "");
+      }
     }
-    const cached = tiktokRefVideoCache.get(info.url);
-    if (cached !== undefined) {
-      setResolvedTiktokPlayUrl(cached);
-      setResolvingTiktok(false);
-      return;
-    }
-    let cancelled = false;
-    setResolvingTiktok(true);
-    fetch(`/api/tiktok-video?url=${encodeURIComponent(info.url)}`)
-      .then((res) => res.json().catch(() => ({})))
-      .then((data) => {
-        if (cancelled) return;
-        const play = data?.ok && data?.playUrl ? String(data.playUrl).trim() : "";
-        tiktokRefVideoCache.set(info.url, play);
-        setResolvedTiktokPlayUrl(play);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        tiktokRefVideoCache.set(info.url, "");
-        setResolvedTiktokPlayUrl("");
-      })
-      .finally(() => {
-        if (!cancelled) setResolvingTiktok(false);
-      });
-    return () => {
-      cancelled = true;
-    };
   }, [info.kind, info.url]);
+
+  const handleLoadAndPlayTiktok = async () => {
+    if (info.kind !== "tiktok" || !info.url) return;
+    setTiktokPlayRequested(true);
+    setTiktokLoadFailed(false);
+    const cached = tiktokRefVideoCache.get(info.url);
+    if (cached && typeof cached === "object") {
+      setResolvedTiktokPlayUrl(cached.playUrl || "");
+      setResolvedTiktokVideoId(cached.videoId || "");
+      if (!cached.playUrl && !cached.videoId) setTiktokLoadFailed(true);
+      return;
+    }
+    setResolvingTiktok(true);
+    try {
+      const res = await fetch(`/api/tiktok-video?url=${encodeURIComponent(info.url)}`);
+      const data = await res.json().catch(() => ({}));
+      const play = data?.ok && data?.playUrl ? String(data.playUrl).trim() : "";
+      const vidId = data?.ok && data?.videoId ? String(data.videoId).trim() : "";
+      tiktokRefVideoCache.set(info.url, { playUrl: play, videoId: vidId });
+      setResolvedTiktokPlayUrl(play);
+      setResolvedTiktokVideoId(vidId);
+      if (!play && !vidId) setTiktokLoadFailed(true);
+    } catch {
+      tiktokRefVideoCache.set(info.url, { playUrl: "", videoId: "" });
+      setResolvedTiktokPlayUrl("");
+      setResolvedTiktokVideoId("");
+      setTiktokLoadFailed(true);
+    } finally {
+      setResolvingTiktok(false);
+    }
+  };
 
   const directRefVideoUrl =
     info.kind === "mp4"
       ? info.url
       : info.kind === "drive_file" && !driveFallbackIframe
       ? info.downloadUrl
-      : info.kind === "tiktok" && resolvedTiktokPlayUrl
+      : info.kind === "tiktok" && tiktokPlayRequested && resolvedTiktokPlayUrl
       ? resolvedTiktokPlayUrl
       : "";
+
+  const effectiveEmbedUrl =
+    info.kind === "tiktok" && resolvedTiktokVideoId
+      ? `https://www.tiktok.com/embed/v2/${resolvedTiktokVideoId}`
+      : info.embedUrl;
 
   const handleDownloadRef = async () => {
     if (!info.url) return;
@@ -776,10 +796,27 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
       window.open(info.downloadUrl, "_blank", "noopener,noreferrer");
       return;
     }
-    const targetMp4 = info.kind === "mp4" ? info.url : info.kind === "tiktok" ? resolvedTiktokPlayUrl : "";
-    if (targetMp4) {
+    if (info.kind === "tiktok") {
+      setIsDownloadingRef(true);
       try {
-        const res = await fetch(targetMp4);
+        const proxyUrl = `/api/tiktok-video?url=${encodeURIComponent(info.url)}&download=1`;
+        const a = document.createElement("a");
+        a.href = proxyUrl;
+        const safeName = (title || "referensi-tiktok").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        a.download = `${safeName}.mp4`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch {
+        window.open(info.url, "_blank", "noopener,noreferrer");
+      } finally {
+        setIsDownloadingRef(false);
+      }
+      return;
+    }
+    if (info.kind === "mp4") {
+      try {
+        const res = await fetch(info.url);
         if (!res.ok) throw new Error("fetch failed");
         const blob = await res.blob();
         const blobUrl = window.URL.createObjectURL(blob);
@@ -793,7 +830,7 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
         window.URL.revokeObjectURL(blobUrl);
         return;
       } catch {
-        window.open(targetMp4, "_blank", "noopener,noreferrer");
+        window.open(info.url, "_blank", "noopener,noreferrer");
         return;
       }
     }
@@ -813,6 +850,20 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
               Belum ada link referensi untuk order ini.
             </p>
           </div>
+        ) : info.kind === "tiktok" && !tiktokPlayRequested ? (
+          <button
+            type="button"
+            onClick={handleLoadAndPlayTiktok}
+            className="w-full h-full flex flex-col items-center justify-center gap-3 p-4 text-center cursor-pointer bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 hover:from-slate-800 transition"
+          >
+            <span className="w-14 h-14 rounded-full bg-white/15 border border-white/30 flex items-center justify-center text-white shadow-lg hover:scale-105 transition">
+              <Play className="w-6 h-6 fill-white ml-0.5" />
+            </span>
+            <span className="text-xs font-bold text-white">Putar Referensi TikTok</span>
+            <span className="text-[10.5px] text-slate-400">
+              Klik Play untuk memuat &amp; memutar video
+            </span>
+          </button>
         ) : resolvingTiktok ? (
           <div className="p-3 text-center text-slate-300 flex flex-col items-center gap-2">
             <div className="w-7 h-7 rounded-full border-2 border-violet-400/40 border-t-violet-300 animate-spin" />
@@ -822,23 +873,23 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
           <video
             src={directRefVideoUrl}
             controls
-            autoPlay
+            autoPlay={info.kind === "tiktok" && tiktokPlayRequested}
             playsInline
             loop
-            muted
+            muted={false}
             onError={() => {
               if (info.kind === "drive_file" && !driveFallbackIframe) {
                 setDriveFallbackIframe(true);
               } else if (info.kind === "tiktok") {
-                tiktokRefVideoCache.set(info.url, "");
                 setResolvedTiktokPlayUrl("");
+                setTiktokLoadFailed(true);
               }
             }}
             className="w-full h-full object-cover block"
           />
-        ) : info.embedUrl ? (
+        ) : effectiveEmbedUrl && !(info.kind === "tiktok" && tiktokLoadFailed && !resolvedTiktokVideoId) ? (
           <iframe
-            src={info.embedUrl}
+            src={effectiveEmbedUrl}
             title={`Referensi ${info.badge}`}
             allow="autoplay; encrypted-media; picture-in-picture"
             allowFullScreen
@@ -869,11 +920,12 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
           </a>
           <button
             type="button"
+            disabled={isDownloadingRef}
             onClick={handleDownloadRef}
-            className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-all cursor-pointer duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+            className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-white text-xs font-semibold transition-all cursor-pointer duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
           >
             <Download className="w-3.5 h-3.5" />
-            Unduh Video
+            {isDownloadingRef ? "Mengunduh..." : "Unduh Video"}
           </button>
         </>
       )}
@@ -1438,6 +1490,10 @@ function CreativeFlowApp() {
     }
   });
   const [tiktokProfileCacheLoaded, setTiktokProfileCacheLoaded] = useState(false);
+  const tiktokProfileCacheRef = useRef({});
+  useEffect(() => {
+    tiktokProfileCacheRef.current = tiktokProfileCache;
+  }, [tiktokProfileCache]);
   const [syncingTiktokAccount, setSyncingTiktokAccount] = useState("");
   const [tiktokSyncError, setTiktokSyncError] = useState("");
   const autoTiktokSyncRanSlotRef = useRef("");
@@ -3443,7 +3499,17 @@ function CreativeFlowApp() {
       .replace(/^@+/, "");
     if (!rawHandle) return null;
     const cacheKey = rawHandle.toLowerCase();
-    const existing = tiktokProfileCache[cacheKey] || {};
+    let existing = tiktokProfileCacheRef.current?.[cacheKey] || tiktokProfileCache[cacheKey] || {};
+    if (!currentUser?.isDevPreview && typeof db !== "undefined" && db && typeof getDoc === "function") {
+      try {
+        const latestSnap = await getDoc(doc(db, "tiktokProfileCache", cacheKey));
+        if (latestSnap.exists()) {
+          existing = { ...existing, ...latestSnap.data() };
+        }
+      } catch (err) {
+        console.warn("[CF_TIKTOK_CACHE_READ]", cacheKey, err?.message || err);
+      }
+    }
     const shiftedNow = new Date(Date.now() + 7 * 3600000);
     const todayWibKey = `${shiftedNow.getUTCFullYear()}-${String(
       shiftedNow.getUTCMonth() + 1
@@ -3561,6 +3627,7 @@ function CreativeFlowApp() {
       return nextDoc;
     } catch (err) {
       const msg = err?.message || "Gagal sinkronisasi profil TikTok.";
+      console.warn("[CF_TIKTOK_SYNC_ERR]", cacheKey, msg);
       if (!isAuto) setTiktokSyncError(msg);
       return null;
     } finally {
@@ -3622,10 +3689,16 @@ function CreativeFlowApp() {
     if (pendingAccounts.length === 0) return;
 
     let cancelled = false;
+    let hadFailure = false;
     (async () => {
       for (const acc of pendingAccounts) {
         if (cancelled) break;
-        await handleSyncTiktokProfile(acc, { forceFull: false, isAuto: true });
+        const result = await handleSyncTiktokProfile(acc, { forceFull: false, isAuto: true });
+        if (!result) hadFailure = true;
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+      }
+      if (hadFailure && autoTiktokSyncRanSlotRef.current === activeSlot) {
+        autoTiktokSyncRanSlotRef.current = "";
       }
     })();
 
@@ -5493,6 +5566,7 @@ function CreativeFlowApp() {
                                       key={ord.docId || ord.id}
                                       onClick={() => {
                                         if (typeof setSelectedOrderId === "function") {
+                                          setOrderNavList(Array.isArray(visiblePublisherOrders) ? visiblePublisherOrders : []);
                                           setSelectedOrderId(ord.docId || ord.id);
                                         }
                                       }}
@@ -5532,7 +5606,7 @@ function CreativeFlowApp() {
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             if (typeof setSelectedOrderId === "function") {
-                                              setOrderNavList(Array.isArray(activePopupGroup?.orders) ? activePopupGroup.orders : []);
+                                              setOrderNavList(Array.isArray(visiblePublisherOrders) ? visiblePublisherOrders : []);
                                               setSelectedOrderId(ord.docId || ord.id);
                                             }
                                           }}
@@ -5616,6 +5690,7 @@ function CreativeFlowApp() {
                                               onClick={() => {
                                                 setPublisherSummaryPopup(null);
                                                 if (typeof setSelectedOrderId === "function") {
+                                                  setOrderNavList(Array.isArray(popupList) ? popupList : []);
                                                   setSelectedOrderId(ord.docId || ord.id);
                                                 }
                                               }}
@@ -5690,6 +5765,7 @@ function CreativeFlowApp() {
                                             onClick={() => {
                                               setPublisherAccountPopup(null);
                                               if (typeof setSelectedOrderId === "function") {
+                                                setOrderNavList(Array.isArray(popupAccountReadyList) ? popupAccountReadyList : []);
                                                 setSelectedOrderId(ord.docId || ord.id);
                                               }
                                             }}
@@ -5776,6 +5852,7 @@ function CreativeFlowApp() {
                                         onClick={() => {
                                           if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
                                           if (typeof setShowRevisionInput === "function") setShowRevisionInput(false);
+                                          setOrderNavList(Array.isArray(popupOrders) ? popupOrders : []);
                                           if (typeof setSelectedOrderId === "function") setSelectedOrderId(ord.docId || ord.id);
                                           setSummaryPopupKey(null);
                                         }}
