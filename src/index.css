@@ -89,15 +89,30 @@
   border-color: rgba(148, 163, 184, 0.50) !important;
 }
 
-/* Glossy translucent modal backdrop — consistent blur across all popups */
+/* Glossy translucent modal backdrop:
+   Use smooth blur on desktop/Mac (>=1024px) and clean dark scrim on mobile/Android WebView
+   to avoid the Chromium/Android WebView compositor bug that slices modals into thin strips. */
+:root[data-theme="liquidglass"] .bg-slate-900\/35,
 :root[data-theme="liquidglass"] .bg-slate-900\/40,
 :root[data-theme="liquidglass"] .bg-slate-900\/50,
 :root[data-theme="liquidglass"] .bg-slate-900\/60,
 :root[data-theme="liquidglass"] .bg-slate-950\/50,
 :root[data-theme="liquidglass"] .bg-slate-950\/60 {
-  background-color: rgba(15, 23, 42, 0.30) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  backdrop-filter: blur(8px) !important;
+  background-color: rgba(15, 23, 42, 0.48) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (min-width: 1024px) {
+  :root[data-theme="liquidglass"] .bg-slate-900\/35,
+  :root[data-theme="liquidglass"] .bg-slate-900\/40,
+  :root[data-theme="liquidglass"] .bg-slate-900\/50,
+  :root[data-theme="liquidglass"] .bg-slate-900\/60,
+  :root[data-theme="liquidglass"] .bg-slate-950\/50,
+  :root[data-theme="liquidglass"] .bg-slate-950\/60 {
+    background-color: rgba(15, 23, 42, 0.30) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
 }
 
 /* Modal cards: glossy Liquid Glass translucent styling WITHOUT backdrop-filter
