@@ -831,13 +831,19 @@ function ReferenceVideoPlayer({ referenceUrl, brief, title }) {
       setIsDownloadingRef(true);
       try {
         const proxyUrl = `/api/tiktok-video?url=${encodeURIComponent(info.url)}&download=1`;
+        const res = await fetch(proxyUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) throw new Error("empty blob");
+        const blobUrl = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = proxyUrl;
+        a.href = blobUrl;
         const safeName = (title || "referensi-tiktok").toLowerCase().replace(/[^a-z0-9]+/g, "-");
         a.download = `${safeName}.mp4`;
         document.body.appendChild(a);
         a.click();
         a.remove();
+        window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1500);
       } catch {
         window.open(info.url, "_blank", "noopener,noreferrer");
       } finally {
@@ -7869,9 +7875,58 @@ function CreativeFlowApp() {
                       }}
                     >
                       <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-lg">{selectedOrder.id}</span>
+                        <div className="min-w-0 space-y-2">
+                          {(() => {
+                            const rawAcc = String(selectedOrder.accountName || selectedOrder.brand || "").trim();
+                            const normAcc = rawAcc.replace(/^@+/, "").toLowerCase();
+                            const matchedAcc = (Array.isArray(tiktokAccounts) ? tiktokAccounts : []).find((a) => {
+                              const aName = String(a?.accountName || a?.tiktokAccountName || "").trim().replace(/^@+/, "").toLowerCase();
+                              const bName = String(a?.brandName || "").trim().toLowerCase();
+                              return Boolean(normAcc && (aName === normAcc || bName === normAcc));
+                            });
+                            const baseHandle = String(matchedAcc?.accountName || matchedAcc?.tiktokAccountName || rawAcc)
+                              .trim()
+                              .replace(/^@+/, "")
+                              .toLowerCase();
+                            const cachedAcc = baseHandle ? tiktokProfileCache?.[baseHandle] : null;
+                            const cachedProf = cachedAcc?.profile || {};
+                            const accAvatar = cachedProf.avatar || matchedAcc?.logoUrl || "";
+                            const accDisplayName =
+                              cachedProf.nickname || matchedAcc?.brandName || rawAcc || "Akun TikTok";
+                            const accHandle = String(cachedAcc?.customHandle || baseHandle || "akun")
+                              .trim()
+                              .replace(/^@+/, "");
+                            return (
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-900 text-white border border-slate-200 flex items-center justify-center shrink-0 text-sm font-bold shadow-2xs">
+                                  {accAvatar ? (
+                                    <img
+                                      src={accAvatar}
+                                      alt={accDisplayName}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    "♪"
+                                  )}
+                                </div>
+                                <div className="min-w-0 leading-tight">
+                                  <div className="text-sm font-extrabold text-slate-900 truncate">
+                                    {accDisplayName}
+                                  </div>
+                                  <div className="text-xs font-medium text-slate-500 truncate">
+                                    @{accHandle}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                          <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
+                            <span
+                              style={{ fontSize: "clamp(8.5px, 0.7vw, 11px)" }}
+                              className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0"
+                            >
+                              {selectedOrder.id}
+                            </span>
                             {(() => {
                               const rawAcc = String(selectedOrder.accountName || selectedOrder.brand || "").trim();
                               const handleAcc = rawAcc ? (rawAcc.startsWith("@") ? rawAcc : `@${rawAcc}`) : "@akun";
@@ -7880,7 +7935,11 @@ function CreativeFlowApp() {
                               ).trim();
                               const suffixKind = contentKind ? `-${contentKind}` : "";
                               return (
-                                <span className="text-xs font-semibold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                                <span
+                                  style={{ fontSize: "clamp(8.5px, 0.7vw, 11px)" }}
+                                  className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 whitespace-nowrap truncate min-w-0"
+                                  title={`${handleAcc} · ${String(selectedOrder.platform || "tiktok").toLowerCase()}(9:16)${suffixKind}`}
+                                >
                                   {handleAcc} · {String(selectedOrder.platform || "tiktok").toLowerCase()}(9:16){suffixKind}
                                 </span>
                               );
@@ -7888,16 +7947,20 @@ function CreativeFlowApp() {
                             {(() => {
                               const st = STATUS_CONFIG[selectedOrder.status] || STATUS_CONFIG["Antrean"];
                               return (
-                                <span className={"inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border " + st.badgeClass}>
-                                  <span className={"w-1.5 h-1.5 rounded-full " + st.dotClass} />
+                                <span
+                                  style={{ fontSize: "clamp(8.5px, 0.7vw, 11px)" }}
+                                  className={"inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 " + st.badgeClass}
+                                >
+                                  <span className={"w-1.5 h-1.5 rounded-full shrink-0 " + st.dotClass} />
                                   Status: {st.label}
                                 </span>
                               );
                             })()}
                             {(selectedOrder.yellowBasketType || typeof selectedOrder.hasYellowBasket === "boolean") && (
                               <span
+                                style={{ fontSize: "clamp(8.5px, 0.7vw, 11px)" }}
                                 className={
-                                  "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border " +
+                                  "inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 " +
                                   (selectedOrder.yellowBasketType === "tanpa_keranjang" || selectedOrder.hasYellowBasket === false
                                     ? "bg-slate-100 text-slate-700 border-slate-200"
                                     : "bg-amber-50 text-amber-800 border-amber-300")
@@ -7909,7 +7972,7 @@ function CreativeFlowApp() {
                               </span>
                             )}
                           </div>
-                          <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedOrder.title}</h3>
+                          <h3 className="text-lg font-bold text-slate-900">{selectedOrder.title}</h3>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {(() => {
