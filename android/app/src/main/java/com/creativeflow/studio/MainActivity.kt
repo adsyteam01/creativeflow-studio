@@ -29,10 +29,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var swipeRefresh: SwipeRefreshLayout
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private val appUrl = "https://creativeflow-studio.vercel.app/"
     private val channelId = "creativeflow_workflow_alerts"
@@ -57,8 +59,18 @@ class MainActivity : AppCompatActivity() {
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
 
+        swipeRefresh = SwipeRefreshLayout(this)
+        swipeRefresh.setColorSchemeColors(0xFF0284C7.toInt(), 0xFF0F172A.toInt())
+        swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            webView.scrollY > 0
+        }
+        swipeRefresh.setOnRefreshListener {
+            webView.reload()
+        }
+
         webView = WebView(this)
-        setContentView(webView)
+        swipeRefresh.addView(webView)
+        setContentView(swipeRefresh)
 
         val settings = webView.settings
         settings.javaScriptEnabled = true
@@ -118,12 +130,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                swipeRefresh.isRefreshing = false
+            }
+
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
+                    swipeRefresh.isRefreshing = false
                     showOfflinePage(error?.description?.toString() ?: "Periksa koneksi internet Anda.")
                 }
             }
