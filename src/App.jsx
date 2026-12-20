@@ -3769,6 +3769,43 @@ function CreativeFlowApp() {
     );
   };
 
+  const handleSaveGrowthTargets = async (handleKey, monthKey, targetsObj) => {
+    const cleanKey = String(handleKey || "").trim().replace(/^@+/, "").toLowerCase();
+    const cleanMonth = String(monthKey || "").trim();
+    if (!cleanKey || !cleanMonth) return;
+
+    const cleanTargets = {
+      views: Math.max(0, Number(targetsObj?.views || 0) || 0),
+      followers: Math.max(0, Number(targetsObj?.followers || 0) || 0),
+      videos: Math.max(0, Number(targetsObj?.videos || 0) || 0),
+      updatedAtMs: Date.now(),
+      updatedBy: currentUser?.name || currentUser?.displayName || "BM",
+    };
+
+    const existing = tiktokProfileCacheRef.current?.[cleanKey] || tiktokProfileCache[cleanKey] || {};
+    const nextMonthlyTargets = {
+      ...(existing.monthlyTargets || {}),
+      [cleanMonth]: cleanTargets,
+    };
+    const nextDoc = {
+      ...existing,
+      monthlyTargets: nextMonthlyTargets,
+    };
+
+    setTiktokProfileCache((prev) => ({
+      ...prev,
+      [cleanKey]: nextDoc,
+    }));
+
+    if (!currentUser?.isDevPreview && typeof db !== "undefined" && db) {
+      await setDoc(
+        doc(db, "tiktokProfileCache", cleanKey),
+        { monthlyTargets: nextMonthlyTargets },
+        { merge: true }
+      );
+    }
+  };
+
   useEffect(() => {
     if (!currentUser || currentUser?.isDevPreview || !tiktokProfileCacheLoaded) return;
     const activeSlot = getWibDailySyncSlot(Date.now());
@@ -4889,6 +4926,8 @@ function CreativeFlowApp() {
               <TiktokGrowthPanel
                 tiktokAccounts={tiktokAccounts}
                 tiktokProfileCache={tiktokProfileCache}
+                onSaveTargets={handleSaveGrowthTargets}
+                canManageTargets={isBrandManager}
               />
             )}
 

@@ -53,6 +53,11 @@ export default function TiktokProfilePanel({
   const [profileVideoDetail, setProfileVideoDetail] = useState(null);
   const [editingHandleFor, setEditingHandleFor] = useState("");
   const [handleDraft, setHandleDraft] = useState("");
+  const [failedImages, setFailedImages] = useState({});
+  const markImageFailed = (src) => {
+    if (!src) return;
+    setFailedImages((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
 
   const accounts = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
   const normalizedAccounts = accounts
@@ -151,10 +156,11 @@ export default function TiktokProfilePanel({
                       isActive ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-200 border-slate-300/70 text-slate-600"
                     }`}
                   >
-                    {itemAvatar ? (
+                    {itemAvatar && !failedImages[itemAvatar] ? (
                       <img
                         src={itemAvatar}
                         alt={itemDisplayName}
+                        onError={() => markImageFailed(itemAvatar)}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -205,10 +211,11 @@ export default function TiktokProfilePanel({
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xl shrink-0 overflow-hidden border-2 border-slate-200">
-                {displayAvatar ? (
+                {displayAvatar && !failedImages[displayAvatar] ? (
                   <img
                     src={displayAvatar}
                     alt={displayName}
+                    onError={() => markImageFailed(displayAvatar)}
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -365,15 +372,22 @@ export default function TiktokProfilePanel({
                     className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-sky-400 overflow-hidden shadow-2xs hover:shadow-sm transition cursor-pointer flex flex-col"
                   >
                     <div className="relative w-full aspect-[9/16] bg-slate-900 overflow-hidden">
-                      {vid.cover ? (
+                      {vid.cover && !failedImages[vid.cover] ? (
                         <img
                           src={vid.cover}
                           alt={vid.title || "Video TikTok"}
+                          loading="lazy"
+                          onError={() => markImageFailed(vid.cover)}
                           className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-200"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">
-                          No Cover
+                        <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-center gap-2 text-slate-400 px-3 text-center">
+                          <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                            <Play className="w-4 h-4 text-white/80 fill-white/80 ml-0.5" />
+                          </div>
+                          <span className="text-[10px] font-semibold text-slate-300/90 leading-snug">
+                            {vid.cover ? "Cover kedaluwarsa" : "Tanpa Cover"}
+                          </span>
                         </div>
                       )}
                       {/* Overlay Vertikal Kanan ala TikTok Mobile */}

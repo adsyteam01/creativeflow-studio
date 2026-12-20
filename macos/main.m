@@ -123,6 +123,14 @@
     if (!cleanName || cleanName.length == 0) cleanName = @"video.mp4";
     if ([cleanName pathExtension].length == 0) cleanName = [cleanName stringByAppendingPathExtension:@"mp4"];
 
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UNMutableNotificationContent *startContent = [[UNMutableNotificationContent alloc] init];
+        startContent.title = @"Mengunduh Video...";
+        startContent.body = [NSString stringWithFormat:@"%@ sedang diunduh ke folder Downloads.", cleanName];
+        UNNotificationRequest *startReq = [UNNotificationRequest requestWithIdentifier:[[NSUUID UUID] UUIDString] content:startContent trigger:nil];
+        [[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:startReq withCompletionHandler:nil];
+    });
+
     NSURLSessionDownloadTask *task = [[NSURLSession sharedSession] downloadTaskWithURL:url completionHandler:^(NSURL * _Nullable location, NSURLResponse * _Nullable response, NSError * _Nullable error) {
         if (error || !location) {
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -189,6 +197,37 @@
 - (void)openInBrowser:(id)sender {
     NSURL *target = self.webView.URL ?: self.startURL;
     [[NSWorkspace sharedWorkspace] openURL:target];
+}
+
+- (void)showOfflinePageForError:(NSError *)error {
+    NSString *desc = error ? error.localizedDescription : @"Periksa koneksi internet Anda.";
+    NSString *escaped = [[desc stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"] stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"];
+    NSString *html = [NSString stringWithFormat:
+        @"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+        @"<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,sans-serif;"
+        @"background:linear-gradient(145deg,#d6e6f5 0%%,#e1ecf5 48%%,#ebe8e1 100%%);color:#0f172a}"
+        @".card{max-width:380px;padding:28px;border-radius:20px;background:rgba(255,255,255,0.72);border:1px solid rgba(255,255,255,0.88);"
+        @"box-shadow:0 16px 40px rgba(15,23,42,0.10);text-align:center}"
+        @"h1{margin:0 0 8px;font-size:18px}p{margin:0 0 18px;font-size:13px;color:#475569;line-height:1.5}"
+        @"a{display:inline-block;padding:10px 20px;border-radius:12px;background:#0f172a;color:#fff;text-decoration:none;font-size:13px;font-weight:700}"
+        @"</style></head><body><div class='card'><h1>Tidak Dapat Terhubung</h1><p>%@</p>"
+        @"<a href='%@'>Coba Lagi</a></div></body></html>",
+        escaped, self.startURL.absoluteString];
+    [self.webView loadHTMLString:html baseURL:nil];
+}
+
+- (void)webView:(WKWebView *)webView
+didFailProvisionalNavigation:(WKNavigation *)navigation
+      withError:(NSError *)error {
+    if (error.code == NSURLErrorCancelled) return;
+    [self showOfflinePageForError:error];
+}
+
+- (void)webView:(WKWebView *)webView
+didFailNavigation:(WKNavigation *)navigation
+      withError:(NSError *)error {
+    if (error.code == NSURLErrorCancelled) return;
+    [self showOfflinePageForError:error];
 }
 
 - (WKWebView *)webView:(WKWebView *)webView
