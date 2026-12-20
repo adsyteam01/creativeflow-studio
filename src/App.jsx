@@ -6437,17 +6437,31 @@ function CreativeFlowApp() {
                                           : "Belum ada konten yang siap diposting."}
                                       </div>
                                     ) : (
-                                      popupList.map((ord) => (
+                                      popupList.map((ord) => {
+                                        const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                                        const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
+                                        return (
                                         <div
                                           key={ord.docId || ord.id}
-                                          className="rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                          className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                                            hasYb
+                                              ? "bg-amber-50/75 border-amber-300/90"
+                                              : "border-slate-200"
+                                          }`}
                                         >
                                           <div className="space-y-0.5 min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
                                             <div className={
                                               "text-[11px] font-bold " +
                                               (isHistoryPopup ? "text-sky-700" : "text-emerald-700")
                                             }>
                                               {ord.id || "-"} • {ord.brand || "-"}
+                                            </div>
+                                            {hasYb && (
+                                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
+                                                Keranjang Kuning
+                                              </span>
+                                            )}
                                             </div>
                                             <div className="text-sm font-bold text-slate-900 truncate">
                                               {ord.title || "Tanpa Judul"}
@@ -6474,7 +6488,8 @@ function CreativeFlowApp() {
           
                                           </div>
                                         </div>
-                                      ))
+                                        );
+                                      })
                                     )}
                                   </div>
                                 </div>
@@ -6515,14 +6530,28 @@ function CreativeFlowApp() {
                                       0 video siap posting pada akun ini.
                                     </div>
                                   ) : (
-                                    popupAccountReadyList.map((ord) => (
+                                    popupAccountReadyList.map((ord) => {
+                                      const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                                      const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
+                                      return (
                                       <div
                                         key={ord.docId || ord.id}
-                                        className="rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                        className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                                          hasYb
+                                            ? "bg-amber-50/75 border-amber-300/90"
+                                            : "border-slate-200"
+                                        }`}
                                       >
                                         <div className="space-y-0.5 min-w-0">
-                                          <div className="text-[11px] font-bold text-emerald-700">
-                                            {ord.id || "-"} • {ord.brand || "-"}
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <div className="text-[11px] font-bold text-emerald-700">
+                                              {ord.id || "-"} • {ord.brand || "-"}
+                                            </div>
+                                            {hasYb && (
+                                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
+                                                Keranjang Kuning
+                                              </span>
+                                            )}
                                           </div>
                                           <div className="text-sm font-bold text-slate-900 truncate">
                                             {ord.title || "Tanpa Judul"}
@@ -6549,7 +6578,8 @@ function CreativeFlowApp() {
           
                                         </div>
                                       </div>
-                                    ))
+                                      );
+                                    })
                                   )}
                                 </div>
                               </div>
@@ -6618,6 +6648,8 @@ function CreativeFlowApp() {
                                       : isReadyItem
                                       ? "Siap Posting"
                                       : ord?.status || "Antrean";
+                                    const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                                    const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
           
                                     return (
                                       <div
@@ -6629,7 +6661,11 @@ function CreativeFlowApp() {
                                           if (typeof setSelectedOrderId === "function") setSelectedOrderId(ord.docId || ord.id);
                                           setSummaryPopupKey(null);
                                         }}
-                                        className="p-3.5 rounded-xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/40 transition flex items-center justify-between gap-3 cursor-pointer"
+                                        className={`p-3.5 rounded-xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+                                          hasYb
+                                            ? "bg-amber-50/75 border-amber-300/90 hover:border-amber-400 hover:bg-amber-50"
+                                            : "border-slate-200 hover:border-sky-300 hover:bg-sky-50/40"
+                                        }`}
                                       >
                                         <div className="min-w-0 space-y-1">
                                           <div className="flex items-center gap-2 flex-wrap">
@@ -6639,6 +6675,11 @@ function CreativeFlowApp() {
                                             <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
                                               {badgeText}
                                             </span>
+                                            {hasYb && (
+                                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
+                                                Keranjang Kuning
+                                              </span>
+                                            )}
                                           </div>
                                           <div className="text-sm font-bold text-slate-900 truncate">
                                             {ord.title || "Untitled Order"}
@@ -7180,6 +7221,8 @@ function CreativeFlowApp() {
                                       const kindLabel = String(
                                         ord?.contentType || ord?.type || ord?.contentCategory || ""
                                       ).trim();
+                                      const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                                      const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
           
                                       return (
                                         <div
@@ -7197,13 +7240,22 @@ function CreativeFlowApp() {
                                             }
                                             setEditorContentPopupType(null);
                                           }}
-                                          className="p-3.5 hover:bg-slate-50 transition flex items-center justify-between gap-3 cursor-pointer"
+                                          className={`p-3.5 transition flex items-center justify-between gap-3 cursor-pointer ${
+                                            hasYb
+                                              ? "bg-amber-50/75 border-l-4 border-l-amber-400 hover:bg-amber-50"
+                                              : "hover:bg-slate-50"
+                                          }`}
                                         >
                                           <div className="min-w-0 space-y-1">
                                             <div className="flex items-center gap-2 flex-wrap">
                                               <span className="font-semibold text-sm text-slate-900 truncate">
                                                 {ord.title || ord.judul || ord.id || "Order Video"}
                                               </span>
+                                              {hasYb && (
+                                                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full shrink-0">
+                                                  Keranjang Kuning
+                                                </span>
+                                              )}
                                               <span
                                                 className={
                                                   "px-2 py-0.5 rounded-md text-[11px] font-semibold " +
