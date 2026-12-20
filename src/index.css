@@ -231,6 +231,11 @@ html, body {
   max-width: 100%;
 }
 
+/* Prevent pull-to-refresh when scrolling inside any open popup/modal */
+.fixed.inset-0 {
+  overscroll-behavior-y: contain;
+}
+
 /* Hide scrollbars cleanly for swipeable mobile chip rows */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

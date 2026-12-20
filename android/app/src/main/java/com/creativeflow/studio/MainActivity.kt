@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
     private var notifCounter = 100
     private var pendingUpdateDownloadId: Long = -1L
     private var pendingUpdateFile: File? = null
+    @Volatile
+    private var pullToRefreshEnabled: Boolean = true
 
     private val downloadCompleteReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -88,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         swipeRefresh = SwipeRefreshLayout(this)
         swipeRefresh.setColorSchemeColors(0xFF0284C7.toInt(), 0xFF0F172A.toInt())
         swipeRefresh.setOnChildScrollUpCallback { _, _ ->
-            webView.scrollY > 0
+            !pullToRefreshEnabled || webView.scrollY > 0
         }
         swipeRefresh.setOnRefreshListener {
             webView.reload()
@@ -375,6 +377,17 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setBadge(@Suppress("UNUSED_PARAMETER") count: Int) {
             // Reserved for launcher badge compatibility
+        }
+
+        @JavascriptInterface
+        fun setPullToRefreshEnabled(enabled: Boolean) {
+            pullToRefreshEnabled = enabled
+            runOnUiThread {
+                swipeRefresh.isEnabled = enabled
+                if (!enabled && swipeRefresh.isRefreshing) {
+                    swipeRefresh.isRefreshing = false
+                }
+            }
         }
 
         @JavascriptInterface

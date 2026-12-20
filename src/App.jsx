@@ -1179,6 +1179,37 @@ function CreativeFlowApp() {
       cancelled = true;
     };
   }, []);
+
+  // Disable Android APK pull-to-refresh whenever any popup/modal is open
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const bridge = window.AndroidBridge;
+    if (!bridge || typeof bridge.setPullToRefreshEnabled !== "function") return;
+    let lastState = null;
+    const syncPullToRefresh = () => {
+      const hasOpenModal = Boolean(document.querySelector(".fixed.inset-0"));
+      const shouldEnable = !hasOpenModal;
+      if (shouldEnable !== lastState) {
+        lastState = shouldEnable;
+        try {
+          bridge.setPullToRefreshEnabled(shouldEnable);
+        } catch {
+          // ignore bridge error
+        }
+      }
+    };
+    syncPullToRefresh();
+    const observer = new MutationObserver(syncPullToRefresh);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      try {
+        bridge.setPullToRefreshEnabled(true);
+      } catch {
+        // ignore bridge error
+      }
+    };
+  }, []);
   const [auditorToastMsg, setAuditorToastMsg] = useState("");
   const auditorToastTimerRef = useRef(null);
   const triggerAuditorLockToast = (customMsg) => {
