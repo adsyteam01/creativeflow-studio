@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   Heart,
+  Lock,
   Pencil,
   Play,
   ShoppingBag,
@@ -548,6 +549,8 @@ export default function TiktokGrowthPanel({
   tiktokProfileCache = {},
   onSaveTargets,
   canManageTargets = false,
+  isAuditor = false,
+  onAuditorLocked,
 }) {
   const [range, setRange] = useState("month"); // "month" | "7d" | "30d" | "prev_month"
   const [selectedHandle, setSelectedHandle] = useState("");
@@ -1076,10 +1079,20 @@ export default function TiktokGrowthPanel({
                   {canManageTargets && !isEditingTarget && (
                     <button
                       type="button"
-                      onClick={handleOpenEditTarget}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                      disabled={isAuditor}
+                      onClick={() => {
+                        if (isAuditor) {
+                          if (typeof onAuditorLocked === "function") onAuditorLocked();
+                          return;
+                        }
+                        handleOpenEditTarget();
+                      }}
+                      title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold ${
+                        isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-slate-800 cursor-pointer"
+                      }`}
                     >
-                      <Pencil className="w-3 h-3" /> Edit Target
+                      {isAuditor ? <Lock className="w-3 h-3" /> : <Pencil className="w-3 h-3" />} Edit Target
                     </button>
                   )}
                 </div>

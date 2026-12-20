@@ -4,6 +4,7 @@ export const WORKFLOW_ROLES = {
   BRAND_MANAGER: "brand_manager",
   SOCIAL_MEDIA_MANAGER: "social_media_manager",
   PUBLISHER: "publisher",
+  AUDITOR: "auditor",
 };
 
 export const ROLE_LABELS = {
@@ -12,6 +13,7 @@ export const ROLE_LABELS = {
   [WORKFLOW_ROLES.BRAND_MANAGER]: "Brand Manager",
   [WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER]: "Sosial Media Manager",
   [WORKFLOW_ROLES.PUBLISHER]: "Publisher",
+  [WORKFLOW_ROLES.AUDITOR]: "Auditor (Read-Only)",
 };
 
 export const ORDER_STATUSES = {
@@ -43,7 +45,16 @@ const ROLE_ALIASES = {
   publisher: WORKFLOW_ROLES.PUBLISHER,
   pub: WORKFLOW_ROLES.PUBLISHER,
   penerbit: WORKFLOW_ROLES.PUBLISHER,
+  auditor: WORKFLOW_ROLES.AUDITOR,
+  viewer: WORKFLOW_ROLES.AUDITOR,
+  observer: WORKFLOW_ROLES.AUDITOR,
+  readonly: WORKFLOW_ROLES.AUDITOR,
+  read_only: WORKFLOW_ROLES.AUDITOR,
 };
+
+export function isAuditorRole(rawRole) {
+  return normalizeWorkflowRole(rawRole) === WORKFLOW_ROLES.AUDITOR;
+}
 
 export function normalizeWorkflowRole(rawRole, fallback = WORKFLOW_ROLES.PRODUCTION) {
   const key = String(rawRole || "").trim().toLowerCase();
@@ -60,6 +71,7 @@ export function canViewAllTiktokAccounts(rawRole) {
   const role = normalizeWorkflowRole(rawRole);
   return (
     role === WORKFLOW_ROLES.BRAND_MANAGER ||
+    role === WORKFLOW_ROLES.AUDITOR ||
     role === WORKFLOW_ROLES.PRODUCTION ||
     role === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER ||
     role === WORKFLOW_ROLES.PUBLISHER

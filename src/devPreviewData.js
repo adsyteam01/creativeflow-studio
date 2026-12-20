@@ -5,6 +5,7 @@ export const DEV_PREVIEW_ROLES = [
   { role: WORKFLOW_ROLES.PRODUCTION, label: "Team Produksi", shortLabel: "Produksi" },
   { role: WORKFLOW_ROLES.EDITOR, label: "Editor", shortLabel: "Editor" },
   { role: WORKFLOW_ROLES.PUBLISHER, label: "Publisher", shortLabel: "Publisher" },
+  { role: WORKFLOW_ROLES.AUDITOR, label: "Auditor", shortLabel: "Auditor" },
 ];
 
 export const DEV_PREVIEW_TEAM_USERS = [
@@ -290,6 +291,17 @@ export function createDevPreviewOrders() {
 }
 
 export function getDevPreviewUser(role) {
+  if (role === WORKFLOW_ROLES.AUDITOR) {
+    return {
+      id: "dev-auditor-1",
+      uid: "dev-auditor-1",
+      name: "Auditor (Preview)",
+      email: "auditor@preview.local",
+      role: WORKFLOW_ROLES.AUDITOR,
+      whatsapp: "",
+      isDevPreview: true,
+    };
+  }
   const matched = DEV_PREVIEW_TEAM_USERS.find((u) => u.role === role) || DEV_PREVIEW_TEAM_USERS[0];
   return {
     ...matched,

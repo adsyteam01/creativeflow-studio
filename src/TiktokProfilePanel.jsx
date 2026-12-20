@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ExternalLink,
   Heart,
+  Lock,
   MessageCircle,
   Pencil,
   Play,
@@ -48,6 +49,8 @@ export default function TiktokProfilePanel({
   onSyncTiktokProfile,
   onSaveCustomHandle,
   canManageSync = false,
+  isAuditor = false,
+  onAuditorLocked,
 }) {
   const [selectedProfileHandle, setSelectedProfileHandle] = useState("");
   const [profileVideoDetail, setProfileVideoDetail] = useState(null);
@@ -233,14 +236,21 @@ export default function TiktokProfilePanel({
                   {canManageSync && (
                     <button
                       type="button"
+                      disabled={isAuditor}
                       onClick={() => {
+                        if (isAuditor) {
+                          if (typeof onAuditorLocked === "function") onAuditorLocked();
+                          return;
+                        }
                         setEditingHandleFor(activeBaseHandle);
                         setHandleDraft(activeHandle);
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
-                      title="Ubah @username TikTok jika berbeda dengan nama akun di aplikasi"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold ${
+                        isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-slate-200 cursor-pointer"
+                      }`}
+                      title={isAuditor ? "Dikunci (Mode Auditor)" : "Ubah @username TikTok jika berbeda dengan nama akun di aplikasi"}
                     >
-                      <Pencil className="w-2.5 h-2.5" /> Ubah @username
+                      {isAuditor ? <Lock className="w-2.5 h-2.5" /> : <Pencil className="w-2.5 h-2.5" />} Ubah @username
                     </button>
                   )}
                   <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">

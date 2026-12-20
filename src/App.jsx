@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings } from "lucide-react";
+import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings, Lock } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
 
-import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole,
+import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole, isAuditorRole,
   getRoleLabel, validateOrderTransition, canViewAllTiktokAccounts, canCreateTiktokAccount, canEditTiktokCard, canCreateOrder, canCurateOrder, canMarkPosted } from "./workflowRules.js";
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
@@ -84,6 +84,12 @@ const ROLES = [
   WORKFLOW_ROLES.EDITOR,
   WORKFLOW_ROLES.PUBLISHER,
 ];
+
+const AUDITOR_EMAILS = ["auditor@creativeflow.id", "auditor@adsyteam.id"];
+const isDesignatedAuditorEmail = (email) => {
+  const clean = String(email || "").trim().toLowerCase();
+  return Boolean(clean && (AUDITOR_EMAILS.includes(clean) || clean.startsWith("auditor@")));
+};
 function sanitizeContentTypes(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -1076,6 +1082,13 @@ function CreativeFlowApp() {
   }, [currentUser?.uiTheme]);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [auditorToastMsg, setAuditorToastMsg] = useState("");
+  const auditorToastTimerRef = useRef(null);
+  const triggerAuditorLockToast = (customMsg) => {
+    setAuditorToastMsg(customMsg || "Mode Auditor: hanya bisa melihat (aksi dikunci).");
+    if (auditorToastTimerRef.current) clearTimeout(auditorToastTimerRef.current);
+    auditorToastTimerRef.current = setTimeout(() => setAuditorToastMsg(""), 2400);
+  };
   const profileBtnRef = useRef(null);
   const [profilePopupPos, setProfilePopupPos] = useState({ left: 16, bottom: 84, width: 380 });
   const resolvedUserName = currentUser?.name || currentUser?.displayName || auth?.currentUser?.displayName || "Pengguna";
@@ -1206,6 +1219,10 @@ function CreativeFlowApp() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const cleanedName = String(profileNameDraft || "").trim();
     const cleanedEmail = String(profileEmailDraft || "").trim();
     const rawWa = String(profileWaDraft || "").trim();
@@ -1756,6 +1773,10 @@ function CreativeFlowApp() {
 
   const handleSaveTiktokAccount = async (e) => {
     e.preventDefault();
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!canCreateTiktokAccount(currentUser?.role)) return;
     const cleanBrand = ttBrandName.trim();
     let cleanAccount = ttAccountName.trim();
@@ -1847,6 +1868,10 @@ function CreativeFlowApp() {
   };
 
   const handleDeleteTiktokAccount = async () => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!activeTiktokAccount) return;
     const confirmed = window.confirm(
       "Hapus akun TikTok " + (activeTiktokAccount.accountName || activeTiktokAccount.brandName) + "? Riwayat order yang sudah ada tetap aman."
@@ -2043,6 +2068,10 @@ function CreativeFlowApp() {
   };
 
   const handleSaveScheduleUpdate = async ({ scheduledDate, scheduledTime, scheduledCaption }) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!(Boolean(isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role))))) return;
     const targetOrd = scheduleModalState.targetOrder || selectedOrder;
     if (!targetOrd || !targetOrd.docId) return;
@@ -2084,6 +2113,10 @@ function CreativeFlowApp() {
   };
 
   const handleApproveComplete = () => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!selectedOrder || !selectedOrder.docId) return;
     if (!canCurateOrder(currentUser?.role)) return;
     setScheduleModalState({
@@ -2096,6 +2129,10 @@ function CreativeFlowApp() {
 
   const handleSaveMyWhatsApp = async (e) => {
     e.preventDefault();
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!currentUser) return;
     const cleanPhone = normalizeWhatsApp(editWaNumber);
     if (!cleanPhone || (cleanPhone?.length ?? 0) < 10) return;
@@ -2254,6 +2291,10 @@ function CreativeFlowApp() {
   };
 
   const handleSavePreProdScript = async ({ existingId, payload }) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const nowMs = Date.now();
     if (import.meta.env.DEV && currentUser?.isDevPreview) {
       if (existingId) {
@@ -2290,6 +2331,10 @@ function CreativeFlowApp() {
   };
 
   const handleApprovePreProdScript = async (scriptObj, shootDate) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!isBrandManager) return;
     await updateScriptRecord(scriptObj, {
       status: SCRIPT_STATUSES.APPROVED_SHOOT,
@@ -2300,6 +2345,10 @@ function CreativeFlowApp() {
   };
 
   const handleRequestRevisionPreProdScript = async (scriptObj, note) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!isBrandManager) return;
     await updateScriptRecord(scriptObj, {
       status: SCRIPT_STATUSES.REVISION,
@@ -2308,6 +2357,10 @@ function CreativeFlowApp() {
   };
 
   const handleTogglePreProdTakeBrand = async (scriptObj, brand, nextVal) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const brands = Array.isArray(scriptObj?.selectedBrands) ? scriptObj.selectedBrands : [];
     const nextTakeMap = { ...(scriptObj?.takeStatusByBrand || {}), [brand]: nextVal };
     const actorLabel = String(currentUser?.name || currentUser?.email || scriptObj?.authorName || "").trim();
@@ -2332,6 +2385,10 @@ function CreativeFlowApp() {
   };
 
   const handleUpdatePreProdRawFootage = async (scriptObj, brand, rawUrl) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const cleanUrl = String(rawUrl || "").trim();
     const nextRawMap = {
       ...(scriptObj?.rawFootageByBrand || {}),
@@ -2344,6 +2401,10 @@ function CreativeFlowApp() {
   };
 
   const handleDeletePreProdScript = async (scriptObj) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const targetId = scriptObj?.docId || scriptObj?.id;
     if (!targetId) return;
     if (import.meta.env.DEV && currentUser?.isDevPreview) {
@@ -2358,6 +2419,10 @@ function CreativeFlowApp() {
   };
 
   const handleSendScriptToOrder = (scriptObj, brandName) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!scriptObj) return;
     const list = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
     const matchedAcc = list.find(
@@ -2389,6 +2454,10 @@ function CreativeFlowApp() {
   };
 
   const handleSaveOrderMetrics = async (orderObj, metricsPayload) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const targetId = orderObj?.docId || orderObj?.id;
     if (!targetId) return;
     const patch = {
@@ -2811,13 +2880,19 @@ function CreativeFlowApp() {
   }), [orders, searchQuery, statusFilter, platformFilter, currentUser]);
 
   const normalizedRole = String((typeof currentUser !== "undefined" && currentUser?.role) || "").trim().toLowerCase();
+  const isAuditor =
+    isAuditorRole(currentUser?.role) ||
+    normalizedRole === "auditor" ||
+    normalizedRole.includes("auditor");
+  // Auditor mirrors exact Brand Manager UI/visibility, while all mutations are strictly locked
   const isBrandManager =
+    isAuditor ||
     normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.BRAND_MANAGER ||
     normalizedRole.includes("brand manager") ||
     normalizedRole === "manager" ||
     normalizedRole === "admin" ||
     normalizedRole === "owner";
-  const isEditor = normalizedRole.includes("editor");
+  const isEditor = !isAuditor && normalizedRole.includes("editor");
 
     const scopedOrdersForStats = useMemo(
     () => (Array.isArray(orders) ? orders.filter((o) => isOrderOwnedByCurrentAccount(o)) : []),
@@ -3331,6 +3406,8 @@ function CreativeFlowApp() {
             } catch {}
 
             if (!active) return;
+            const authEmail = String(user.email || cachedProfile.email || "").trim();
+            const isEmailAuditor = isDesignatedAuditorEmail(authEmail);
             setCurrentUser((prev) => {
               const sameUser = prev && (prev.uid === user.uid || prev.id === user.uid);
               return {
@@ -3338,15 +3415,20 @@ function CreativeFlowApp() {
                 ...cachedProfile,
                 id: user.uid,
                 uid: user.uid,
-                email: user.email || cachedProfile.email || (sameUser ? prev.email : "") || "",
-                name: cachedProfile.name || (sameUser ? prev.name : "") || user.displayName || (user.email ? user.email.split("@")[0] : "Pengguna"),
-                role: normalizeTeamRole(cachedProfile.role || (sameUser ? prev.role : ""), "Brand Manager"),
-                whatsapp: cachedProfile.whatsapp || (sameUser ? prev.whatsapp : "") || "",
+                email: authEmail || (sameUser ? prev.email : "") || "",
+                name: isEmailAuditor
+                  ? "Auditor"
+                  : cachedProfile.name || (sameUser ? prev.name : "") || user.displayName || (user.email ? user.email.split("@")[0] : "Pengguna"),
+                role: isEmailAuditor
+                  ? WORKFLOW_ROLES.AUDITOR
+                  : normalizeTeamRole(cachedProfile.role || (sameUser ? prev.role : ""), "Brand Manager"),
+                whatsapp: isEmailAuditor ? "" : cachedProfile.whatsapp || (sameUser ? prev.whatsapp : "") || "",
               };
             });
             setAuthLoading(false);
 
-            getDoc(doc(db, "teamUsers", user.uid))
+            if (!isEmailAuditor) {
+              getDoc(doc(db, "teamUsers", user.uid))
               .then((snap) => {
                 if (!active || !snap.exists()) return;
                 const profileData = snap.data() || {};
@@ -3373,6 +3455,7 @@ function CreativeFlowApp() {
               .catch((profileErr) => {
                 console.warn("Gagal memuat profil teamUsers, lanjut dengan data Auth:", profileErr);
               });
+            }
           } catch (authErr) {
             console.error("Error saat memproses status autentikasi:", authErr);
             if (active) {
@@ -3509,11 +3592,13 @@ function CreativeFlowApp() {
         (snap) => {
           const isBmViewer = normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.BRAND_MANAGER;
           const myUid = String(currentUser?.uid || currentUser?.id || "").trim();
-          waRoutingMembersRef.current = snap.docs.map((d) => ({
-            id: d.id,
-            docId: d.id,
-            ...(d.data() || {}),
-          }));
+          waRoutingMembersRef.current = snap.docs
+            .map((d) => ({
+              id: d.id,
+              docId: d.id,
+              ...(d.data() || {}),
+            }))
+            .filter((u) => !isAuditorRole(u?.role));
           const rows = snap.docs.map((d) => {
             const raw = d.data() || {};
             const isSelf = myUid && (d.id === myUid || raw.uid === myUid);
@@ -3532,7 +3617,7 @@ function CreativeFlowApp() {
             };
           });
           if (typeof setTeamUsers === "function") {
-            setTeamUsers(rows);
+            setTeamUsers(rows.filter((u) => !isAuditorRole(u?.role)));
           }
         },
         (err) => {
@@ -3600,8 +3685,8 @@ function CreativeFlowApp() {
   }, [currentUser, devPreviewUseRealtime]);
 
   const handleSyncTiktokProfile = async (accountObj, { isAuto = false } = {}) => {
-    // Manual sync is disabled to strictly protect RapidAPI quota (300/month)
-    if (!isAuto) return null;
+    // Manual sync & Auditor accounts never call RapidAPI
+    if (!isAuto || isAuditor) return null;
 
     const rawHandle = String(
       accountObj?.accountName || accountObj?.tiktokAccountName || accountObj || ""
@@ -3789,6 +3874,10 @@ function CreativeFlowApp() {
   };
 
   const handleSaveCustomTiktokHandle = async (accountObj, customHandle) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const rawHandle = String(
       accountObj?.accountName || accountObj?.tiktokAccountName || accountObj || ""
     )
@@ -3822,6 +3911,10 @@ function CreativeFlowApp() {
   };
 
   const handleSaveGrowthTargets = async (handleKey, monthKey, targetsObj) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     const cleanKey = String(handleKey || "").trim().replace(/^@+/, "").toLowerCase();
     const cleanMonth = String(monthKey || "").trim();
     if (!cleanKey || !cleanMonth) return;
@@ -3859,7 +3952,7 @@ function CreativeFlowApp() {
   };
 
   useEffect(() => {
-    if (!currentUser || currentUser?.isDevPreview || !tiktokProfileCacheLoaded) return;
+    if (!currentUser || currentUser?.isDevPreview || isAuditor || !tiktokProfileCacheLoaded) return;
     const nowMs = Date.now();
     const activeSlot = getWibDailySyncSlot(nowMs);
     if (!activeSlot || autoTiktokSyncRanSlotRef.current === activeSlot) return;
@@ -3954,6 +4047,11 @@ function CreativeFlowApp() {
   };
 
   const handleCreateOrder = async (e) => {
+    if (isAuditor) {
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
+      triggerAuditorLockToast();
+      return;
+    }
     if (import.meta.env.DEV) console.info("[CF_SUBMIT] handleCreateOrder terpanggil", { newBrand, newTitle, windowLock: typeof window !== "undefined" ? window.__cfCreatingOrder : null });
     if (e && typeof e.preventDefault === "function") e.preventDefault();
     if (e && typeof e.stopPropagation === "function") e.stopPropagation();
@@ -4546,6 +4644,10 @@ function CreativeFlowApp() {
   }
 
   const handleDeleteVideoOrder = (order) => {
+    if (isAuditor) {
+      triggerAuditorLockToast();
+      return;
+    }
     if (!order) return;
     if (typeof setPendingDeleteOrder === "function") {
       setPendingDeleteOrder(order);
@@ -4648,6 +4750,13 @@ function CreativeFlowApp() {
         backgroundRepeat: "no-repeat"
       }}
     >
+      {auditorToastMsg && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-bold shadow-xl border border-white/15 flex items-center gap-2 backdrop-blur-md">
+          <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span>{auditorToastMsg}</span>
+        </div>
+      )}
+
       {import.meta.env.DEV && devPreviewRole && (
         <div className="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -5159,6 +5268,8 @@ function CreativeFlowApp() {
                 tiktokAccounts={tiktokAccounts}
                 currentUser={currentUser}
                 isBrandManager={isBrandManager}
+                isAuditor={isAuditor}
+                onAuditorLocked={triggerAuditorLockToast}
                 canManageScripts={
                   isBrandManager ||
                   normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
@@ -5190,6 +5301,8 @@ function CreativeFlowApp() {
                 tiktokProfileCache={tiktokProfileCache}
                 onSaveTargets={handleSaveGrowthTargets}
                 canManageTargets={isBrandManager}
+                isAuditor={isAuditor}
+                onAuditorLocked={triggerAuditorLockToast}
               />
             )}
 
@@ -5202,6 +5315,8 @@ function CreativeFlowApp() {
                 onSyncTiktokProfile={handleSyncTiktokProfile}
                 onSaveCustomHandle={handleSaveCustomTiktokHandle}
                 canManageSync={isBrandManager}
+                isAuditor={isAuditor}
+                onAuditorLocked={triggerAuditorLockToast}
               />
             )}
 
@@ -5334,19 +5449,34 @@ function CreativeFlowApp() {
                       <h2 className="text-lg font-bold text-slate-900">Antrean Produksi Video Vertikal (9:16)</h2>
                       <p className="text-xs text-slate-500 mt-0.5">Tersinkronisasi langsung dengan Firestore • Anggota tim terdaftar: {(Array.isArray(teamUsers) ? teamUsers.length : 0)} orang.</p>
                     </div>
-                    {(canCreateTiktokAccount(currentUser?.role) || canCreateOrder(currentUser?.role)) && (
+                    {(canCreateTiktokAccount(currentUser?.role) || canCreateOrder(currentUser?.role) || isAuditor) && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {canCreateTiktokAccount(currentUser?.role) && (
+                        {(canCreateTiktokAccount(currentUser?.role) || isAuditor) && (
                           <button
                             type="button"
-                            onClick={() => setIsAddTiktokModalOpen(true)}
-                            className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold cursor-pointer"
+                            disabled={isAuditor}
+                            onClick={() => {
+                              if (isAuditor) {
+                                triggerAuditorLockToast();
+                                return;
+                              }
+                              setIsAddTiktokModalOpen(true);
+                            }}
+                            title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold ${
+                              isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-amber-500 cursor-pointer"
+                            }`}
                           >
+                            {isAuditor && <Lock className="w-3 h-3 shrink-0" />}
                             + Tambah Akun TikTok
                           </button>
                         )}
-                        {canCreateOrder(currentUser?.role) && (
-                          <button type="button" onClick={() => {
+                        {(canCreateOrder(currentUser?.role) || isAuditor) && (
+                          <button type="button" disabled={isAuditor} onClick={() => {
+                            if (isAuditor) {
+                              triggerAuditorLockToast();
+                              return;
+                            }
                             if (typeof setNewTitle === "function") setNewTitle("");
                             if (typeof setNewBrand === "function") setNewBrand("");
                             if (typeof setNewPlatform === "function") setNewPlatform("TikTok");
@@ -5357,8 +5487,8 @@ function CreativeFlowApp() {
                             if (typeof setNewDeadline === "function") setNewDeadline("");
                             if (typeof setNewPriority === "function") setNewPriority("Normal");
                             if (typeof setIsNewOrderOpen === "function") setIsNewOrderOpen(true);
-                          }} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold transition cursor-pointer shrink-0">
-                            <Plus className="w-4 h-4" />Buat Order Video
+                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "opacity-65 cursor-not-allowed" : "hover:bg-sky-700 cursor-pointer"}`}>
+                            {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-4 h-4" />}Buat Order Video
                           </button>
                         )}
                       </div>
@@ -8460,7 +8590,12 @@ function CreativeFlowApp() {
                           {Boolean(currentUser) && normalizeWorkflowRole(currentUser?.role) !== WORKFLOW_ROLES.PUBLISHER && (
                             <button
                               type="button"
+                              disabled={isAuditor}
                               onClick={() => {
+                                if (isAuditor) {
+                                  triggerAuditorLockToast();
+                                  return;
+                                }
                                 if (isEditingOrder) {
                                   setIsEditingOrder(false);
                                   return;
@@ -8480,13 +8615,16 @@ function CreativeFlowApp() {
                                 });
                                 setIsEditingOrder(true);
                               }}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                isEditingOrder
-                                  ? "bg-slate-200 text-slate-800"
-                                  : "bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200"
+                              title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                                isAuditor
+                                  ? "bg-sky-50 text-sky-700 border border-sky-200 opacity-65 cursor-not-allowed"
+                                  : isEditingOrder
+                                  ? "bg-slate-200 text-slate-800 cursor-pointer"
+                                  : "bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 cursor-pointer"
                               }`}
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
                               {isEditingOrder ? "Batal Edit" : "Edit Order"}
                             </button>
                           )}
@@ -8999,24 +9137,38 @@ function CreativeFlowApp() {
                               <div className="grid grid-cols-2 gap-2.5">
                                 <button
                                   type="button"
-                                  disabled={selectedOrder.status === "Selesai" && Boolean(selectedOrder.isPosted)}
+                                  disabled={isAuditor || (selectedOrder.status === "Selesai" && Boolean(selectedOrder.isPosted))}
                                   onClick={() => {
+                                    if (isAuditor) {
+                                      triggerAuditorLockToast();
+                                      return;
+                                    }
                                     if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
                                     setShowRevisionInput((prev) => !prev);
                                   }}
-                                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-xs transition cursor-pointer"
+                                  title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
+                                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-rose-600 text-white font-semibold text-xs transition ${
+                                    isAuditor
+                                      ? "opacity-60 cursor-not-allowed"
+                                      : "hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
+                                  }`}
                                 >
-                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
                                   Revisi
                                 </button>
           
                                 <button
                                   type="button"
-                                  disabled={!canCurateOrder(currentUser?.role) || (selectedOrder.status !== "Kurasi BM" && selectedOrder.status !== "Review")}
+                                  disabled={isAuditor || !canCurateOrder(currentUser?.role) || (selectedOrder.status !== "Kurasi BM" && selectedOrder.status !== "Review")}
                                   onClick={handleApproveComplete}
-                                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-xs transition-all cursor-pointer duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
+                                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-semibold text-xs transition-all duration-150 ${
+                                    isAuditor
+                                      ? "opacity-60 cursor-not-allowed"
+                                      : "hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm"
+                                  }`}
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                                   Selesai
                                 </button>
                               </div>
@@ -9067,11 +9219,14 @@ function CreativeFlowApp() {
                                 <div className="pt-4 border-t border-slate-200 flex items-center justify-end">
                                   <button
                                     type="button"
-                                    disabled={isDeletingOrder}
+                                    disabled={isAuditor || isDeletingOrder}
                                     onClick={() => handleDeleteVideoOrder(selectedOrder)}
-                                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white text-xs font-bold transition cursor-pointer"
+                                    title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
+                                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 disabled:bg-slate-300 text-white text-xs font-bold transition ${
+                                      isAuditor ? "opacity-60 cursor-not-allowed" : "hover:bg-rose-700 cursor-pointer"
+                                    }`}
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                                     {isDeletingOrder ? "Menghapus Orderan..." : "Hapus Orderan"}
                                   </button>
                                 </div>
@@ -9950,7 +10105,7 @@ function CreativeFlowApp() {
           <div className="w-full flex-1 min-h-0 flex flex-col">
           <PostingSchedulePanel
             orders={typeof orders !== "undefined" ? orders : []}
-            canEditSchedule={Boolean(isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role)))}
+            canEditSchedule={Boolean(!isAuditor && (isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role))))}
             onSelectOrder={(ord) => {
               const targetOrderId = ord?.docId || ord?.id || null;
               if (!targetOrderId) return;
