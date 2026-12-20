@@ -236,9 +236,6 @@ export default function AppDownloadPromoModal() {
             />
           </div>
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-sky-100/80 border border-sky-200/80 text-[10px] font-bold uppercase tracking-[0.14em] text-sky-800">
-              ✦ Tersedia Aplikasi Resmi
-            </span>
             <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
               CreativeFlow Studio
             </h2>
@@ -260,9 +257,9 @@ export default function AppDownloadPromoModal() {
         </div>
 
         {/* Store-style Dark Glossy Download Buttons */}
-        <div className="relative space-y-2.5">
-          <div className="text-center text-[10px] font-bold tracking-[0.18em] uppercase text-slate-400">
-            Pilih Perangkat Kamu
+        <div className="relative space-y-2.5 pt-3">
+          <div className="text-center text-[11px] font-semibold tracking-wide text-slate-500">
+            Pilih untuk install di perangkat kamu
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {PLATFORMS.map((platform) => {
@@ -342,8 +339,15 @@ export default function AppDownloadPromoModal() {
         )}
 
         {!activePlatform && (
-          <div className="relative text-center text-[11px] text-slate-500 inline-flex w-full items-center justify-center gap-1">
-            <ChevronDown className="w-3.5 h-3.5" /> Klik salah satu tombol di atas untuk download & lihat panduan instalasi.
+          <div className="relative flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setSelectedId("android")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/75 hover:bg-white border border-slate-200/80 text-[11px] font-semibold text-slate-600 hover:text-slate-900 shadow-xs transition cursor-pointer"
+            >
+              <ChevronDown className="w-3.5 h-3.5 text-sky-600" />
+              <span>Lihat panduan instalasi (Android, macOS, Windows)</span>
+            </button>
           </div>
         )}
       </div>
