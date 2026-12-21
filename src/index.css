@@ -247,6 +247,13 @@ html, body {
   max-width: 100%;
 }
 
+/* Hide Home calendar on tablet portrait/landscape (768px - 1023px) so it does not overlap cards; keep it at bottom on phones (<768px) and desktop (>=1024px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .cf-cal-home {
+    display: none !important;
+  }
+}
+
 /* Prevent pull-to-refresh when scrolling inside any open popup/modal */
 .fixed.inset-0 {
   overscroll-behavior-y: contain;
