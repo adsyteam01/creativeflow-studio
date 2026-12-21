@@ -585,6 +585,20 @@ export default function PreProductionPanel({
             <AnimatedNumber value={stats.approvedShoot} />
           </div>
         </button>
+        {/* Kartu Sudah Order ke Editor */}
+        <button
+          type="button"
+          onClick={() => setKpiModalKey("ordered")}
+          className="text-left bg-white rounded-2xl border border-amber-200 hover:border-amber-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-amber-700 uppercase">Sudah Order Editor</span>
+            <span className="text-[10px] font-bold text-amber-600">Lihat →</span>
+          </div>
+          <div className="text-2xl font-bold text-amber-700 mt-1">
+            <AnimatedNumber value={stats.ordered} />
+          </div>
+        </button>
         <button
           type="button"
           onClick={() => setKpiModalKey("done_take")}
@@ -598,7 +612,6 @@ export default function PreProductionPanel({
             <AnimatedNumber value={stats.doneTake} />
           </div>
         </button>
-        {/* Kartu Sudah Order ke Editor */}
         <button
           type="button"
           onClick={() => setKpiModalKey("ordered")}
