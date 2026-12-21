@@ -7305,7 +7305,7 @@ function CreativeFlowApp() {
                                           className={`p-3.5 transition flex items-center justify-between gap-3 cursor-pointer rounded-xl border ${
                                             hasYb
                                               ? "bg-amber-50/75 border-amber-300/80 my-2 hover:bg-amber-50"
-                                              : "bg-white border-slate-200 my-2 hover:bg-slate-50 hover:border-slate-300"
+                                              : "bg-white border-sky-200 my-2 hover:bg-sky-50 hover:border-sky-300"
                                           }`}
                                         >
                                           <div className="min-w-0 space-y-1">
