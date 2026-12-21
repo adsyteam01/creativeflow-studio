@@ -8000,7 +8000,11 @@ function CreativeFlowApp() {
                                   dotClass: "bg-slate-500",
                                 }
                               : baseStCfg;
-                            const cardBorderClass = isSmmRole
+                            const rawYbCard = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                            const hasYbCard = rawYbCard === "dengan_keranjang" || ord?.hasYellowBasket === true;
+                            const cardBorderClass = hasYbCard
+                              ? "bg-amber-50/75 rounded-2xl border border-amber-300/90 p-5 shadow-xs hover:border-amber-400 transition flex flex-col justify-between gap-3 cursor-pointer"
+                              : isSmmRole
                               ? isPostedCard
                                 ? "bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-slate-300 transition flex flex-col justify-between gap-3 cursor-pointer"
                                 : "bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:border-emerald-400 transition flex flex-col justify-between gap-3 cursor-pointer"
@@ -8143,7 +8147,11 @@ function CreativeFlowApp() {
                                   dotClass: "bg-slate-500",
                                 }
                               : baseStCfg;
-                            const cardBorderClass = isSmmRole
+                            const rawYbCard = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                            const hasYbCard = rawYbCard === "dengan_keranjang" || ord?.hasYellowBasket === true;
+                            const cardBorderClass = hasYbCard
+                              ? "bg-amber-50/75 rounded-2xl border border-amber-300/90 p-5 shadow-xs hover:border-amber-400 transition flex flex-col justify-between gap-3 cursor-pointer"
+                              : isSmmRole
                               ? isPostedCard
                                 ? "bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-slate-300 transition flex flex-col justify-between gap-3 cursor-pointer"
                                 : "bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:border-emerald-400 transition flex flex-col justify-between gap-3 cursor-pointer"

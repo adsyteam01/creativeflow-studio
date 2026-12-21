@@ -72,19 +72,19 @@
   padding-right: 1rem !important;
 }
 
-/* Keep Yellow Basket cards clearly distinct in warm amber glass */
+/* Keep Yellow Basket cards clearly distinct in soft translucent amber Liquid Glass */
 :root[data-theme="liquidglass"] .bg-amber-50\/75,
 :root[data-theme="liquidglass"] .bg-amber-50\/70,
 :root[data-theme="liquidglass"] .bg-amber-50\/80 {
   background: linear-gradient(
     145deg,
-    rgba(254, 243, 199, 0.92) 0%,
-    rgba(253, 230, 138, 0.74) 100%
+    rgba(255, 251, 235, 0.82) 0%,
+    rgba(254, 243, 199, 0.56) 100%
   ) !important;
-  border-color: rgba(245, 158, 11, 0.85) !important;
+  border-color: rgba(251, 191, 36, 0.68) !important;
   box-shadow:
-    0 6px 18px rgba(180, 83, 9, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+    0 6px 18px rgba(180, 83, 9, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.90) !important;
 }
 
 /* Subtle secondary glass surfaces (no nested blur for zero click lag) */
