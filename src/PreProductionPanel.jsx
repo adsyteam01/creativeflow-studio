@@ -307,18 +307,28 @@ export default function PreProductionPanel({
 
   const filteredScripts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return (Array.isArray(scripts) ? scripts : []).filter((item) => {
-      if (statusFilter !== "Semua" && item.status !== statusFilter) return false;
-      const itemBrands = Array.isArray(item.selectedBrands) ? item.selectedBrands : [];
-      if (brandFilter !== "Semua" && !itemBrands.includes(brandFilter)) return false;
-      if (!q) return true;
-      return (
-        String(item.title || "").toLowerCase().includes(q) ||
-        String(item.category || "").toLowerCase().includes(q) ||
-        String(item.authorName || "").toLowerCase().includes(q) ||
-        String(item.location || "").toLowerCase().includes(q)
-      );
-    });
+    const getSortRank = (s) => {
+      if (s?.isOrdered === true) return 4;
+      if (s?.status === SCRIPT_STATUSES.REVISION) return 0;
+      if (s?.status === SCRIPT_STATUSES.DRAFT) return 1;
+      if (s?.status === SCRIPT_STATUSES.APPROVED_SHOOT) return 2;
+      if (s?.status === SCRIPT_STATUSES.DONE_TAKE) return 3;
+      return 2;
+    };
+    return (Array.isArray(scripts) ? scripts : [])
+      .filter((item) => {
+        if (statusFilter !== "Semua" && item.status !== statusFilter) return false;
+        const itemBrands = Array.isArray(item.selectedBrands) ? item.selectedBrands : [];
+        if (brandFilter !== "Semua" && !itemBrands.includes(brandFilter)) return false;
+        if (!q) return true;
+        return (
+          String(item.title || "").toLowerCase().includes(q) ||
+          String(item.category || "").toLowerCase().includes(q) ||
+          String(item.authorName || "").toLowerCase().includes(q) ||
+          String(item.location || "").toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => getSortRank(a) - getSortRank(b));
   }, [scripts, searchQuery, statusFilter, brandFilter]);
 
   const shootCalendarScripts = useMemo(() => {
@@ -561,7 +571,7 @@ export default function PreProductionPanel({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
-          onClick={() => setKpiModalKey("draft")}
+          onClick={() => setKpiModalKey("draft_revision")}
           className="text-left bg-white rounded-2xl border border-slate-200 hover:border-slate-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1">
@@ -583,20 +593,6 @@ export default function PreProductionPanel({
           </div>
           <div className="text-2xl font-bold text-sky-700 mt-1">
             <AnimatedNumber value={stats.approvedShoot} />
-          </div>
-        </button>
-        {/* Kartu Sudah Order ke Editor */}
-        <button
-          type="button"
-          onClick={() => setKpiModalKey("ordered")}
-          className="text-left bg-white rounded-2xl border border-amber-200 hover:border-amber-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-amber-700 uppercase">Sudah Order Editor</span>
-            <span className="text-[10px] font-bold text-amber-600">Lihat →</span>
-          </div>
-          <div className="text-2xl font-bold text-amber-700 mt-1">
-            <AnimatedNumber value={stats.ordered} />
           </div>
         </button>
         <button
