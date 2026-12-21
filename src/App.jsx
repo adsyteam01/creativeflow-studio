@@ -1504,7 +1504,15 @@ function CreativeFlowApp() {
   const [devPreviewRole, setDevPreviewRole] = useState(null);
   const [devPreviewUseRealtime, setDevPreviewUseRealtime] = useState(true);
   const devPreviewRoleRef = useRef(null);
-  const [teamUsers, setTeamUsers] = useState([]);
+  const [teamUsers, setTeamUsers] = useState(() => {
+    try {
+      const raw = localStorage.getItem("cf_cache_team_users_v1");
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const waRoutingMembersRef = useRef([]);
   const [onlinePresenceMap, setOnlinePresenceMap] = useState({});
   const [presenceTick, setPresenceTick] = useState(0);
@@ -3847,7 +3855,11 @@ function CreativeFlowApp() {
             };
           });
           if (typeof setTeamUsers === "function") {
-            setTeamUsers(rows.filter((u) => !isAuditorRole(u?.role)));
+            const teamRows = rows.filter((u) => !isAuditorRole(u?.role));
+            setTeamUsers(teamRows);
+            try {
+              localStorage.setItem("cf_cache_team_users_v1", JSON.stringify(teamRows));
+            } catch {}
           }
         },
         (err) => {
