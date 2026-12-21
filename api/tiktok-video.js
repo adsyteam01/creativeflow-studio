@@ -63,7 +63,7 @@ export default async function handler(req, res) {
 
   try {
     // Use free public TikWM endpoint so RapidAPI quota (300/month) stays 100% for account monitoring
-    const endpoint = `https://www.tikwm.com/api/?url=${encodeURIComponent(rawUrl)}&hd=1`;
+    const endpoint = `https://www.tikwm.com/api/?url=${encodeURIComponent(rawUrl)}`;
     const apiRes = await fetch(endpoint, {
       method: "GET",
       headers: {
