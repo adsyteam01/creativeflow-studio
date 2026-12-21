@@ -122,6 +122,7 @@ function createWindow() {
 
   contentView = new WebContentsView({
     webPreferences: {
+      partition: "persist:creativeflow",
       contextIsolation: true,
       nodeIntegration: false,
     },

@@ -441,6 +441,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        CookieManager.getInstance().flush()
+    }
+
     override fun onDestroy() {
         try {
             unregisterReceiver(downloadCompleteReceiver)
