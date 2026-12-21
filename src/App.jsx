@@ -7302,10 +7302,10 @@ function CreativeFlowApp() {
                                             }
                                             setEditorContentPopupType(null);
                                           }}
-                                          className={`p-3.5 transition flex items-center justify-between gap-3 cursor-pointer ${
+                                          className={`p-3.5 transition flex items-center justify-between gap-3 cursor-pointer rounded-xl border ${
                                             hasYb
-                                              ? "bg-amber-50/75 border-l-4 border-l-amber-400 hover:bg-amber-50"
-                                              : "hover:bg-slate-50"
+                                              ? "bg-amber-50/75 border-amber-300/80 my-2 hover:bg-amber-50"
+                                              : "bg-white border-slate-200 my-2 hover:bg-slate-50 hover:border-slate-300"
                                           }`}
                                         >
                                           <div className="min-w-0 space-y-1">
@@ -7376,13 +7376,13 @@ function CreativeFlowApp() {
                                     });
           
                                     return (
-                                      <div className="p-3 space-y-3 bg-slate-50/60">
+                                      <div className="p-3 space-y-3 bg-transparent">
                                         {Array.from(groupedMap.values()).map((grp) => (
                                           <div
                                             key={grp.key}
-                                            className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs"
+                                            className="bg-slate-50/70 rounded-xl border border-slate-200 overflow-hidden shadow-2xs"
                                           >
-                                            <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+                                            <div className="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200/70 flex items-center justify-between gap-2">
                                               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                                                 <span className="text-xs font-bold text-slate-900 truncate">
                                                   {grp.accountHandle}
@@ -7395,7 +7395,7 @@ function CreativeFlowApp() {
                                                 {grp.items.length} order
                                               </span>
                                             </div>
-                                            <div className="divide-y divide-slate-100">
+                                            <div className="p-2.5 space-y-2">
                                               {grp.items.map(renderPopupOrderRow)}
                                             </div>
                                           </div>
