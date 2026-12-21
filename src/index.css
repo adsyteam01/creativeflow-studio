@@ -247,6 +247,13 @@ html, body {
   max-width: 100%;
 }
 
+/* Hide Home calendar on narrow landscape phones so cards stay unobstructed */
+@media (max-width: 1023px) and (orientation: landscape) {
+  .cf-cal-home {
+    display: none !important;
+  }
+}
+
 /* Prevent pull-to-refresh when scrolling inside any open popup/modal */
 .fixed.inset-0 {
   overscroll-behavior-y: contain;
