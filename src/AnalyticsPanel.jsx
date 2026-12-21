@@ -1318,9 +1318,9 @@ export default function AnalyticsPanel({
                       key: WORKFLOW_ROLES.BRAND_MANAGER,
                       label: "Brand Manager",
                       badge: "bg-indigo-50 text-indigo-800 border-indigo-200",
-                      ruleNote: "ACC Script = script disetujui · Kurasi = order direview (Revisi / Siap Posting) · Order = order dibuat BM",
+                      ruleNote: "Script Siap Produksi = script yang sudah disetujui untuk syuting · Kurasi = order direview (Revisi / Siap Posting) · Order = order dibuat BM",
                       cols: [
-                        { key: "scriptsApproved", label: "ACC Script", hint: "Jumlah script Pra-Produksi yang di-ACC", cls: "text-indigo-700" },
+                        { key: "scriptsApproved", label: "Siap Produksi", hint: "Jumlah script Pra-Produksi yang siap produksi", cls: "text-indigo-700" },
                         { key: "curatedOrders", label: "Kurasi", hint: "Jumlah order yang dikurasi (Revisi atau Siap Posting)", cls: "text-emerald-700" },
                         { key: "ordersCreated", label: "Order", hint: "Jumlah order video yang dibuat BM", cls: "text-slate-800" },
                       ],

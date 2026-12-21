@@ -361,7 +361,7 @@ export function createDevPreviewScripts() {
       takeStatusByBrand: { "Adsy Skincare": false },
       rawFootageByBrand: { "Adsy Skincare": "" },
       rawFootageUrl: "",
-      status: "Menunggu ACC BM",
+      status: "Draft Script",
       createdAtMs: Date.now() - 86400000,
     },
     {

@@ -81,8 +81,9 @@ export default async function handler(req, res) {
     }
 
     const data = json?.data || {};
-    // Prefer standard H.264 `play` stream over `hdplay` (which is often ByteVC1/HEVC
-    // and plays audio-only with a frozen poster thumbnail in Chrome/WKWebView/Android WebView).
+    // Prefer standard H.264 `play` stream, then `wmplay`, avoiding HEVC `hdplay`
+    // which can fail in non-HEVC supported browsers/WebViews. Only fallback to `hdplay`
+    // as a last resort if standard play streams are absent.
     const playUrl = String(data?.play || data?.wmplay || data?.hdplay || "").trim();
     const videoId = String(data?.id || data?.video_id || data?.aweme_id || "").trim();
     if (!playUrl && !videoId) {

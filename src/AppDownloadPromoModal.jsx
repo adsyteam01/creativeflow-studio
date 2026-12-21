@@ -37,8 +37,8 @@ const PLATFORMS = [
     topLabel: "Download for",
     title: "Windows (.exe)",
     url: "https://github.com/adsyteam01/creativeflow-studio/releases/latest/download/CreativeFlow-Studio-Setup.exe",
-    badgeColor: "from-sky-50/95 to-white/90 border-sky-200/90",
-    stepBg: "bg-sky-600 text-white",
+    badgeColor: "from-indigo-50/95 to-white/90 border-indigo-200/90",
+    stepBg: "bg-indigo-600 text-white",
     steps: [
       "Jalankan file CreativeFlow-Studio-Setup.exe dari folder Downloads.",
       "Jika muncul Windows SmartScreen, klik \"More info\" → \"Run anyway\".",

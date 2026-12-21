@@ -1169,7 +1169,7 @@ export default function TiktokGrowthPanel({
                     actual: currentMonthMetrics.followersDelta,
                     target: activeTarget.followers,
                     barColor: "bg-sky-500",
-                    prefix: currentMonthMetrics.followersDelta >= 0 ? "+" : "",
+                    prefix: currentMonthMetrics.followersDelta > 0 ? "+" : "",
                   },
                   {
                     label: "Video Di-upload",

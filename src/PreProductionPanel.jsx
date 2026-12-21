@@ -78,7 +78,6 @@ function getAccountBrandKey(acc) {
 
 export const SCRIPT_STATUSES = {
   DRAFT: "Draft Script",
-  PENDING_BM: "Menunggu ACC BM",
   REVISION: "Revisi Script",
   APPROVED_SHOOT: "Siap Shoot",
   DONE_TAKE: "Selesai Take",
@@ -88,10 +87,6 @@ const STATUS_BADGE_MAP = {
   [SCRIPT_STATUSES.DRAFT]: {
     badge: "bg-slate-100 text-slate-700 border-slate-200",
     dot: "bg-slate-400",
-  },
-  [SCRIPT_STATUSES.PENDING_BM]: {
-    badge: "bg-amber-50 text-amber-800 border-amber-200",
-    dot: "bg-amber-500",
   },
   [SCRIPT_STATUSES.REVISION]: {
     badge: "bg-rose-50 text-rose-700 border-rose-200",
@@ -202,8 +197,6 @@ export default function PreProductionPanel({
   onAuditorLocked,
   canManageScripts = true,
   onSaveScript,
-  onApproveScript,
-  onRequestRevisionScript,
   onToggleTakeBrand,
   onUpdateRawFootage,
   onDeleteScript,
@@ -224,12 +217,10 @@ export default function PreProductionPanel({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingScriptId, setEditingScriptId] = useState(null);
   const [detailScriptId, setDetailScriptId] = useState(null);
-  const [kpiModalKey, setKpiModalKey] = useState(null); // "pending_bm" | "approved_bm" | null
+  const [kpiModalKey, setKpiModalKey] = useState(null); // "draft_revision" | "ready" | "done_take" | null
   const [lightboxImageUrl, setLightboxImageUrl] = useState("");
   const [revisionNoteDraft, setRevisionNoteDraft] = useState("");
-  const [showRevisionBox, setShowRevisionBox] = useState(false);
   const [rawFootageDrafts, setRawFootageDrafts] = useState({});
-  const [approveDateDraft, setApproveDateDraft] = useState("");
 
   // Form states
   const [formTitle, setFormTitle] = useState("");
@@ -307,9 +298,10 @@ export default function PreProductionPanel({
     const list = Array.isArray(scripts) ? scripts : [];
     return {
       draft: list.filter((s) => s.status === SCRIPT_STATUSES.DRAFT || s.status === SCRIPT_STATUSES.REVISION).length,
-      pendingBm: list.filter((s) => s.status === SCRIPT_STATUSES.PENDING_BM).length,
+      ready: list.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT || s.status === SCRIPT_STATUSES.DONE_TAKE).length,
       approvedShoot: list.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length,
       doneTake: list.filter((s) => s.status === SCRIPT_STATUSES.DONE_TAKE).length,
+      ordered: list.filter((s) => s.isOrdered === true).length,
     };
   }, [scripts]);
 
@@ -454,9 +446,7 @@ export default function PreProductionPanel({
         : String(scriptObj.rawFootageUrl || "");
     });
     setRawFootageDrafts(initialRawMap);
-    setApproveDateDraft(scriptObj.shootDate || todayStr);
     setRevisionNoteDraft("");
-    setShowRevisionBox(false);
   };
 
   const toggleFormBrand = (brand) => {
@@ -542,7 +532,7 @@ export default function PreProductionPanel({
             Pra-Produksi: Script, Storyboard & Jadwal Shoot
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Input script multi-brand & storyboard, ajukan ACC ke Brand Manager, lalu pantau jadwal syuting & status take.
+            Input script multi-brand & storyboard, lalu pantau jadwal syuting & status take. Brand Manager memberikan catatan & masukan.
           </p>
         </div>
         {canManageScripts && (
@@ -571,12 +561,12 @@ export default function PreProductionPanel({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
-          onClick={() => setKpiModalKey("draft_revision")}
+          onClick={() => setKpiModalKey("draft")}
           className="text-left bg-white rounded-2xl border border-slate-200 hover:border-slate-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase">Draft &amp; Revisi</span>
-            <span className="text-[10px] font-bold text-slate-500">Lihat list →</span>
+            <span className="text-[11px] font-semibold text-slate-500 uppercase">Draft & Revisi</span>
+            <span className="text-[10px] font-bold text-slate-500">Lihat →</span>
           </div>
           <div className="text-2xl font-bold text-slate-900 mt-1">
             <AnimatedNumber value={stats.draft} />
@@ -584,25 +574,12 @@ export default function PreProductionPanel({
         </button>
         <button
           type="button"
-          onClick={() => setKpiModalKey("pending_bm")}
-          className="text-left bg-white rounded-2xl border border-amber-200 hover:border-amber-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-amber-700 uppercase">Menunggu ACC BM</span>
-            <span className="text-[10px] font-bold text-amber-600">Lihat list →</span>
-          </div>
-          <div className="text-2xl font-bold text-amber-700 mt-1">
-            <AnimatedNumber value={stats.pendingBm} />
-          </div>
-        </button>
-        <button
-          type="button"
-          onClick={() => setKpiModalKey("approved_bm")}
+          onClick={() => setKpiModalKey("ready")}
           className="text-left bg-white rounded-2xl border border-sky-200 hover:border-sky-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-sky-700 uppercase">Siap Shoot (ACC)</span>
-            <span className="text-[10px] font-bold text-sky-600">Lihat list →</span>
+            <span className="text-[11px] font-semibold text-sky-700 uppercase">Siap Produksi</span>
+            <span className="text-[10px] font-bold text-sky-600">Lihat →</span>
           </div>
           <div className="text-2xl font-bold text-sky-700 mt-1">
             <AnimatedNumber value={stats.approvedShoot} />
@@ -615,10 +592,24 @@ export default function PreProductionPanel({
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-semibold text-emerald-700 uppercase">Selesai Take</span>
-            <span className="text-[10px] font-bold text-emerald-600">Lihat list →</span>
+            <span className="text-[10px] font-bold text-emerald-600">Lihat →</span>
           </div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
             <AnimatedNumber value={stats.doneTake} />
+          </div>
+        </button>
+        {/* Kartu Sudah Order ke Editor */}
+        <button
+          type="button"
+          onClick={() => setKpiModalKey("ordered")}
+          className="text-left bg-white rounded-2xl border border-amber-200 hover:border-amber-400 hover:shadow-sm p-3.5 shadow-2xs transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-amber-700 uppercase">Sudah Order Editor</span>
+            <span className="text-[10px] font-bold text-amber-600">Lihat →</span>
+          </div>
+          <div className="text-2xl font-bold text-amber-700 mt-1">
+            <AnimatedNumber value={stats.ordered} />
           </div>
         </button>
       </div>
@@ -811,7 +802,7 @@ export default function PreProductionPanel({
                   {MONTH_NAMES_ID[viewMonth.getMonth()]} {viewMonth.getFullYear()}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Hanya menampilkan script yang sudah di-ACC Brand Manager
+                  Hanya menampilkan script yang siap produksi
                 </p>
               </div>
               <div className="flex items-center gap-1">
@@ -930,7 +921,7 @@ export default function PreProductionPanel({
 
             {selectedDateShoots.length === 0 ? (
               <div className="p-8 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                Belum ada jadwal shoot yang di-ACC BM pada tanggal{" "}
+                Belum ada jadwal shoot siap produksi pada tanggal{" "}
                 <span className="font-semibold">{formatIsoToShortId(selectedDate)}</span>.
               </div>
             ) : (
@@ -1266,11 +1257,11 @@ export default function PreProductionPanel({
               <button
                 type="button"
                 disabled={isSavingForm}
-                onClick={() => handleSubmitForm(SCRIPT_STATUSES.PENDING_BM)}
+                onClick={() => handleSubmitForm(SCRIPT_STATUSES.APPROVED_SHOOT)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                Ajukan ke BM
+                Siap Produksi
               </button>
             </div>
           </div>
@@ -1336,11 +1327,6 @@ export default function PreProductionPanel({
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              {activeDetailScript.revisionNote && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                  <strong>Catatan Revisi BM:</strong> {activeDetailScript.revisionNote}
-                </div>
-              )}
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className="md:col-span-5 space-y-3">
@@ -1385,10 +1371,7 @@ export default function PreProductionPanel({
 
                   {/* Checklist Take per Brand & Link Mentahan */}
                   {(() => {
-                    const isScriptApprovedForShoot =
-                      activeDetailScript.status === SCRIPT_STATUSES.APPROVED_SHOOT ||
-                      activeDetailScript.status === SCRIPT_STATUSES.DONE_TAKE;
-                    const canEditTakeAndRaw = canManageScripts && isScriptApprovedForShoot;
+                    const canEditTakeAndRaw = canManageScripts;
                     return (
                   <div className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -1396,15 +1379,15 @@ export default function PreProductionPanel({
                         <ClipboardCheck className="w-4 h-4 text-emerald-600" />
                         Keterangan Take per Brand
                       </div>
-                      {!isScriptApprovedForShoot ? (
-                        <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
-                          Menunggu ACC BM
+                      {canEditTakeAndRaw ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-800">
+                          Siap Ambil Konten
                         </span>
-                      ) : !canManageScripts ? (
+                      ) : (
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-600">
                           Hanya Lihat
                         </span>
-                      ) : null}
+                      )}
                     </div>
                     <div className="space-y-2.5">
                       {(activeDetailScript.selectedBrands || []).map((brand) => {
@@ -1505,86 +1488,39 @@ export default function PreProductionPanel({
                       `Belum ada naskah script untuk brand ${detailBrandTab}.`}
                   </div>
 
-                  {/* Panel ACC khusus Brand Manager */}
+                  {/* Panel Catatan Brand Manager (notes only) */}
                   {isBrandManager && (
                     <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2.5">
                       <div className="text-xs font-bold text-slate-800">
-                        Keputusan Brand Manager (ACC Masuk Jadwal Shoot)
+                        Catatan Brand Manager
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2">
                         <input
-                          type="date"
-                          value={approveDateDraft}
-                          onChange={(e) => setApproveDateDraft(e.target.value)}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                          type="text"
+                          value={revisionNoteDraft}
+                          onChange={(e) => setRevisionNoteDraft(e.target.value)}
+                          placeholder="Tulis catatan atau feedback untuk script writer..."
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-sky-200 bg-white text-xs"
                         />
                         <button
                           type="button"
                           disabled={isAuditor}
                           onClick={async () => {
-                            if (isAuditor) {
-                              if (typeof onAuditorLocked === "function") onAuditorLocked();
-                              return;
-                            }
-                            if (!approveDateDraft) {
-                              alert("Pilih tanggal shoot sebelum ACC.");
-                              return;
-                            }
-                            if (onApproveScript) {
-                              await onApproveScript(activeDetailScript, approveDateDraft);
+                            if (!revisionNoteDraft.trim()) return;
+                            if (onSaveScript) {
+                              await onSaveScript({
+                                existingId: activeDetailScript.docId || activeDetailScript.id,
+                                payload: { ...activeDetailScript, revisionNote: revisionNoteDraft.trim() },
+                              });
+                              setRevisionNoteDraft("");
                             }
                             setDetailScriptId(null);
                           }}
-                          title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold ${
-                            isAuditor ? "cursor-not-allowed" : "hover:bg-emerald-700 cursor-pointer"
-                          }`}
+                          className="px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold cursor-pointer"
                         >
-                          {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                          ACC & Masuk Jadwal Shoot
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isAuditor}
-                          onClick={() => {
-                            if (isAuditor) {
-                              if (typeof onAuditorLocked === "function") onAuditorLocked();
-                              return;
-                            }
-                            setShowRevisionBox((p) => !p);
-                          }}
-                          title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold ${
-                            isAuditor ? "cursor-not-allowed" : "hover:bg-rose-700 cursor-pointer"
-                          }`}
-                        >
-                          {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                          Revisi Script
+                          Simpan Catatan
                         </button>
                       </div>
-                      {showRevisionBox && (
-                        <div className="flex items-center gap-2 pt-1">
-                          <input
-                            type="text"
-                            value={revisionNoteDraft}
-                            onChange={(e) => setRevisionNoteDraft(e.target.value)}
-                            placeholder="Tulis catatan revisi untuk script writer..."
-                            className="flex-1 px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!revisionNoteDraft.trim()) return;
-                              onRequestRevisionScript &&
-                                onRequestRevisionScript(activeDetailScript, revisionNoteDraft.trim());
-                              setShowRevisionBox(false);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                          >
-                            Kirim Revisi
-                          </button>
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -1661,19 +1597,12 @@ export default function PreProductionPanel({
             match: (s) =>
               s?.status === SCRIPT_STATUSES.DRAFT || s?.status === SCRIPT_STATUSES.REVISION,
           },
-          pending_bm: {
-            badge: "Menunggu ACC BM",
-            badgeClass: "bg-amber-100 text-amber-800",
-            title: "Daftar Script Perlu ACC",
-            emptyText: "Tidak ada script yang sedang menunggu ACC Brand Manager.",
-            match: (s) => s?.status === SCRIPT_STATUSES.PENDING_BM,
-          },
-          approved_bm: {
-            badge: "Sudah ACC BM",
+          ready: {
+            badge: "Siap Produksi",
             badgeClass: "bg-sky-100 text-sky-800",
-            title: "Daftar Script Sudah ACC / Siap Shoot",
-            emptyText: "Belum ada script yang sudah di-ACC Brand Manager.",
-            match: (s) => s?.status === SCRIPT_STATUSES.APPROVED_SHOOT,
+            title: "Daftar Script Siap Produksi",
+            emptyText: "Belum ada script yang siap produksi.",
+            match: (s) => s?.status === SCRIPT_STATUSES.APPROVED_SHOOT || s?.status === SCRIPT_STATUSES.DONE_TAKE,
           },
           done_take: {
             badge: "Selesai Take",
@@ -1682,8 +1611,15 @@ export default function PreProductionPanel({
             emptyText: "Belum ada script yang berstatus Selesai Take.",
             match: (s) => s?.status === SCRIPT_STATUSES.DONE_TAKE,
           },
+          ordered: {
+            badge: "Sudah Order Editor",
+            badgeClass: "bg-amber-100 text-amber-800",
+            title: "Daftar Script Sudah Order ke Editor",
+            emptyText: "Belum ada script yang di-order ke video editor.",
+            match: (s) => s?.isOrdered === true,
+          },
         };
-        const cfg = KPI_MODAL_CFG[kpiModalKey] || KPI_MODAL_CFG.pending_bm;
+        const cfg = KPI_MODAL_CFG[kpiModalKey] || KPI_MODAL_CFG.ready;
         const modalScripts = (Array.isArray(scripts) ? scripts : []).filter(cfg.match);
         return (
           <div

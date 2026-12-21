@@ -2513,32 +2513,6 @@ function CreativeFlowApp() {
     }
   };
 
-  const handleApprovePreProdScript = async (scriptObj, shootDate) => {
-    if (isAuditor) {
-      triggerAuditorLockToast();
-      return;
-    }
-    if (!isBrandManager) return;
-    await updateScriptRecord(scriptObj, {
-      status: SCRIPT_STATUSES.APPROVED_SHOOT,
-      shootDate,
-      revisionNote: "",
-      approvedBy: currentUser?.name || currentUser?.email || "Brand Manager",
-    });
-  };
-
-  const handleRequestRevisionPreProdScript = async (scriptObj, note) => {
-    if (isAuditor) {
-      triggerAuditorLockToast();
-      return;
-    }
-    if (!isBrandManager) return;
-    await updateScriptRecord(scriptObj, {
-      status: SCRIPT_STATUSES.REVISION,
-      revisionNote: note,
-    });
-  };
-
   const handleTogglePreProdTakeBrand = async (scriptObj, brand, nextVal) => {
     if (isAuditor) {
       triggerAuditorLockToast();
@@ -2601,7 +2575,7 @@ function CreativeFlowApp() {
     }
   };
 
-  const handleSendScriptToOrder = (scriptObj, brandName) => {
+  const handleSendScriptToOrder = async (scriptObj, brandName) => {
     if (isAuditor) {
       triggerAuditorLockToast();
       return;
@@ -2634,6 +2608,29 @@ function CreativeFlowApp() {
       String(scriptObj.rawFootageByBrand?.[brandName] || scriptObj.rawFootageUrl || "").trim();
     setNewRawFootageUrl(brandRawUrl);
     setIsNewOrderOpen(true);
+
+    // Tandai skrip sebagai sudah di-order ke editor
+    const targetId = scriptObj?.docId || scriptObj?.id;
+    if (targetId) {
+      const nowMs = Date.now();
+      if (import.meta.env.DEV && currentUser?.isDevPreview) {
+        setPreProductionScripts((prev) =>
+          (Array.isArray(prev) ? prev : []).map((s) =>
+            (s.docId || s.id) === targetId
+              ? { ...s, isOrdered: true, orderedAtMs: nowMs, updatedAtMs: nowMs }
+              : s
+          )
+        );
+        return;
+      }
+      if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+        await updateDoc(doc(db, "preProductionScripts", String(targetId)), {
+          isOrdered: true,
+          orderedAtMs: nowMs,
+          updatedAtMs: nowMs,
+        });
+      }
+    }
   };
 
   const handleSaveOrderMetrics = async (orderObj, metricsPayload) => {
@@ -3106,10 +3103,10 @@ function CreativeFlowApp() {
         const st = String(o?.status || "").trim();
         return st === ORDER_STATUSES.BM_CURATION || st === "Review";
       }).length;
-      const pendingBmCount = isBrandManager
-        ? scriptsList.filter((s) => s?.status === SCRIPT_STATUSES.PENDING_BM).length
+      const readyTakeCount = isBrandManager
+        ? scriptsList.filter((s) => s?.status === SCRIPT_STATUSES.APPROVED_SHOOT).length
         : 0;
-      return curateCount + pendingBmCount;
+      return curateCount + readyTakeCount;
     }
     if (roleKey === WORKFLOW_ROLES.PUBLISHER) {
       return ordersList.filter((o) => isOrderReadyToPostStatus(o)).length;
@@ -3195,8 +3192,8 @@ function CreativeFlowApp() {
       header = "ORDER / REVISI EDITOR";
       title = "Order Video Baru";
     } else if (isBrandManager || roleKey === WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER) {
-      header = "MENUNGGU REVIEW / ACC BM";
-      title = "Perlu Review / ACC BM";
+      header = "REVIEW & FEEDBACK BM";
+      title = "Perlu Review / Feedback";
     } else if (roleKey === WORKFLOW_ROLES.PUBLISHER) {
       header = "VIDEO SIAP DIPOSTING";
       title = "Video Siap Posting";
@@ -5144,7 +5141,6 @@ function CreativeFlowApp() {
 
               {(() => {
                 const scriptsList = Array.isArray(preProductionScripts) ? preProductionScripts : [];
-                const pendingBmCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.PENDING_BM).length;
                 const readyTakeCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length;
                 const revisionCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.REVISION).length;
                 const isProdRole = normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION;
@@ -5156,9 +5152,9 @@ function CreativeFlowApp() {
                     className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "preproduction" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
                   >
                     <span>Pra-Produksi</span>
-                    {isBrandManager && pendingBmCount > 0 && (
-                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
-                        {pendingBmCount} Menunggu ACC
+                    {isBrandManager && readyTakeCount > 0 && (
+                      <span className="absolute -top-2 -right-1 px-1.5 py-0.5 rounded-full bg-sky-500 text-white text-[9px] font-extrabold shadow-xs border border-white whitespace-nowrap leading-none">
+                        {readyTakeCount} Siap Produksi
                       </span>
                     )}
                     {!isBrandManager && isProdRole && (revisionCount > 0 || readyTakeCount > 0) && (
@@ -5317,8 +5313,8 @@ function CreativeFlowApp() {
           let scriptBadge = 0;
           let scriptBadgeBg = "bg-amber-400 text-slate-950";
           if (isBrandManager) {
-            scriptBadge = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.PENDING_BM).length;
-            scriptBadgeBg = "bg-amber-400 text-slate-950";
+            scriptBadge = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length;
+            scriptBadgeBg = "bg-sky-500 text-white";
           } else if (isProdRole) {
             const rev = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.REVISION).length;
             const take = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length;
@@ -5538,8 +5534,6 @@ function CreativeFlowApp() {
                   normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION
                 }
                 onSaveScript={handleSavePreProdScript}
-                onApproveScript={handleApprovePreProdScript}
-                onRequestRevisionScript={handleRequestRevisionPreProdScript}
                 onToggleTakeBrand={handleTogglePreProdTakeBrand}
                 onUpdateRawFootage={handleUpdatePreProdRawFootage}
                 onDeleteScript={handleDeletePreProdScript}
