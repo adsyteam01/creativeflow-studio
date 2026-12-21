@@ -1786,7 +1786,7 @@ function CreativeFlowApp() {
   const [ftVideoUrl, setFtVideoUrl] = useState("");
   const [ftPostingDate, setFtPostingDate] = useState("");
   const [ftYellowBasket, setFtYellowBasket] = useState("dengan_keranjang");
-  const [ftPriority, setFtPriority] = useState("Normal");
+  const [ftContentType, setFtContentType] = useState("");
   const [ftAccBm, setFtAccBm] = useState(false);
   const [ftIsTiktokDropdownOpen, setFtIsTiktokDropdownOpen] = useState(false);
   const [showProductivityPanel, setShowProductivityPanel] = useState(false);
@@ -4502,7 +4502,7 @@ function CreativeFlowApp() {
     const cleanBrief = String(typeof ftBrief !== "undefined" ? ftBrief : "").trim();
     const cleanVideoUrl = String(typeof ftVideoUrl !== "undefined" ? ftVideoUrl : "").trim();
     const cleanPostingDate = String(typeof ftPostingDate !== "undefined" ? ftPostingDate : "").trim();
-    const cleanPriority = String(typeof ftPriority !== "undefined" && ftPriority ? ftPriority : "Normal").trim();
+    const cleanContentType = String(typeof ftContentType !== "undefined" ? ftContentType : "").trim();
     const cleanYellowBasket = String(typeof ftYellowBasket !== "undefined" ? ftYellowBasket : "dengan_keranjang").trim();
 
     if (!cleanBrand || !cleanTitle) {
@@ -4537,7 +4537,7 @@ function CreativeFlowApp() {
       videoUrl: cleanVideoUrl,
       referenceUrl: cleanReferenceUrl,
       postingDate: cleanPostingDate,
-      priority: cleanPriority,
+      contentType: cleanContentType,
       assignedEditor: "",
       status: initialStatus,
       isPosted: false,
@@ -4572,7 +4572,7 @@ function CreativeFlowApp() {
       setFtBrief("");
       setFtVideoUrl("");
       setFtPostingDate("");
-      setFtPriority("Normal");
+      setFtContentType("");
       setFtYellowBasket("dengan_keranjang");
       setFtAccBm(false);
       setIsFashtrackOpen(false);
@@ -5894,7 +5894,7 @@ function CreativeFlowApp() {
                             setFtVideoUrl("");
                             setFtPostingDate("");
                             setFtYellowBasket("dengan_keranjang");
-                            setFtPriority("Normal");
+                            setFtContentType("");
                             setFtAccBm(false);
                             setIsFashtrackOpen(true);
                           }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-emerald-700 cursor-pointer"}`}>
@@ -8980,29 +8980,6 @@ function CreativeFlowApp() {
                               <option value="TikTok">TikTok</option>
                             </select>
                           </div>
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">Prioritas</label>
-                            <select value={ftPriority} onChange={(e) => setFtPriority(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
-                              <option value="Normal">Normal</option>
-                              <option value="Tinggi">Tinggi</option>
-                            </select>
-                          </div>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Judul Konten</label>
-                          <input type="text" required value={ftTitle} onChange={(e) => setFtTitle(e.target.value)} placeholder="Contoh: Hook 3 Detik Promo Spesial" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Referensi (Opsional)</label>
-                          <input type="url" value={ftReferenceUrl} onChange={(e) => setFtReferenceUrl(e.target.value)} placeholder="https://..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Brief &amp; Catatan Visual</label>
-                          <textarea rows={3} value={ftBrief} onChange={(e) => setFtBrief(e.target.value)} placeholder="Tulis hook, pacing, caption, atau referensi gaya edit..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Video <span className="text-rose-600">*</span></label>
-                          <input type="url" required value={ftVideoUrl} onChange={(e) => setFtVideoUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                         </div>
                         <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
@@ -9034,6 +9011,32 @@ function CreativeFlowApp() {
                               Video tanpa Keranjang Kuning
                             </button>
                           </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Konten</label>
+                          <select value={ftContentType} onChange={(e) => setFtContentType(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                            <option value="">Pilih jenis konten</option>
+                            <option value="Promo">Promo</option>
+                            <option value="Edukasi">Edukasi</option>
+                            <option value="Entertain">Entertain</option>
+                            <option value="Lainnya">Lainnya</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Judul Konten</label>
+                          <input type="text" required value={ftTitle} onChange={(e) => setFtTitle(e.target.value)} placeholder="Contoh: Hook 3 Detik Promo Spesial" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Referensi (Opsional)</label>
+                          <input type="url" value={ftReferenceUrl} onChange={(e) => setFtReferenceUrl(e.target.value)} placeholder="https://..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Brief &amp; Catatan Visual</label>
+                          <textarea rows={3} value={ftBrief} onChange={(e) => setFtBrief(e.target.value)} placeholder="Tulis hook, pacing, caption, atau referensi gaya edit..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Video <span className="text-rose-600">*</span></label>
+                          <input type="url" required value={ftVideoUrl} onChange={(e) => setFtVideoUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Posting (DD/MM/YYYY)</label>
