@@ -174,6 +174,7 @@ function InstallGuideGraphic({ platformId }) {
 export default function AppDownloadPromoModal() {
   const [open, setOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [downloadedId, setDownloadedId] = useState(null);
 
   useEffect(() => {
     if (isRunningInNativeApp()) return;
@@ -194,7 +195,8 @@ export default function AppDownloadPromoModal() {
   const activePlatform = PLATFORMS.find((p) => p.id === selectedId) || null;
 
   const handleDownloadClick = (platform) => {
-    setSelectedId((curr) => (curr === platform.id ? curr : platform.id));
+    setSelectedId(platform.id);
+    setDownloadedId(platform.id);
     window.open(platform.url, "_blank", "noopener,noreferrer");
   };
 
@@ -295,7 +297,7 @@ export default function AppDownloadPromoModal() {
         {/* Expandable Install Guide */}
         {activePlatform && (
           <div className={`relative rounded-2xl border bg-gradient-to-br p-4 space-y-3 shadow-xs ${activePlatform.badgeColor}`}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                 <Download className="w-4 h-4 text-sky-600" />
                 <span>Cara Install {activePlatform.title}</span>
@@ -307,6 +309,27 @@ export default function AppDownloadPromoModal() {
               >
                 Tutup <ChevronUp className="w-3.5 h-3.5" />
               </button>
+            </div>
+
+            {/* Platform preview switcher tabs */}
+            <div className="flex items-center gap-1.5">
+              {PLATFORMS.map((p) => {
+                const activeTab = p.id === activePlatform.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedId(p.id)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                      activeTab
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80"
+                    }`}
+                  >
+                    {p.id === "android" ? "Android" : p.id === "mac" ? "macOS" : "Windows"}
+                  </button>
+                );
+              })}
             </div>
 
             <InstallGuideGraphic platformId={activePlatform.id} />
@@ -323,16 +346,23 @@ export default function AppDownloadPromoModal() {
             </ol>
 
             <div className="pt-1.5 border-t border-slate-200/70 flex items-center justify-between gap-2 text-[11px]">
-              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Download dimulai otomatis
-              </span>
+              {downloadedId === activePlatform.id ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Download dimulai otomatis
+                </span>
+              ) : (
+                <span className="text-slate-500 font-medium">
+                  Pratinjau panduan instalasi
+                </span>
+              )}
               <a
                 href={activePlatform.url}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => setDownloadedId(activePlatform.id)}
                 className="underline text-sky-700 hover:text-sky-900 font-bold"
               >
-                Download ulang
+                {downloadedId === activePlatform.id ? "Download ulang" : `Download ${activePlatform.title}`}
               </a>
             </div>
           </div>
