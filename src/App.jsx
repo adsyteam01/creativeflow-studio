@@ -1776,6 +1776,18 @@ function CreativeFlowApp() {
     rawFootageUrl: "",
   });
   const [showContentHistory, setShowContentHistory] = useState(false);
+
+  // Fashtrack Konten state (Team Produksi submih video hasil langsung ke BM)
+  const [isFashtrackOpen, setIsFashtrackOpen] = useState(false);
+  const [ftBrand, setFtBrand] = useState("");
+  const [ftTitle, setFtTitle] = useState("");
+  const [ftReferenceUrl, setFtReferenceUrl] = useState("");
+  const [ftBrief, setFtBrief] = useState("");
+  const [ftRawFootageUrl, setFtRawFootageUrl] = useState("");
+  const [ftDeadline, setFtDeadline] = useState("");
+  const [ftPriority, setFtPriority] = useState("Normal");
+  const [ftAccBm, setFtAccBm] = useState(false);
+  const [ftIsTiktokDropdownOpen, setFtIsTiktokDropdownOpen] = useState(false);
   const [showProductivityPanel, setShowProductivityPanel] = useState(false);
   const [productivityRange, setProductivityRange] = useState("30d");
   const [productivityRoleFilter, setProductivityRoleFilter] = useState("Semua");
@@ -4467,7 +4479,107 @@ function CreativeFlowApp() {
     }
   };
 
+  const handleCreateFashtrackOrder = async (e) => {
+    if (isAuditor) {
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
+      triggerAuditorLockToast();
+      return;
+    }
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+    if (typeof window !== "undefined") {
+      if (window.__cfCreatingOrder) return;
+      window.__cfCreatingOrder = true;
+    }
+    const releaseOrderLock = () => {
+      if (typeof window !== "undefined") window.__cfCreatingOrder = false;
+    };
 
+    const cleanBrand = String(typeof ftBrand !== "undefined" ? ftBrand : "").trim();
+    const cleanTitle = String(typeof ftTitle !== "undefined" ? ftTitle : "").trim();
+    const cleanReferenceUrl = String(typeof ftReferenceUrl !== "undefined" ? ftReferenceUrl : "").trim();
+    const cleanBrief = String(typeof ftBrief !== "undefined" ? ftBrief : "").trim();
+    const cleanRawFootageUrl = String(typeof ftRawFootageUrl !== "undefined" ? ftRawFootageUrl : "").trim();
+    const cleanDeadline = String(typeof ftDeadline !== "undefined" ? ftDeadline : "").trim();
+    const cleanPriority = String(typeof ftPriority !== "undefined" && ftPriority ? ftPriority : "Normal").trim();
+
+    if (!cleanBrand || !cleanTitle) {
+      alert("Isi akun TikTok/brand dan judul konten terlebih dahulu.");
+      releaseOrderLock();
+      return;
+    }
+
+    // Jika "acc BM" dicentang, lewati kurasi BM dan langsung Siap Posting.
+    // Jika tidak, harus melewati kurasi BM dulu (status Kurasi BM).
+    const initialStatus = ftAccBm ? ORDER_STATUSES.READY_TO_POST : ORDER_STATUSES.BM_CURATION;
+
+    const baseOrderId = `FT-${Date.now()}`;
+    const itemOrder = {
+      id: baseOrderId,
+      batchId: "",
+      batchGroupId: "",
+      batchIndex: 1,
+      batchTotal: 1,
+      title: cleanTitle,
+      baseTitle: cleanTitle,
+      brand: cleanBrand,
+      brandCategory: cleanBrand,
+      contentCategory: "",
+      accountName: cleanBrand,
+      platform: "TikTok",
+      contentType: "",
+      type: "",
+      yellowBasketType: "",
+      hasYellowBasket: false,
+      brief: cleanBrief,
+      rawFootageUrl: cleanRawFootageUrl,
+      referenceUrl: cleanReferenceUrl,
+      deadline: cleanDeadline,
+      priority: cleanPriority,
+      assignedEditor: "",
+      status: initialStatus,
+      isPosted: false,
+      requestedByUid: currentUser?.uid || currentUser?.id || "",
+      requestedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
+      requestedBy: currentUser?.name || currentUser?.email || "Team Produksi",
+      requestedByRole: currentUser?.role || WORKFLOW_ROLES.PRODUCTION,
+      isFashtrack: true,
+      fashtrackAccBm: Boolean(ftAccBm),
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
+        const docRef = await addDoc(collection(db, "orders"), itemOrder);
+        itemOrder.docId = docRef.id;
+        if (import.meta.env.DEV) console.info("[CF_FASTTRACK_SAVED] tersimpan ke Firestore orders:", docRef.id, itemOrder.id);
+      }
+
+      await dispatchWorkflowWaNotifications({
+        eventType: "order_created",
+        order: itemOrder,
+        teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
+        actor: typeof currentUser !== "undefined" ? currentUser : {},
+        note: cleanBrief || "",
+        sendFn: sendWorkflowWaViaApi,
+      });
+
+      setFtBrand("");
+      setFtTitle("");
+      setFtReferenceUrl("");
+      setFtBrief("");
+      setFtRawFootageUrl("");
+      setFtDeadline("");
+      setFtPriority("Normal");
+      setFtAccBm(false);
+      setIsFashtrackOpen(false);
+    } catch (err) {
+      console.error("[CF_FASTTRACK_ERR] Gagal simpan Fashtrack Konten:", { code: err?.code, message: err?.message, err });
+      alert(err?.message || "Gagal menyimpan Fashtrack Konten.");
+    } finally {
+      releaseOrderLock();
+    }
+  };
 
   const handleOrderStatusTransition = async (orderObj, nextStatus, extraFields = {}) => {
     if (!orderObj || !nextStatus) return;
@@ -5764,6 +5876,25 @@ function CreativeFlowApp() {
                             if (typeof setIsNewOrderOpen === "function") setIsNewOrderOpen(true);
                           }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-sky-700 cursor-pointer"}`}>
                             {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-4 h-4" />}Buat Order Video
+                          </button>
+                        )}
+                        {(normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION || isAuditor) && (
+                          <button type="button" disabled={isAuditor} onClick={() => {
+                            if (isAuditor) {
+                              triggerAuditorLockToast();
+                              return;
+                            }
+                            setFtBrand("");
+                            setFtTitle("");
+                            setFtReferenceUrl("");
+                            setFtBrief("");
+                            setFtRawFootageUrl("");
+                            setFtDeadline("");
+                            setFtPriority("Normal");
+                            setFtAccBm(false);
+                            setIsFashtrackOpen(true);
+                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-emerald-700 cursor-pointer"}`}>
+                            {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Play className="w-4 h-4" />}Fashtrack Konten
                           </button>
                         )}
                       </div>
@@ -8746,7 +8877,166 @@ function CreativeFlowApp() {
                     </div>
                   </div>
                 )}
-          
+
+                {isFashtrackOpen && (
+                  <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full p-6 shadow-xl space-y-4" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(229, 245, 233, 0.38) 100%)" }}>
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-base text-slate-900 flex items-center gap-2"><Play className="w-4 h-4 text-emerald-600 shrink-0" /> Fashtrack Konten</h3>
+                        <button type="button" onClick={() => setIsFashtrackOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                      </div>
+                      <form onSubmit={(e) => { if (typeof handleCreateFashtrackOrder === "function") return handleCreateFashtrackOrder(e); e.preventDefault(); }} className="space-y-3.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="relative">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Akun Tiktok / Brand</label>
+                            <div className="relative">
+                              <div className="relative flex items-center">
+                                <input
+                                  type="text"
+                                  required
+                                  value={ftBrand}
+                                  onClick={() => setFtIsTiktokDropdownOpen(true)}
+                                  onFocus={() => setFtIsTiktokDropdownOpen(true)}
+                                  onBlur={() => setTimeout(() => setFtIsTiktokDropdownOpen(false), 160)}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setFtBrand(val);
+                                    setFtIsTiktokDropdownOpen(true);
+                                    const found = (Array.isArray(tiktokAccounts) ? tiktokAccounts : []).find(
+                                      (acc) =>
+                                        String(acc?.accountName || "").toLowerCase() === val.trim().toLowerCase() ||
+                                        String(acc?.brandName || "").toLowerCase() === val.trim().toLowerCase()
+                                    );
+                                    if (found) {
+                                      const cleanTypes = sanitizeContentTypes(found.contentTypes);
+                                    }
+                                  }}
+                                  placeholder="Pilih atau ketik @akun / brand..."
+                                  autoComplete="off"
+                                  className="w-full px-3 py-2 pr-14 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white"
+                                />
+                                {ftBrand && (
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setFtBrand("");
+                                      setFtIsTiktokDropdownOpen(true);
+                                    }}
+                                    title="Reset & tampilkan semua akun"
+                                    className="absolute right-2 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {ftIsTiktokDropdownOpen && (
+                              <div className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg py-1 transition-all duration-150">
+                                {(Array.isArray(tiktokAccounts) ? tiktokAccounts : [])
+                                  .filter((acc) => {
+                                    const q = (ftBrand || "").trim().toLowerCase();
+                                    if (!q) return true;
+                                    const bName = String(acc?.brandName || "").toLowerCase();
+                                    const aName = String(acc?.accountName || "").toLowerCase();
+                                    const isExactSelected = bName === q || aName === q;
+                                    if (isExactSelected) return true;
+                                    return bName.includes(q) || aName.includes(q);
+                                  })
+                                  .map((acc) => (
+                                    <button
+                                      key={acc.id}
+                                      type="button"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        setFtBrand(acc.accountName);
+                                        setFtIsTiktokDropdownOpen(false);
+                                      }}
+                                      className="w-full text-left px-3.5 py-2 hover:bg-sky-50/80 transition flex flex-col cursor-pointer border-b border-slate-50 last:border-b-0"
+                                    >
+                                      <span className="text-xs font-bold text-slate-900 leading-tight">
+                                        {acc.brandName}
+                                      </span>
+                                      <span className="text-[11px] font-medium text-sky-700 leading-tight mt-0.5">
+                                        {acc.accountName}
+                                      </span>
+                                    </button>
+                                  ))}
+                                {(tiktokAccounts?.length ?? 0) === 0 && (
+                                  <div className="px-3.5 py-2.5 text-xs text-slate-500">
+                                    Belum ada akun TikTok. Klik "+ Tambah Akun TikTok".
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Platform</label>
+                            <select value="TikTok" onChange={() => {}} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 text-slate-800">
+                              <option value="TikTok">TikTok</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Prioritas</label>
+                            <select value={ftPriority} onChange={(e) => setFtPriority(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                              <option value="Normal">Normal</option>
+                              <option value="Tinggi">Tinggi</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Judul Konten</label>
+                          <input type="text" required value={ftTitle} onChange={(e) => setFtTitle(e.target.value)} placeholder="Contoh: Hook 3 Detik Promo Spesial" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Referensi (Opsional)</label>
+                          <input type="url" value={ftReferenceUrl} onChange={(e) => setFtReferenceUrl(e.target.value)} placeholder="https://..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Brief &amp; Catatan Visual</label>
+                          <textarea rows={3} value={ftBrief} onChange={(e) => setFtBrief(e.target.value)} placeholder="Tulis hook, pacing, caption, atau referensi gaya edit..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link RAW Footage <span className="text-rose-600">*</span></label>
+                          <input type="url" required value={ftRawFootageUrl} onChange={(e) => setFtRawFootageUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Deadline (DD/MM/YYYY)</label>
+                          <input type="date" value={ftDeadline} onChange={(e) => setFtDeadline(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          {ftDeadline && (
+                            <p className="mt-1 text-[11px] font-medium text-slate-500">
+                              Format tanggal: <span className="font-bold text-slate-700">{(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ftDeadline).trim()); return m ? `${m[3]}/${m[2]}/${m[1]}` : ftDeadline; })()}</span>
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Acc BM checkbox — checked => langsung Siap Posting, unchecked => Kurasi BM */}
+                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 space-y-1.5">
+                          <div className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={ftAccBm}
+                              onChange={(e) => setFtAccBm(e.target.checked)}
+                              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                            />
+                            <span className="text-sm font-semibold text-slate-700">
+                              Acc BM sudah disetujui (centang jika BM telah approve)
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500">
+                            {ftAccBm ? "Langsung jadi Siap Posting (bypass kurasi BM)" : "Akan melewati kurasi BM terlebih dahulu"}
+                          </p>
+                        </div>
+
+                        <div className="pt-2 flex justify-end gap-2">
+                          <button type="button" onClick={() => setIsFashtrackOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+                          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm">Kirim ke BM</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                )}
+
                 {selectedOrder && (() => {
                   const selYbRaw = String(selectedOrder?.yellowBasketType || "").trim().toLowerCase();
                   const selBasketState =
