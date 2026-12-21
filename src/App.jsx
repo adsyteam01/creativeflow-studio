@@ -9014,12 +9014,18 @@ function CreativeFlowApp() {
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Konten</label>
-                          <select value={ftContentType} onChange={(e) => setFtContentType(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
-                            <option value="">Pilih jenis konten</option>
-                            <option value="Promo">Promo</option>
-                            <option value="Edukasi">Edukasi</option>
-                            <option value="Entertain">Entertain</option>
-                            <option value="Lainnya">Lainnya</option>
+                          <select
+                            value={orderModalContentTypes.includes(ftContentType) ? ftContentType : ""}
+                            onChange={(e) => setFtContentType(e.target.value)}
+                            disabled={orderModalContentTypes.length === 0}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+                          >
+                            <option value="">{orderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
+                            {orderModalContentTypes.map((ct, idx) => (
+                              <option key={String(ct) + "_" + idx} value={ct}>
+                                {ct}
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <div>
