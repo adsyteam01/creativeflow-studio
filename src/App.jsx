@@ -1783,8 +1783,9 @@ function CreativeFlowApp() {
   const [ftTitle, setFtTitle] = useState("");
   const [ftReferenceUrl, setFtReferenceUrl] = useState("");
   const [ftBrief, setFtBrief] = useState("");
-  const [ftRawFootageUrl, setFtRawFootageUrl] = useState("");
-  const [ftDeadline, setFtDeadline] = useState("");
+  const [ftVideoUrl, setFtVideoUrl] = useState("");
+  const [ftPostingDate, setFtPostingDate] = useState("");
+  const [ftYellowBasket, setFtYellowBasket] = useState("dengan_keranjang");
   const [ftPriority, setFtPriority] = useState("Normal");
   const [ftAccBm, setFtAccBm] = useState(false);
   const [ftIsTiktokDropdownOpen, setFtIsTiktokDropdownOpen] = useState(false);
@@ -4499,9 +4500,10 @@ function CreativeFlowApp() {
     const cleanTitle = String(typeof ftTitle !== "undefined" ? ftTitle : "").trim();
     const cleanReferenceUrl = String(typeof ftReferenceUrl !== "undefined" ? ftReferenceUrl : "").trim();
     const cleanBrief = String(typeof ftBrief !== "undefined" ? ftBrief : "").trim();
-    const cleanRawFootageUrl = String(typeof ftRawFootageUrl !== "undefined" ? ftRawFootageUrl : "").trim();
-    const cleanDeadline = String(typeof ftDeadline !== "undefined" ? ftDeadline : "").trim();
+    const cleanVideoUrl = String(typeof ftVideoUrl !== "undefined" ? ftVideoUrl : "").trim();
+    const cleanPostingDate = String(typeof ftPostingDate !== "undefined" ? ftPostingDate : "").trim();
     const cleanPriority = String(typeof ftPriority !== "undefined" && ftPriority ? ftPriority : "Normal").trim();
+    const cleanYellowBasket = String(typeof ftYellowBasket !== "undefined" ? ftYellowBasket : "dengan_keranjang").trim();
 
     if (!cleanBrand || !cleanTitle) {
       alert("Isi akun TikTok/brand dan judul konten terlebih dahulu.");
@@ -4529,12 +4531,12 @@ function CreativeFlowApp() {
       platform: "TikTok",
       contentType: "",
       type: "",
-      yellowBasketType: "",
-      hasYellowBasket: false,
+      yellowBasketType: cleanYellowBasket,
+      hasYellowBasket: cleanYellowBasket === "dengan_keranjang",
       brief: cleanBrief,
-      rawFootageUrl: cleanRawFootageUrl,
+      videoUrl: cleanVideoUrl,
       referenceUrl: cleanReferenceUrl,
-      deadline: cleanDeadline,
+      postingDate: cleanPostingDate,
       priority: cleanPriority,
       assignedEditor: "",
       status: initialStatus,
@@ -4568,9 +4570,10 @@ function CreativeFlowApp() {
       setFtTitle("");
       setFtReferenceUrl("");
       setFtBrief("");
-      setFtRawFootageUrl("");
-      setFtDeadline("");
+      setFtVideoUrl("");
+      setFtPostingDate("");
       setFtPriority("Normal");
+      setFtYellowBasket("dengan_keranjang");
       setFtAccBm(false);
       setIsFashtrackOpen(false);
     } catch (err) {
@@ -5888,8 +5891,9 @@ function CreativeFlowApp() {
                             setFtTitle("");
                             setFtReferenceUrl("");
                             setFtBrief("");
-                            setFtRawFootageUrl("");
-                            setFtDeadline("");
+                            setFtVideoUrl("");
+                            setFtPostingDate("");
+                            setFtYellowBasket("dengan_keranjang");
                             setFtPriority("Normal");
                             setFtAccBm(false);
                             setIsFashtrackOpen(true);
@@ -8997,15 +9001,46 @@ function CreativeFlowApp() {
                           <textarea rows={3} value={ftBrief} onChange={(e) => setFtBrief(e.target.value)} placeholder="Tulis hook, pacing, caption, atau referensi gaya edit..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link RAW Footage <span className="text-rose-600">*</span></label>
-                          <input type="url" required value={ftRawFootageUrl} onChange={(e) => setFtRawFootageUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Video <span className="text-rose-600">*</span></label>
+                          <input type="url" required value={ftVideoUrl} onChange={(e) => setFtVideoUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                        </div>
+                        <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-700">Opsi Keranjang Kuning</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setFtYellowBasket("dengan_keranjang")}
+                              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                                ftYellowBasket === "dengan_keranjang"
+                                  ? "bg-amber-50 border-amber-400 text-amber-900 shadow-2xs"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${ftYellowBasket === "dengan_keranjang" ? "bg-amber-500" : "bg-slate-300"}`} />
+                              Video dengan Keranjang Kuning
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFtYellowBasket("tanpa_keranjang")}
+                              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                                ftYellowBasket === "tanpa_keranjang"
+                                  ? "bg-slate-900 border-slate-900 text-white shadow-2xs"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${ftYellowBasket === "tanpa_keranjang" ? "bg-sky-400" : "bg-slate-300"}`} />
+                              Video tanpa Keranjang Kuning
+                            </button>
+                          </div>
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Deadline (DD/MM/YYYY)</label>
-                          <input type="date" value={ftDeadline} onChange={(e) => setFtDeadline(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                          {ftDeadline && (
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Posting (DD/MM/YYYY)</label>
+                          <input type="date" value={ftPostingDate} onChange={(e) => setFtPostingDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          {ftPostingDate && (
                             <p className="mt-1 text-[11px] font-medium text-slate-500">
-                              Format tanggal: <span className="font-bold text-slate-700">{(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ftDeadline).trim()); return m ? `${m[3]}/${m[2]}/${m[1]}` : ftDeadline; })()}</span>
+                              Format tanggal: <span className="font-bold text-slate-700">{(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ftPostingDate).trim()); return m ? `${m[3]}/${m[2]}/${m[1]}` : ftPostingDate; })()}</span>
                             </p>
                           )}
                         </div>
