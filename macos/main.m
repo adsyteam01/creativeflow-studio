@@ -24,7 +24,8 @@ static const NSInteger kMacAppVersionCode = 1;
                           completionHandler:^(BOOL granted, NSError * _Nullable error) {}];
 
     WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
-    config.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+    // Gunakan identifier unik agar data persistensi (cookie/session) selalu tersimpan di lokasi yang sama
+    config.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:[[NSUUID alloc] initWithUUIDString:@"31481b0a-7067-4632-a9a7-961858882012"]];
     config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
     config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
     [config.userContentController addScriptMessageHandler:self name:@"dockBadge"];
