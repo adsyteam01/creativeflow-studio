@@ -3609,7 +3609,7 @@ function CreativeFlowApp() {
       if (active) {
         setAuthLoading(false);
       }
-    }, 4000);
+    }, 2000);
 
     let unsubscribe = () => {};
     try {
