@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings, Lock, Zap } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
@@ -5864,7 +5865,10 @@ function CreativeFlowApp() {
                     {(canCreateTiktokAccount(currentUser?.role) || canCreateOrder(currentUser?.role) || isAuditor) && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {(canCreateTiktokAccount(currentUser?.role) || isAuditor) && (
-                          <button
+                          <motion.button
+                            whileHover={isAuditor ? {} : { scale: 1.02 }}
+                            whileTap={isAuditor ? {} : { scale: 0.96 }}
+                            transition={{ type: "spring", stiffness: 400, damping: 17 }}
                             type="button"
                             disabled={isAuditor}
                             onClick={() => {
@@ -5881,10 +5885,10 @@ function CreativeFlowApp() {
                           >
                             {isAuditor && <Lock className="w-3 h-3 shrink-0" />}
                             + Tambah Akun TikTok
-                          </button>
+                          </motion.button>
                         )}
                         {(canCreateOrder(currentUser?.role) || isAuditor) && (
-                          <button type="button" disabled={isAuditor} onClick={() => {
+                          <motion.button whileHover={isAuditor ? {} : { scale: 1.02 }} whileTap={isAuditor ? {} : { scale: 0.96 }} transition={{ type: "spring", stiffness: 400, damping: 17 }} type="button" disabled={isAuditor} onClick={() => {
                             if (isAuditor) {
                               triggerAuditorLockToast();
                               return;
@@ -5901,10 +5905,10 @@ function CreativeFlowApp() {
                             if (typeof setIsNewOrderOpen === "function") setIsNewOrderOpen(true);
                           }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-sky-700 cursor-pointer"}`}>
                             {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-4 h-4" />}Buat Order Video
-                          </button>
+                          </motion.button>
                         )}
                         {(normalizeWorkflowRole(currentUser?.role) === WORKFLOW_ROLES.PRODUCTION || isAuditor) && (
-                          <button type="button" disabled={isAuditor} onClick={() => {
+                          <motion.button whileHover={isAuditor ? {} : { scale: 1.02 }} whileTap={isAuditor ? {} : { scale: 0.96 }} transition={{ type: "spring", stiffness: 400, damping: 17 }} type="button" disabled={isAuditor} onClick={() => {
                             if (isAuditor) {
                               triggerAuditorLockToast();
                               return;
@@ -5917,11 +5921,10 @@ function CreativeFlowApp() {
                             setFtPostingDate("");
                             setFtYellowBasket("dengan_keranjang");
                             setFtContentType("");
-                            setFtAccBm(false);
-                            setIsFashtrackOpen(true);
-                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-red-700 cursor-pointer"}`}>
+                          }}
+                          title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-red-700 cursor-pointer"}`}>
                             {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Zap className="w-4 h-4 fill-white" />}fashtrack Video
-                          </button>
+                          </motion.button>
                         )}
                       </div>
                     )}
@@ -6837,94 +6840,110 @@ function CreativeFlowApp() {
                             );
                           })()}
           
-                          {publisherAccountPopup && (
-                            <div
-                              onClick={() => setPublisherAccountPopup(null)}
-                              className="fixed inset-0 z-50 bg-slate-900/50 flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
-                            >
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shrink-0 lg:max-h-[85vh] lg:flex lg:flex-col lg:overflow-hidden shadow-xl"
+                          <AnimatePresence mode="wait">
+                            {publisherAccountPopup && (
+                              <motion.div
+                                key="publisher-account-popup-overlay"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.2, ease: "easeOut" }}
+                                onClick={() => setPublisherAccountPopup(null)}
+                                className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
                               >
-                                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-                                  <div>
-                                    <h3 className="text-base font-bold text-slate-900">
-                                      {publisherAccountPopup.accountName || publisherAccountPopup.brandName || "Akun TikTok"}
-                                    </h3>
-                                    <p className="text-xs text-slate-500">
-                                      Daftar konten siap posting ({popupAccountReadyList.length} video siap posting)
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => setPublisherAccountPopup(null)}
-                                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
-                                </div>
-          
-                                <div className="p-5 lg:overflow-y-auto space-y-3 lg:flex-1">
-                                  {popupAccountReadyList.length === 0 ? (
-                                    <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-                                      0 video siap posting pada akun ini.
+                                <motion.div
+                                  key="publisher-account-popup-content"
+                                  initial={{ scale: 0.96, opacity: 0, y: 15 }}
+                                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                                  exit={{ scale: 0.96, opacity: 0, y: 15 }}
+                                  transition={{ type: "spring", damping: 20, stiffness: 300, duration: 0.25 }}
+                                  style={{ originY: 0 }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shrink-0 lg:max-h-[85vh] lg:flex lg:flex-col lg:overflow-hidden shadow-xl"
+                                >
+                                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                                    <div>
+                                      <h3 className="text-base font-bold text-slate-900">
+                                        {publisherAccountPopup.accountName || publisherAccountPopup.brandName || "Akun TikTok"}
+                                      </h3>
+                                      <p className="text-xs text-slate-500">
+                                        Daftar konten siap posting ({popupAccountReadyList.length} video siap posting)
+                                      </p>
                                     </div>
-                                  ) : (
-                                    popupAccountReadyList.map((ord) => {
-                                      const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
-                                      const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
-                                      return (
-                                      <div
-                                        key={ord.docId || ord.id}
-                                        className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                                          hasYb
-                                            ? "bg-amber-50/75 border-amber-300/90"
-                                            : "border-slate-200"
-                                        }`}
-                                      >
-                                        <div className="space-y-0.5 min-w-0">
-                                          <div className="flex items-center gap-1.5 flex-wrap">
-                                            <div className="text-[11px] font-bold text-emerald-700">
-                                              {ord.id || "-"} • {ord.brand || "-"}
-                                            </div>
-                                            {hasYb && (
-                                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
-                                                Keranjang Kuning
-                                              </span>
-                                            )}
-                                          </div>
-                                          <div className="text-sm font-bold text-slate-900 truncate">
-                                            {ord.title || "Tanpa Judul"}
-                                          </div>
-                                          <div className="text-xs text-slate-500 truncate">
-                                            {ord.platform || "TikTok"} • {ord.contentType || "-"}
-                                          </div>
-                                        </div>
-          
-                                        <div className="flex items-center gap-2 shrink-0">
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setPublisherAccountPopup(null);
-                                              if (typeof setSelectedOrderId === "function") {
-                                                setOrderNavList(Array.isArray(popupAccountReadyList) ? popupAccountReadyList : []);
-                                                setSelectedOrderId(ord.docId || ord.id);
-                                              }
-                                            }}
-                                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                                          >
-                                            Detail
-                                          </button>
-          
-                                        </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPublisherAccountPopup(null)}
+                                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </div>
+            
+                                  <div className="p-5 lg:overflow-y-auto space-y-3 lg:flex-1">
+                                    {popupAccountReadyList.length === 0 ? (
+                                      <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
+                                        0 video siap posting pada akun ini.
                                       </div>
-                                      );
-                                    })
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          )}
+                                    ) : (
+                                      popupAccountReadyList.map((ord, idx) => {
+                                        const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                                        const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
+                                        return (
+                                        <motion.div
+                                          key={ord.docId || ord.id}
+                                          initial={{ opacity: 0, y: 8 }}
+                                          animate={{ opacity: 1, y: 0 }}
+                                          transition={{ delay: idx * 0.05, duration: 0.2, ease: "easeOut" }}
+                                          className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                                            hasYb
+                                              ? "bg-amber-50/75 border-amber-300/90"
+                                              : "border-slate-200"
+                                          }`}
+                                        >
+                                          <div className="space-y-0.5 min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <div className="text-[11px] font-bold text-emerald-700">
+                                                {ord.id || "-"} • {ord.brand || "-"}
+                                              </div>
+                                              {hasYb && (
+                                                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
+                                                  Keranjang Kuning
+                                                </span>
+                                              )}
+                                            </div>
+                                            <div className="text-sm font-bold text-slate-900 truncate">
+                                              {ord.title || "Tanpa Judul"}
+                                            </div>
+                                            <div className="text-xs text-slate-500 truncate">
+                                              {ord.platform || "TikTok"} • {ord.contentType || "-"}
+                                            </div>
+                                          </div>
+            
+                                          <div className="flex items-center gap-2 shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setPublisherAccountPopup(null);
+                                                if (typeof setSelectedOrderId === "function") {
+                                                  setOrderNavList(Array.isArray(popupAccountReadyList) ? popupAccountReadyList : []);
+                                                  setSelectedOrderId(ord.docId || ord.id);
+                                                }
+                                              }}
+                                              className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                                            >
+                                              Detail
+                                            </button>
+            
+                                          </div>
+                                        </motion.div>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                </motion.div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
                       );
                     }
@@ -6935,8 +6954,11 @@ function CreativeFlowApp() {
                       <>
                         <div className={summaryGridClass}>
                           {summaryCardsConfig.map((card) => (
-                            <button
+                            <motion.button
                               key={card.key}
+                              whileHover={{ scale: 1.015, y: -1 }}
+                              whileTap={{ scale: 0.96 }}
+                              transition={{ type: "spring", stiffness: 400, damping: 17 }}
                               type="button"
                               onClick={() => setSummaryPopupKey(card.key)}
                               className={card.cardClass}
@@ -6945,59 +6967,89 @@ function CreativeFlowApp() {
                               <div className={card.valueClass}>
                                 <AnimatedNumber value={card.count} />
                               </div>
-                            </button>
+                            </motion.button>
                           ))}
                         </div>
-          
-                        {activeCardCfg && (
-                          <div
-                            onClick={() => setSummaryPopupKey(null)}
-                            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
-                          >
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl shrink-0 lg:max-h-[82vh] lg:flex lg:flex-col lg:overflow-hidden"
+
+                        <AnimatePresence mode="wait">
+                          {activeCardCfg && (
+                            <motion.div
+                              key="summary-popup-overlay"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.2, ease: "easeOut" }}
+                              onClick={() => setSummaryPopupKey(null)}
+                              className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-start lg:items-center justify-center p-4 pt-12 pb-24 lg:p-4 overflow-y-auto no-scrollbar"
                             >
-                              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-                                <div className="flex items-baseline gap-2.5">
-                                  <h3 className="text-base font-bold text-slate-900">{activeCardCfg.title}</h3>
-                                  <span className="text-xs font-medium text-slate-500">
-                                    {popupOrders.length} konten
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setSummaryPopupKey(null)}
-                                  className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
-                                >
-                                  Tutup
-                                </button>
-                              </div>
-          
-                              <div className="p-5 lg:overflow-y-auto space-y-4 lg:flex-1">
-                                {popupOrders.length === 0 ? (
-                                  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
-                                    Belum ada konten untuk kategori {activeCardCfg.title}.
+                              <motion.div
+                                key="summary-popup-content"
+                                initial={{ scale: 0.96, opacity: 0, y: 15 }}
+                                animate={{ scale: 1, opacity: 1, y: 0 }}
+                                exit={{ scale: 0.96, opacity: 0, y: 15 }}
+                                transition={{ type: "spring", damping: 20, stiffness: 300, duration: 0.25 }}
+                                style={{ originY: 0 }}
+                                onClick={(e) => e.stopPropagation()}
+                                className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl shrink-0 lg:max-h-[82vh] lg:flex lg:flex-col lg:overflow-hidden"
+                              >
+                                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                                  <div className="flex items-baseline gap-2.5">
+                                    <h3 className="text-base font-bold text-slate-900">{activeCardCfg.title}</h3>
+                                    <span className="text-xs font-medium text-slate-500">
+                                      {popupOrders.length} konten
+                                    </span>
                                   </div>
-                                 ) : (
-                                  popupOrderGroups.map((group) => (
-                                    <div key={group.key} className="space-y-2 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
-                                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                                        <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                                          {group.label}
-                                        </div>
-                                        <span className="text-[11px] font-semibold text-slate-400">
-                                          {group.orders.length} konten
-                                        </span>
-                                      </div>
-                                      {group.orders.map((ord) => renderPopupOrderCard(ord))}
+                                  <button
+                                    type="button"
+                                    onClick={() => setSummaryPopupKey(null)}
+                                    className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                                  >
+                                    Tutup
+                                  </button>
+                                </div>
+
+                                <div className="p-5 lg:overflow-y-auto space-y-4 lg:flex-1">
+                                  {popupOrders.length === 0 ? (
+                                    <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                                      Belum ada konten untuk kategori {activeCardCfg.title}.
                                     </div>
-                                  ))
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
+                                   ) : (
+                                    popupOrderGroups.map((group, gIdx) => (
+                                      <motion.div
+                                        key={group.key}
+                                        initial={{ opacity: 0, x: -8 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ delay: gIdx * 0.05, duration: 0.2, ease: "easeOut" }}
+                                        className="space-y-2 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0"
+                                      >
+                                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                                          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                                            {group.label}
+                                          </div>
+                                          <span className="text-[11px] font-semibold text-slate-400">
+                                            {group.orders.length} konten
+                                          </span>
+                                        </div>
+                                        <div className="space-y-2">
+                                          {group.orders.map((ord, oIdx) => (
+                                            <motion.div
+                                              key={ord.docId || ord.id}
+                                              initial={{ opacity: 0, y: 4 }}
+                                              animate={{ opacity: 1, y: 0 }}
+                                              transition={{ delay: (gIdx * 0.05) + (oIdx * 0.05), duration: 0.2, ease: "easeOut" }}
+                                            >
+                                              {renderPopupOrderCard(ord)}
+                                            </motion.div>
+                                          ))}
+                                        </div>
+                                      </motion.div>
+                                    ))
+                                  )}
+                                </div>
+                              </motion.div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </>
                     );
                   })()}
