@@ -4281,6 +4281,29 @@ function CreativeFlowApp() {
     );
   }, [matchedOrderTiktokAccount]);
 
+  const matchedFashtrackTiktokAccount = useMemo(() => {
+    const q = String(typeof ftBrand !== "undefined" ? ftBrand : "").trim().toLowerCase();
+    if (!q || !Array.isArray(tiktokAccounts)) return null;
+    return (
+      tiktokAccounts.find((acc) => {
+        const aName = String(acc?.accountName || "").trim().toLowerCase();
+        const bName = String(acc?.brandName || "").trim().toLowerCase();
+        return aName === q || bName === q;
+      }) || null
+    );
+  }, [ftBrand, tiktokAccounts]);
+
+  const fashtrackOrderModalContentTypes = useMemo(() => {
+    if (!matchedFashtrackTiktokAccount) return [];
+    const rawList = Array.isArray(matchedFashtrackTiktokAccount.contentTypes)
+      ? matchedFashtrackTiktokAccount.contentTypes
+      : [];
+    const cleaned = typeof sanitizeContentTypes === "function" ? sanitizeContentTypes(rawList) : rawList;
+    return Array.from(
+      new Set((Array.isArray(cleaned) ? cleaned : []).map((x) => String(x || "").trim()).filter(Boolean))
+    );
+  }, [matchedFashtrackTiktokAccount]);
+
   const parseNumberedTitles = (rawText) => {
     const text = String(rawText || "").trim();
     if (!text) return [];
@@ -8985,13 +9008,13 @@ function CreativeFlowApp() {
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Konten</label>
                             <select
-                              value={orderModalContentTypes.includes(ftContentType) ? ftContentType : ""}
+                              value={fashtrackOrderModalContentTypes.includes(ftContentType) ? ftContentType : ""}
                               onChange={(e) => setFtContentType(e.target.value)}
-                              disabled={orderModalContentTypes.length === 0}
+                              disabled={fashtrackOrderModalContentTypes.length === 0}
                               className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
                             >
-                              <option value="">{orderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
-                              {orderModalContentTypes.map((ct, idx) => (
+                              <option value="">{fashtrackOrderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
+                              {fashtrackOrderModalContentTypes.map((ct, idx) => (
                                 <option key={String(ct) + "_" + idx} value={ct}>
                                   {ct}
                                 </option>
