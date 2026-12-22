@@ -6235,10 +6235,10 @@ function CreativeFlowApp() {
                         .sort((a, b) => {
                           const msA = parseCardOrderMs(a.order);
                           const msB = parseCardOrderMs(b.order);
-                          if (msA !== null && msB !== null && msA !== msB) return msA - msB;
+                          if (msA !== null && msB !== null && msA !== msB) return msB - msA;
                           if (msA !== null && msB === null) return -1;
                           if (msA === null && msB !== null) return 1;
-                          return a.index - b.index;
+                          return b.index - a.index;
                         })
                         .map(({ order }) => order);
           
@@ -6255,6 +6255,111 @@ function CreativeFlowApp() {
                       }
                       return filtered;
                     })();
+
+                    const popupOrderGroups = (() => {
+                      const accounts = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
+                      const labelOf = (acc) =>
+                        String(
+                          acc?.accountName ||
+                            acc?.brandName ||
+                            acc?.display ||
+                            ""
+                        ).trim() ||
+                        "Akun lain";
+                      const keyOf = (acc) =>
+                        String(acc?.docId || acc?.id || "").trim() ||
+                        labelOf(acc).toLowerCase();
+                      const buckets = {};
+                      const groups = [];
+                      const rest = [];
+                      accounts.forEach((acc) => {
+                        const k = keyOf(acc);
+                        if (k && !buckets[k]) buckets[k] = [];
+                      });
+                      popupOrders.forEach((ord) => {
+                        let key = null;
+                        if (typeof isOrderMatchedToTiktokAccount === "function") {
+                          for (const acc of accounts) {
+                            if (isOrderMatchedToTiktokAccount(ord, acc)) {
+                              key = keyOf(acc);
+                              break;
+                            }
+                          }
+                        }
+                        if (key === null) {
+                          const oa = String(ord?.accountName || "").trim().toLowerCase();
+                          const ob = String(ord?.brand || "").trim().toLowerCase();
+                          key = oa || ob || "other";
+                        }
+                        if (key === "other") {
+                          rest.push(ord);
+                          return;
+                        }
+                        if (!buckets[key]) buckets[key] = [];
+                        buckets[key].push(ord);
+                      });
+                      accounts.forEach((acc) => {
+                        const k = keyOf(acc);
+                        if (!k || !buckets[k] || buckets[k].length === 0) return;
+                        groups.push({ key: k, label: labelOf(acc), orders: buckets[k] });
+                      });
+                      if (rest.length > 0) groups.push({ key: "other", label: "Akun lain", orders: rest });
+                      return groups;
+                    })();
+
+                    const renderPopupOrderCard = (ord) => {
+                      const isPostedItemDone = isPostedItem(ord);
+                      const isReadyItem = !isPostedItemDone && String(ord?.status || "").trim() === "Selesai";
+                      const badgeText = isPostedItemDone
+                        ? "Terposting"
+                        : isReadyItem
+                        ? "Siap Posting"
+                        : ord?.status || "Antrean";
+                      const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
+                      const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
+
+                      return (
+                        <div
+                          key={ord.docId || ord.id}
+                          onClick={() => {
+                            if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
+                            if (typeof setShowRevisionInput === "function") setShowRevisionInput(false);
+                            setOrderNavList(Array.isArray(popupOrders) ? popupOrders : []);
+                            if (typeof setSelectedOrderId === "function") setSelectedOrderId(ord.docId || ord.id);
+                            setSummaryPopupKey(null);
+                          }}
+                          className={`p-3.5 rounded-xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+                            hasYb
+                              ? "bg-amber-50/75 border-amber-300/90 hover:border-amber-400 hover:bg-amber-50"
+                              : "border-slate-200 hover:border-sky-300 hover:bg-sky-50/40"
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">
+                                {ord.id || "ORDER"}
+                              </span>
+                              <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+                                {badgeText}
+                              </span>
+                              {hasYb && (
+                                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
+                                  Keranjang Kuning
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-sm font-bold text-slate-900 truncate">
+                              {ord.title || "Untitled Order"}
+                            </div>
+                            <div className="text-xs text-slate-500 truncate">
+                              {ord.accountName || ord.brand || "-"} • {ord.platform || "TikTok"}
+                            </div>
+                          </div>
+                          <span className="text-xs font-semibold text-sky-700 shrink-0">Detail →</span>
+                        </div>
+                      );
+                    };
+
           
                     const summaryGridClass = isBmSummaryViewer
                       ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3"
@@ -6298,14 +6403,23 @@ function CreativeFlowApp() {
           
                       const publisherAccounts = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
                       const getAccountReadyOrders = (acc) =>
-                        readyOrdersAll.filter((ord) =>
-                          typeof isOrderMatchedToTiktokAccount === "function"
-                            ? isOrderMatchedToTiktokAccount(ord, acc)
-                            : String(ord?.accountName || "").trim().toLowerCase() ===
-                                String(acc?.accountName || "").trim().toLowerCase() ||
-                              String(ord?.brand || "").trim().toLowerCase() ===
-                                String(acc?.brandName || "").trim().toLowerCase()
-                        );
+                        readyOrdersAll
+                          .filter((ord) =>
+                            typeof isOrderMatchedToTiktokAccount === "function"
+                              ? isOrderMatchedToTiktokAccount(ord, acc)
+                              : String(ord?.accountName || "").trim().toLowerCase() ===
+                                  String(acc?.accountName || "").trim().toLowerCase() ||
+                                String(ord?.brand || "").trim().toLowerCase() ===
+                                  String(acc?.brandName || "").trim().toLowerCase()
+                          )
+                          .sort((a, b) => {
+                            const msA = parseCardOrderMs(a);
+                            const msB = parseCardOrderMs(b);
+                            if (msA !== null && msB !== null && msA !== msB) return msB - msA;
+                            if (msA !== null && msB === null) return -1;
+                            if (msA === null && msB !== null) return 1;
+                            return 0;
+                          });
           
                       const popupAccountReadyList = publisherAccountPopup
                         ? getAccountReadyOrders(publisherAccountPopup)
@@ -6616,7 +6730,14 @@ function CreativeFlowApp() {
           
                           {publisherSummaryPopup && (() => {
                             const isHistoryPopup = publisherSummaryPopup === "history";
-                            const popupList = isHistoryPopup ? postedOrdersAll : readyOrdersAll;
+                            const popupList = (isHistoryPopup ? postedOrdersAll : readyOrdersAll).slice().sort((a, b) => {
+                            const msA = parseCardOrderMs(a);
+                            const msB = parseCardOrderMs(b);
+                            if (msA !== null && msB !== null && msA !== msB) return msB - msA;
+                            if (msA !== null && msB === null) return -1;
+                            if (msA === null && msB !== null) return 1;
+                            return 0;
+                          });
                             return (
                                 <div
                                   onClick={() => setPublisherSummaryPopup(null)}
@@ -6853,64 +6974,25 @@ function CreativeFlowApp() {
                                 </button>
                               </div>
           
-                              <div className="p-5 lg:overflow-y-auto space-y-2.5 lg:flex-1">
+                              <div className="p-5 lg:overflow-y-auto space-y-4 lg:flex-1">
                                 {popupOrders.length === 0 ? (
                                   <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
                                     Belum ada konten untuk kategori {activeCardCfg.title}.
                                   </div>
-                                ) : (
-                                  popupOrders.map((ord) => {
-                                    const isPostedItemDone = isPostedItem(ord);
-                                    const isReadyItem = !isPostedItemDone && String(ord?.status || "").trim() === "Selesai";
-                                    const badgeText = isPostedItemDone
-                                      ? "Terposting"
-                                      : isReadyItem
-                                      ? "Siap Posting"
-                                      : ord?.status || "Antrean";
-                                    const rawYb = String(ord?.yellowBasketType || "").trim().toLowerCase();
-                                    const hasYb = rawYb === "dengan_keranjang" || ord?.hasYellowBasket === true;
-          
-                                    return (
-                                      <div
-                                        key={ord.docId || ord.id}
-                                        onClick={() => {
-                                          if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
-                                          if (typeof setShowRevisionInput === "function") setShowRevisionInput(false);
-                                          setOrderNavList(Array.isArray(popupOrders) ? popupOrders : []);
-                                          if (typeof setSelectedOrderId === "function") setSelectedOrderId(ord.docId || ord.id);
-                                          setSummaryPopupKey(null);
-                                        }}
-                                        className={`p-3.5 rounded-xl border transition flex items-center justify-between gap-3 cursor-pointer ${
-                                          hasYb
-                                            ? "bg-amber-50/75 border-amber-300/90 hover:border-amber-400 hover:bg-amber-50"
-                                            : "border-slate-200 hover:border-sky-300 hover:bg-sky-50/40"
-                                        }`}
-                                      >
-                                        <div className="min-w-0 space-y-1">
-                                          <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">
-                                              {ord.id || "ORDER"}
-                                            </span>
-                                            <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
-                                              {badgeText}
-                                            </span>
-                                            {hasYb && (
-                                              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300/80 px-1.5 py-0.5 rounded-full">
-                                                Keranjang Kuning
-                                              </span>
-                                            )}
-                                          </div>
-                                          <div className="text-sm font-bold text-slate-900 truncate">
-                                            {ord.title || "Untitled Order"}
-                                          </div>
-                                          <div className="text-xs text-slate-500 truncate">
-                                            {ord.accountName || ord.brand || "-"} • {ord.platform || "TikTok"}
-                                          </div>
+                                 ) : (
+                                  popupOrderGroups.map((group) => (
+                                    <div key={group.key} className="space-y-2 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0">
+                                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                                        <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                                          {group.label}
                                         </div>
-                                        <span className="text-xs font-semibold text-sky-700 shrink-0">Detail →</span>
+                                        <span className="text-[11px] font-semibold text-slate-400">
+                                          {group.orders.length} konten
+                                        </span>
                                       </div>
-                                    );
-                                  })
+                                      {group.orders.map((ord) => renderPopupOrderCard(ord))}
+                                    </div>
+                                  ))
                                 )}
                               </div>
                             </div>
