@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
-import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings, Lock } from "lucide-react";
+import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings, Lock, Zap } from "lucide-react";
 import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
@@ -4529,7 +4529,6 @@ function CreativeFlowApp() {
       contentCategory: "",
       accountName: cleanBrand,
       platform: "TikTok",
-      contentType: "",
       type: "",
       yellowBasketType: cleanYellowBasket,
       hasYellowBasket: cleanYellowBasket === "dengan_keranjang",
@@ -5897,8 +5896,8 @@ function CreativeFlowApp() {
                             setFtContentType("");
                             setFtAccBm(false);
                             setIsFashtrackOpen(true);
-                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-emerald-700 cursor-pointer"}`}>
-                            {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Play className="w-4 h-4" />}Fashtrack Konten
+                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-red-700 cursor-pointer"}`}>
+                            {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Zap className="w-4 h-4 fill-white" />}fashtrack Video
                           </button>
                         )}
                       </div>
@@ -8886,7 +8885,7 @@ function CreativeFlowApp() {
                   <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-center justify-center p-4">
                     <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full p-6 shadow-xl space-y-4" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(229, 245, 233, 0.38) 100%)" }}>
                       <div className="flex items-center justify-between">
-                        <h3 className="font-bold text-base text-slate-900 flex items-center gap-2"><Play className="w-4 h-4 text-emerald-600 shrink-0" /> Fashtrack Konten</h3>
+                        <h3 className="font-bold text-base text-slate-900 flex items-center gap-2"><Zap className="w-4 h-4 text-red-600 fill-red-600 shrink-0" /> fashtrack Video</h3>
                         <button type="button" onClick={() => setIsFashtrackOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
                       <form onSubmit={(e) => { if (typeof handleCreateFashtrackOrder === "function") return handleCreateFashtrackOrder(e); e.preventDefault(); }} className="space-y-3.5">
@@ -8913,6 +8912,7 @@ function CreativeFlowApp() {
                                     );
                                     if (found) {
                                       const cleanTypes = sanitizeContentTypes(found.contentTypes);
+                                      setFtContentType(Array.isArray(cleanTypes) && cleanTypes.length > 0 ? cleanTypes[0] : "");
                                     }
                                   }}
                                   placeholder="Pilih atau ketik @akun / brand..."
@@ -8954,6 +8954,8 @@ function CreativeFlowApp() {
                                       onMouseDown={(e) => {
                                         e.preventDefault();
                                         setFtBrand(acc.accountName);
+                                        const cleanTypes = Array.isArray(acc.contentTypes) ? sanitizeContentTypes(acc.contentTypes) : [];
+                                        setFtContentType(Array.isArray(cleanTypes) && cleanTypes.length > 0 ? cleanTypes[0] : "");
                                         setFtIsTiktokDropdownOpen(false);
                                       }}
                                       className="w-full text-left px-3.5 py-2 hover:bg-sky-50/80 transition flex flex-col cursor-pointer border-b border-slate-50 last:border-b-0"
@@ -8978,6 +8980,22 @@ function CreativeFlowApp() {
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Platform</label>
                             <select value="TikTok" onChange={() => {}} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 text-slate-800">
                               <option value="TikTok">TikTok</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Konten</label>
+                            <select
+                              value={orderModalContentTypes.includes(ftContentType) ? ftContentType : ""}
+                              onChange={(e) => setFtContentType(e.target.value)}
+                              disabled={orderModalContentTypes.length === 0}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+                            >
+                              <option value="">{orderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
+                              {orderModalContentTypes.map((ct, idx) => (
+                                <option key={String(ct) + "_" + idx} value={ct}>
+                                  {ct}
+                                </option>
+                              ))}
                             </select>
                           </div>
                         </div>
@@ -9011,22 +9029,6 @@ function CreativeFlowApp() {
                               Video tanpa Keranjang Kuning
                             </button>
                           </div>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Konten</label>
-                          <select
-                            value={orderModalContentTypes.includes(ftContentType) ? ftContentType : ""}
-                            onChange={(e) => setFtContentType(e.target.value)}
-                            disabled={orderModalContentTypes.length === 0}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
-                          >
-                            <option value="">{orderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
-                            {orderModalContentTypes.map((ct, idx) => (
-                              <option key={String(ct) + "_" + idx} value={ct}>
-                                {ct}
-                              </option>
-                            ))}
-                          </select>
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Judul Konten</label>
