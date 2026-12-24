@@ -2626,8 +2626,10 @@ function CreativeFlowApp() {
     if (scriptObj.category) setNewContentType(scriptObj.category);
     setNewBrief(combinedBrief);
     setNewReferenceUrl(scriptObj.referenceUrl || "");
-    const brandRawUrl =
-      String(scriptObj.rawFootageByBrand?.[brandName] || scriptObj.rawFootageUrl || "").trim();
+    const brandRawUrl = (
+      String(scriptObj.rawFootageUrl || "").trim() ||
+      String(scriptObj.rawFootageByBrand?.[brandName] || "").trim()
+    );
     setNewRawFootageUrl(brandRawUrl);
     setIsNewOrderOpen(true);
 
