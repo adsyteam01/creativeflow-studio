@@ -1274,6 +1274,13 @@ function CreativeFlowApp() {
     if (auditorToastTimerRef.current) clearTimeout(auditorToastTimerRef.current);
     auditorToastTimerRef.current = setTimeout(() => setAuditorToastMsg(""), 2400);
   };
+  const [successToastMsg, setSuccessToastMsg] = useState("");
+  const successToastTimerRef = useRef(null);
+  const triggerSuccessToast = (msg) => {
+    setSuccessToastMsg(String(msg || ""));
+    if (successToastTimerRef.current) clearTimeout(successToastTimerRef.current);
+    successToastTimerRef.current = setTimeout(() => setSuccessToastMsg(""), 3000);
+  };
   const profileBtnRef = useRef(null);
   const pendingOrderedScriptIdRef = useRef(null);
   const [profilePopupPos, setProfilePopupPos] = useState({ left: 16, bottom: 84, width: 380 });
@@ -2762,7 +2769,7 @@ function CreativeFlowApp() {
             });
           }
         }
-        alert(`Berhasil mengirim ${selectedAccs.length} order ke antrean Editor!`);
+        triggerSuccessToast(`Berhasil mengirim ${selectedAccs.length} order ke antrean Editor!`);
         return;
       } catch (err) {
         console.error("[CF_DIRECT_ORDER_ERR]", err);
@@ -5366,6 +5373,12 @@ function CreativeFlowApp() {
         backgroundRepeat: "no-repeat"
       }}
     >
+      {successToastMsg && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[125] px-4 py-2.5 rounded-2xl bg-emerald-600/95 text-white text-xs font-bold shadow-xl border border-emerald-300/50 flex items-center gap-2 backdrop-blur-md">
+          <CheckCircle2 className="w-4 h-4 text-emerald-100 shrink-0" />
+          <span>{successToastMsg}</span>
+        </div>
+      )}
       {auditorToastMsg && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-2xl bg-slate-900/95 text-white text-xs font-bold shadow-xl border border-white/15 flex items-center gap-2 backdrop-blur-md">
           <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
