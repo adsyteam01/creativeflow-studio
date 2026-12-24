@@ -1556,7 +1556,7 @@ export default function PreProductionPanel({
                       </button>
                     ) : <span />}
 
-                    {typeof onSendToOrder === "function" && canManageScripts && !isBrandManager && (() => {
+                    {typeof onSendToOrder === "function" && canManageScripts && (() => {
                       const isApproved =
                         activeDetailScript.status === SCRIPT_STATUSES.APPROVED_SHOOT ||
                         activeDetailScript.status === SCRIPT_STATUSES.DONE_TAKE;
@@ -1565,21 +1565,23 @@ export default function PreProductionPanel({
                         activeDetailScript.rawFootageByBrand?.[detailBrandTab] || ""
                       ).trim();
                       const readyToSend = isApproved && isBrandTaken && Boolean(brandRawSaved);
+
                       if (!isApproved) return null;
-                      if (readyToSend) {
+
+                      // Automatic trigger for everyone (including BM)
+                      if (readyToSend && !activeDetailScript.isOrdered) {
                         setTimeout(() => {
                           onSendToOrder(activeDetailScript, detailBrandTab);
                           setDetailScriptId(null);
                         }, 0);
-                        return <div className="p-4 text-center text-xs text-sky-700 font-bold">Sedang mengirim ke Order Editor...</div>;
-                      }
-                      if (!readyToSend) {
                         return (
-                          <span className="text-[11px] text-slate-500 font-medium">
-                            Centang Take {detailBrandTab} & simpan Link Mentahan untuk kirim ke Order Editor.
-                          </span>
+                          <div className="p-2 text-center text-xs text-sky-700 font-bold border border-sky-200 rounded-xl bg-sky-50">
+                            Mengirim ke Order Editor...
+                          </div>
                         );
                       }
+
+                      // Show manual button if not sent, or if user wants to re-send (e.g. failed)
                       return (
                         <button
                           type="button"
@@ -1587,10 +1589,14 @@ export default function PreProductionPanel({
                             onSendToOrder(activeDetailScript, detailBrandTab);
                             setDetailScriptId(null);
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            readyToSend
+                              ? "bg-slate-900 hover:bg-slate-800 text-white"
+                              : "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                          }`}
                         >
                           <Video className="w-3.5 h-3.5" />
-                          Kirim "{detailBrandTab}" ke Order Editor
+                          {readyToSend ? `Kirim Ulang "${detailBrandTab}"` : `Kirim Manual "${detailBrandTab}"`}
                         </button>
                       );
                     })()}
