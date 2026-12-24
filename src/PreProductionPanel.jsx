@@ -1496,10 +1496,12 @@ export default function PreProductionPanel({
                               <span className="font-bold text-slate-800">Take {brand}</span>
                               <input
                                 type="checkbox"
-                                disabled={!canEditTakeAndRaw}
+                                disabled={!canEditTakeAndRaw || (!checked && !brandRawVal.trim())}
+                                title={!checked && !brandRawVal.trim() ? "Isi/paste link Google Drive terlebih dahulu" : undefined}
                                 checked={checked}
                                 onChange={() => {
                                   if (canEditTakeAndRaw && onToggleTakeBrand) {
+                                    if (!checked && !brandRawVal.trim()) return;
                                     // Kirim link draft hanya jika memang diisi agar tidak menimpa link tersimpan dengan undefined
                                     const currentDraft =
                                       typeof rawFootageDrafts[brand] === "string" && rawFootageDrafts[brand].trim()
@@ -1515,52 +1517,45 @@ export default function PreProductionPanel({
                               <label className="block text-[10.5px] font-semibold text-slate-500">
                                 Link Mentahan {brand} (Google Drive)
                               </label>
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="url"
-                                  disabled={!canEditTakeAndRaw}
-                                  value={brandRawVal}
-                                  onChange={(e) =>
-                                    setRawFootageDrafts((prev) => ({
-                                      ...prev,
-                                      [brand]: e.target.value,
-                                    }))
-                                  }
-                                  onPaste={(e) => {
-                                    if (!canEditTakeAndRaw || !onUpdateRawFootage) return;
-                                    const pasted = String(e.clipboardData?.getData("text") || "").trim();
-                                    if (!pasted) return;
-                                    if (/^https?:\/\//i.test(pasted)) {
-                                      setRawFootageDrafts((prev) => ({ ...prev, [brand]: pasted }));
+                              <input
+                                type="url"
+                                disabled={!canEditTakeAndRaw}
+                                value={brandRawVal}
+                                onChange={(e) =>
+                                  setRawFootageDrafts((prev) => ({
+                                    ...prev,
+                                    [brand]: e.target.value,
+                                  }))
+                                }
+                                onPaste={(e) => {
+                                  if (!canEditTakeAndRaw) return;
+                                  const pasted = String(e.clipboardData?.getData("text") || "").trim();
+                                  if (!pasted) return;
+                                  if (/^https?:\/\//i.test(pasted)) {
+                                    setRawFootageDrafts((prev) => ({ ...prev, [brand]: pasted }));
+                                    if (onToggleTakeBrand) {
+                                      // Otomatis simpan link sekaligus centang Take
+                                      onToggleTakeBrand(activeDetailScript, brand, true, pasted);
+                                    } else if (onUpdateRawFootage) {
                                       onUpdateRawFootage(activeDetailScript, brand, pasted);
                                     }
-                                  }}
-                                  onBlur={(e) => {
-                                    if (!canEditTakeAndRaw || !onUpdateRawFootage) return;
-                                    const nextVal = String(e.target.value || "").trim();
-                                    const savedVal = String(activeDetailScript.rawFootageByBrand?.[brand] || "").trim();
-                                    if (nextVal !== savedVal && (!nextVal || /^https?:\/\//i.test(nextVal))) {
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  if (!canEditTakeAndRaw) return;
+                                  const nextVal = String(e.target.value || "").trim();
+                                  const savedVal = String(activeDetailScript.rawFootageByBrand?.[brand] || "").trim();
+                                  if (nextVal !== savedVal && (!nextVal || /^https?:\/\//i.test(nextVal))) {
+                                    if (nextVal && onToggleTakeBrand) {
+                                      onToggleTakeBrand(activeDetailScript, brand, true, nextVal);
+                                    } else if (onUpdateRawFootage) {
                                       onUpdateRawFootage(activeDetailScript, brand, nextVal);
                                     }
-                                  }}
-                                  placeholder={`https://drive.google.com/... (${brand})`}
-                                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
-                                />
-                                {canManageScripts && (
-                                  <button
-                                    type="button"
-                                    disabled={!canEditTakeAndRaw}
-                                    onClick={() =>
-                                      canEditTakeAndRaw &&
-                                      onUpdateRawFootage &&
-                                      onUpdateRawFootage(activeDetailScript, brand, brandRawVal)
-                                    }
-                                    className="px-2.5 py-1.5 rounded-xl bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[11px] font-bold cursor-pointer shrink-0"
-                                  >
-                                    Simpan
-                                  </button>
-                                )}
-                              </div>
+                                  }
+                                }}
+                                placeholder={`Paste link Google Drive (${brand})...`}
+                                className="w-full min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                              />
                             </div>
                           </div>
                         );
