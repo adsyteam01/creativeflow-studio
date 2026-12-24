@@ -27,7 +27,7 @@ import {
 import { downloadShootScriptsPdf } from "./shootPdfExporter.js";
 import AnimatedNumber from "./AnimatedNumber.jsx";
 
-const PILAR_KONTEN_TYPES = [
+export const PILAR_KONTEN_TYPES = [
   "Edukasi",
   "Mitos vs fakta",
   "Problem-solution",

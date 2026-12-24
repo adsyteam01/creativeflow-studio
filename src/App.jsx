@@ -1498,6 +1498,7 @@ function CreativeFlowApp() {
     setIsSavingProfile(false);
     setIsProfileModalOpen(false);
   };  const [newContentType, setNewContentType] = useState("");
+  const [newPillar, setNewPillar] = useState("");
   const [newBrand, setNewBrand] = useState("");
   const [selectedOrderAccounts, setSelectedOrderAccounts] = useState([]);
   const [editWaNumber, setEditWaNumber] = useState("");
@@ -2662,6 +2663,7 @@ function CreativeFlowApp() {
     setNewBrand(firstAccName);
     setSelectedOrderAccounts(selectedAccs);
 
+    if (derivedPillar) setNewPillar(derivedPillar);
     if (derivedContentType) setNewContentType(derivedContentType);
     setNewBrief(combinedBrief);
     setNewReferenceUrl(scriptObj.referenceUrl || "");
@@ -4465,6 +4467,7 @@ function CreativeFlowApp() {
             platform: "TikTok",
             contentType: cleanType,
             type: cleanType,
+            pillar: String(newPillar || "").trim(),
             yellowBasketType: newYellowBasket === "tanpa_keranjang" ? "tanpa_keranjang" : "dengan_keranjang",
             hasYellowBasket: newYellowBasket !== "tanpa_keranjang",
             brief: String(typeof newBrief !== "undefined" ? newBrief : "").trim(),
@@ -4515,6 +4518,7 @@ function CreativeFlowApp() {
       setSelectedOrderAccounts([]);
       if (typeof setBatchCount === "function") setBatchCount(1);
       if (typeof setNewContentType === "function") setNewContentType("");
+      setNewPillar("");
       setNewYellowBasket("dengan_keranjang");
       if (typeof setNewBrief === "function") setNewBrief("");
       if (typeof setNewRawFootageUrl === "function") setNewRawFootageUrl("");
@@ -5942,6 +5946,7 @@ function CreativeFlowApp() {
                             if (typeof setNewBrand === "function") setNewBrand("");
                             if (typeof setNewPlatform === "function") setNewPlatform("TikTok");
                             if (typeof setNewContentType === "function") setNewContentType("");
+      setNewPillar("");
                             if (typeof setNewBrief === "function") setNewBrief("");
                             if (typeof setNewRawFootageUrl === "function") setNewRawFootageUrl("");
                             if (typeof setNewReferenceUrl === "function") setNewReferenceUrl("");
@@ -8834,6 +8839,21 @@ function CreativeFlowApp() {
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Platform</label>
                             <select value="TikTok" onChange={() => setNewPlatform("TikTok")} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 text-slate-800">
                               <option value="TikTok">TikTok</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Pilar konten</label>
+                            <select
+                              value={newPillar}
+                              onChange={(e) => setNewPillar(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800"
+                            >
+                              <option value="">Pilih pilar konten</option>
+                              {PILAR_KONTEN_TYPES.map((p, idx) => (
+                                <option key={String(p) + "_" + idx} value={p}>
+                                  {p}
+                                </option>
+                              ))}
                             </select>
                           </div>
                           <div>
