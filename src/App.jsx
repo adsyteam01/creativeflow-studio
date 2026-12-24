@@ -2672,6 +2672,105 @@ function CreativeFlowApp() {
       .join(" | ");
     const combinedBrief = [metaLines, scriptText].filter(Boolean).join("\n\n");
 
+    const scriptYbRaw = String(scriptObj?.yellowBasketType || "").trim().toLowerCase();
+    const resolvedYellowBasket =
+      scriptYbRaw === "dengan_keranjang" || scriptObj?.hasYellowBasket === true
+        ? "dengan_keranjang"
+        : "tanpa_keranjang";
+    const resolvedStoryboard = String(scriptObj.storyboardUrl || "").trim();
+
+    // Jika semua akun target sudah punya Link RAW Footage valid, langsung buat order tanpa membuka modal
+    const allHaveValidRaw =
+      selectedAccs.length > 0 &&
+      selectedAccs.every((accName) => /^https?:\/\//i.test(String(perAccRaw[accName] || "").trim()));
+
+    if (allHaveValidRaw) {
+      const targetScriptId = scriptObj?.docId || scriptObj?.id || null;
+      const nowMs = Date.now();
+      const batchGroupId = selectedAccs.length > 1 ? `BATCH-${nowMs}` : "";
+      const isDevPrev = Boolean(import.meta.env.DEV && currentUser?.isDevPreview);
+      try {
+        for (let i = 0; i < selectedAccs.length; i += 1) {
+          const accName = selectedAccs[i];
+          const bn = brandNames[i] || firstBrand;
+          const accRawUrl = String(perAccRaw[accName] || "").trim();
+          const accScriptText = String(scriptObj.scriptsByBrand?.[bn] || scriptText).trim();
+          const accBrief = [metaLines, accScriptText].filter(Boolean).join("\n\n");
+          const itemOrder = {
+            id: `ORD-${nowMs}-${i + 1}`,
+            batchId: "",
+            batchGroupId,
+            batchIndex: i + 1,
+            batchTotal: selectedAccs.length,
+            title: isBatch ? `${scriptObj.title} (${bn})` : `${scriptObj.title} (${firstBrand})`,
+            baseTitle: scriptObj.title,
+            brand: bn || accName,
+            brandCategory: bn || accName,
+            contentCategory: derivedContentType,
+            accountName: accName,
+            platform: "TikTok",
+            contentType: derivedContentType,
+            type: derivedContentType,
+            pillar: derivedPillar,
+            yellowBasketType: resolvedYellowBasket,
+            hasYellowBasket: resolvedYellowBasket === "dengan_keranjang",
+            brief: accBrief,
+            rawFootageUrl: accRawUrl,
+            storyboardUrl: resolvedStoryboard,
+            referenceUrl: String(scriptObj.referenceUrl || "").trim(),
+            deadline: "",
+            priority: "Normal",
+            assignedEditor: "",
+            status: "Antrean",
+            isPosted: false,
+            requestedByUid: currentUser?.uid || currentUser?.id || "",
+            requestedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
+            requestedBy: currentUser?.name || currentUser?.email || "Brand Manager",
+            requestedByRole: currentUser?.role || WORKFLOW_ROLES.BRAND_MANAGER,
+            createdAt: new Date().toISOString(),
+          };
+          if (isDevPrev) {
+            itemOrder.docId = `dev-${itemOrder.id}`;
+            setOrders((prev) => [itemOrder, ...(Array.isArray(prev) ? prev : [])]);
+          } else if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
+            const docRef = await addDoc(collection(db, "orders"), itemOrder);
+            itemOrder.docId = docRef.id;
+            await dispatchWorkflowWaNotifications({
+              eventType: "order_created",
+              order: itemOrder,
+              teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
+              actor: typeof currentUser !== "undefined" ? currentUser : {},
+              note: accBrief,
+              sendFn: sendWorkflowWaViaApi,
+            });
+          }
+        }
+        if (targetScriptId) {
+          if (isDevPrev) {
+            setPreProductionScripts((prev) =>
+              (Array.isArray(prev) ? prev : []).map((s) =>
+                String(s.docId || s.id) === String(targetScriptId)
+                  ? { ...s, isOrdered: true, orderedAtMs: nowMs, updatedAtMs: nowMs }
+                  : s
+              )
+            );
+          } else if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+            await updateDoc(doc(db, "preProductionScripts", String(targetScriptId)), {
+              isOrdered: true,
+              orderedAtMs: nowMs,
+              updatedAtMs: nowMs,
+            });
+          }
+        }
+        alert(`Berhasil mengirim ${selectedAccs.length} order ke antrean Editor!`);
+        return;
+      } catch (err) {
+        console.error("[CF_DIRECT_ORDER_ERR]", err);
+        alert(err?.message || "Gagal mengirim order otomatis.");
+        return;
+      }
+    }
+
     setNewTitle(`${scriptObj.title}${isBatch ? "" : ` (${firstBrand})`}`);
     setNewBrand(firstAccName);
     setSelectedOrderAccounts(selectedAccs);
@@ -2688,13 +2787,8 @@ function CreativeFlowApp() {
     );
     setNewRawFootageUrl(brandRawUrl);
     setNewRawFootageByAccount(perAccRaw);
-    setNewStoryboardUrl(String(scriptObj.storyboardUrl || "").trim());
-    const scriptYbRaw = String(scriptObj?.yellowBasketType || "").trim().toLowerCase();
-    setNewYellowBasket(
-      scriptYbRaw === "dengan_keranjang" || scriptObj?.hasYellowBasket === true
-        ? "dengan_keranjang"
-        : "tanpa_keranjang"
-    );
+    setNewStoryboardUrl(resolvedStoryboard);
+    setNewYellowBasket(resolvedYellowBasket);
     setIsNewOrderOpen(true);
 
     // Simpan ID script yang sedang dikirim — baru ditandai isOrdered: true SETELAH order benar-benar disubmit
