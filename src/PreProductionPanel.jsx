@@ -1754,16 +1754,34 @@ export default function PreProductionPanel({
                               ? `Kirim "${detailBrandTab}" ke Order Editor`
                               : `Kirim Manual "${detailBrandTab}"`}
                           </button>
-                          {(activeDetailScript.selectedBrands || []).length > 1 && (
-                            <button
-                              type="button"
-                              onClick={handleSendAll}
-                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                            >
-                              <Video className="w-3.5 h-3.5" />
-                              Kirim Semua Brand ({activeDetailScript.selectedBrands.length})
-                            </button>
-                          )}
+                          {(activeDetailScript.selectedBrands || []).length > 1 && (() => {
+                            const allBrands = activeDetailScript.selectedBrands || [];
+                            const missingCount = allBrands.filter((b) => {
+                              const lnk = String(
+                                rawFootageDrafts[b] ?? activeDetailScript.rawFootageByBrand?.[b] ?? ""
+                              ).trim();
+                              return !/^https?:\/\//i.test(lnk);
+                            }).length;
+                            const allBrandsHaveLinks = missingCount === 0;
+                            return (
+                              <button
+                                type="button"
+                                disabled={!allBrandsHaveLinks}
+                                title={
+                                  allBrandsHaveLinks
+                                    ? undefined
+                                    : `Masih ada ${missingCount} brand yang belum memiliki link RAW Footage valid`
+                                }
+                                onClick={handleSendAll}
+                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
+                              >
+                                <Video className="w-3.5 h-3.5" />
+                                {allBrandsHaveLinks
+                                  ? `Kirim Semua Brand (${allBrands.length})`
+                                  : `Kirim Semua Brand (${missingCount} link belum diisi)`}
+                              </button>
+                            );
+                          })()}
                         </div>
                       );
                     })()}
