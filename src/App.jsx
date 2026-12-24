@@ -2641,7 +2641,15 @@ function CreativeFlowApp() {
     const firstAccName = selectedAccs[0] || "";
     const scriptText = String(scriptObj.scriptsByBrand?.[firstBrand] || "").trim();
 
+    const rawCategory = String(scriptObj.category || "").trim();
+    const categoryParts = rawCategory.split("•").map((s) => s.trim()).filter(Boolean);
+    const derivedPillar = scriptObj.pillar || (categoryParts.length > 1 ? categoryParts[0] : "");
+    const derivedContentType =
+      scriptObj.contentType ||
+      (categoryParts.length > 1 ? categoryParts.slice(1).join(" • ") : rawCategory);
+
     const metaLines = [
+      derivedPillar ? `Pilar: ${derivedPillar}` : "",
       scriptObj.location ? `Lokasi: ${scriptObj.location}` : "",
       scriptObj.talentCount ? `Talent: ${scriptObj.talentCount} orang` : "",
       scriptObj.shootDate ? `Tanggal Take: ${scriptObj.shootDate}` : "",
@@ -2654,7 +2662,7 @@ function CreativeFlowApp() {
     setNewBrand(firstAccName);
     setSelectedOrderAccounts(selectedAccs);
 
-    if (scriptObj.category) setNewContentType(scriptObj.category);
+    if (derivedContentType) setNewContentType(derivedContentType);
     setNewBrief(combinedBrief);
     setNewReferenceUrl(scriptObj.referenceUrl || "");
 
