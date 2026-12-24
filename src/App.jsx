@@ -8743,7 +8743,7 @@ function CreativeFlowApp() {
                         <button type="button" onClick={() => setIsNewOrderOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
                       <form onSubmit={(e) => { if (typeof handleCreateOrder === "function") return handleCreateOrder(e); e.preventDefault(); }} className="space-y-3.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="relative">
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Akun Tiktok</label>
                             <div className="relative">
@@ -8841,6 +8841,8 @@ function CreativeFlowApp() {
                               <option value="TikTok">TikTok</option>
                             </select>
                           </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Pilar konten</label>
                             <select
@@ -9069,7 +9071,7 @@ function CreativeFlowApp() {
                         </div>
           
                         
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Deadline (DD/MM/YYYY)</label>
                             <input type="date" value={newDeadline} onChange={(e) => setNewDeadline(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
@@ -9111,7 +9113,7 @@ function CreativeFlowApp() {
                         <button type="button" onClick={() => setIsFashtrackOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
                       <form onSubmit={(e) => { if (typeof handleCreateFashtrackOrder === "function") return handleCreateFashtrackOrder(e); e.preventDefault(); }} className="space-y-3.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="relative">
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Akun Tiktok / Brand</label>
                             <div className="relative">
@@ -10428,7 +10430,7 @@ function CreativeFlowApp() {
                         <div className="p-6 overflow-y-auto space-y-5 flex-1 bg-slate-50/40">
                           {tiktokDrawerTab === "monitoring" || !isBrandManager ? (
                             <>
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                                   <div className="text-[11px] font-semibold text-slate-600 uppercase">
                                     Dalam Produksi
