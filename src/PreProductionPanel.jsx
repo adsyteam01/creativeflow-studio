@@ -297,11 +297,14 @@ export default function PreProductionPanel({
 
   const stats = useMemo(() => {
     const list = Array.isArray(scripts) ? scripts : [];
+    const hasAnyTakeDone = (s) =>
+      s?.status === SCRIPT_STATUSES.DONE_TAKE ||
+      (s?.takeStatusByBrand && Object.values(s.takeStatusByBrand).some(Boolean));
     return {
       draft: list.filter((s) => s.status === SCRIPT_STATUSES.DRAFT || s.status === SCRIPT_STATUSES.REVISION).length,
-      ready: list.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT || s.status === SCRIPT_STATUSES.DONE_TAKE).length,
-      approvedShoot: list.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length,
-      doneTake: list.filter((s) => s.status === SCRIPT_STATUSES.DONE_TAKE && s.isOrdered !== true).length,
+      ready: list.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT && !hasAnyTakeDone(s) && s.isOrdered !== true).length,
+      approvedShoot: list.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT && !hasAnyTakeDone(s) && s.isOrdered !== true).length,
+      doneTake: list.filter((s) => hasAnyTakeDone(s) && s.isOrdered !== true).length,
       ordered: list.filter((s) => s.isOrdered === true).length,
     };
   }, [scripts]);
@@ -1826,14 +1829,20 @@ export default function PreProductionPanel({
             badgeClass: "bg-sky-100 text-sky-800",
             title: "Daftar Script Siap Produksi",
             emptyText: "Belum ada script yang siap produksi.",
-            match: (s) => s?.status === SCRIPT_STATUSES.APPROVED_SHOOT || s?.status === SCRIPT_STATUSES.DONE_TAKE,
+            match: (s) => {
+              const hasTake = s?.status === SCRIPT_STATUSES.DONE_TAKE || (s?.takeStatusByBrand && Object.values(s.takeStatusByBrand).some(Boolean));
+              return s?.status === SCRIPT_STATUSES.APPROVED_SHOOT && !hasTake && s?.isOrdered !== true;
+            },
           },
           done_take: {
             badge: "Selesai Take",
             badgeClass: "bg-emerald-100 text-emerald-800",
             title: "Daftar Script Selesai Take",
             emptyText: "Belum ada script yang berstatus Selesai Take.",
-            match: (s) => s?.status === SCRIPT_STATUSES.DONE_TAKE && s?.isOrdered !== true,
+            match: (s) => {
+              const hasTake = s?.status === SCRIPT_STATUSES.DONE_TAKE || (s?.takeStatusByBrand && Object.values(s.takeStatusByBrand).some(Boolean));
+              return hasTake && s?.isOrdered !== true;
+            },
           },
           ordered: {
             badge: "Sudah Order Editor",
