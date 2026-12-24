@@ -1274,6 +1274,7 @@ function CreativeFlowApp() {
     auditorToastTimerRef.current = setTimeout(() => setAuditorToastMsg(""), 2400);
   };
   const profileBtnRef = useRef(null);
+  const pendingOrderedScriptIdRef = useRef(null);
   const [profilePopupPos, setProfilePopupPos] = useState({ left: 16, bottom: 84, width: 380 });
   const resolvedUserName = currentUser?.name || currentUser?.displayName || auth?.currentUser?.displayName || "Pengguna";
   const resolvedUserRole = currentUser?.role || "Editor";
@@ -2663,28 +2664,9 @@ function CreativeFlowApp() {
     setNewRawFootageUrl(brandRawUrl);
     setIsNewOrderOpen(true);
 
-    // Tandai skrip sebagai sudah di-order ke editor
-    const targetId = scriptObj?.docId || scriptObj?.id;
-    if (targetId) {
-      const nowMs = Date.now();
-      if (import.meta.env.DEV && currentUser?.isDevPreview) {
-        setPreProductionScripts((prev) =>
-          (Array.isArray(prev) ? prev : []).map((s) =>
-            (s.docId || s.id) === targetId
-              ? { ...s, isOrdered: true, orderedAtMs: nowMs, updatedAtMs: nowMs }
-              : s
-          )
-        );
-        return;
-      }
-      if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
-        await updateDoc(doc(db, "preProductionScripts", String(targetId)), {
-          isOrdered: true,
-          orderedAtMs: nowMs,
-          updatedAtMs: nowMs,
-        });
-      }
-    }
+    // Simpan ID script yang sedang dikirim — baru ditandai isOrdered: true SETELAH order benar-benar disubmit
+    const targetId = scriptObj?.docId || scriptObj?.id || null;
+    pendingOrderedScriptIdRef.current = targetId ? String(targetId) : null;
   };
 
   const handleSaveOrderMetrics = async (orderObj, metricsPayload) => {
@@ -4527,6 +4509,27 @@ function CreativeFlowApp() {
       if (typeof setNewBrief === "function") setNewBrief("");
       if (typeof setNewRawFootageUrl === "function") setNewRawFootageUrl("");
       if (typeof setNewReferenceUrl === "function") setNewReferenceUrl("");
+      // Tandai script Pra-Produksi sebagai sudah di-order SETELAH order berhasil dibuat
+      const orderedScriptId = pendingOrderedScriptIdRef.current;
+      if (orderedScriptId) {
+        pendingOrderedScriptIdRef.current = null;
+        const nowMs = Date.now();
+        if (import.meta.env.DEV && currentUser?.isDevPreview) {
+          setPreProductionScripts((prev) =>
+            (Array.isArray(prev) ? prev : []).map((s) =>
+              String(s.docId || s.id) === orderedScriptId
+                ? { ...s, isOrdered: true, orderedAtMs: nowMs, updatedAtMs: nowMs }
+                : s
+            )
+          );
+        } else if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+          updateDoc(doc(db, "preProductionScripts", orderedScriptId), {
+            isOrdered: true,
+            orderedAtMs: nowMs,
+            updatedAtMs: nowMs,
+          }).catch(() => {});
+        }
+      }
       if (typeof setIsNewOrderOpen === "function") setIsNewOrderOpen(false);
     } catch (err) {
       console.error("[CF_ORDER_ERR] Gagal mengirim order video:", { code: err?.code, message: err?.message, err });

@@ -1563,11 +1563,13 @@ export default function PreProductionPanel({
                         activeDetailScript.status === SCRIPT_STATUSES.APPROVED_SHOOT ||
                         activeDetailScript.status === SCRIPT_STATUSES.DONE_TAKE;
 
-                      // Gunakan link dari draft jika ada, agar otomatis terisi meski belum di-save ke DB
-                      const currentDraftLink = String(rawFootageDrafts[detailBrandTab] || "").trim();
+                      // Gunakan link dari draft jika ada, fallback ke link yang sudah tersimpan di Firestore
+                      const currentDraftLink = String(
+                        rawFootageDrafts[detailBrandTab] ?? activeDetailScript.rawFootageByBrand?.[detailBrandTab] ?? ""
+                      ).trim();
                       const isBrandTaken = Boolean(activeDetailScript.takeStatusByBrand?.[detailBrandTab]);
 
-                      // Kesiapan kirim brand aktif (prioritaskan draft link)
+                      // Kesiapan kirim brand aktif
                       const readyToSend = isApproved && isBrandTaken && Boolean(currentDraftLink);
 
                       if (!isApproved) return null;
@@ -1585,19 +1587,6 @@ export default function PreProductionPanel({
                           rawFootageUrl: brandLink
                         };
                       };
-
-                      // Automatic trigger
-                      if (readyToSend && !activeDetailScript.isOrdered) {
-                        setTimeout(() => {
-                          onSendToOrder(getUpdatedScript(detailBrandTab), detailBrandTab);
-                          setDetailScriptId(null);
-                        }, 500); // Beri jeda agar state input sinkron
-                        return (
-                          <div className="p-2 text-center text-xs text-sky-700 font-bold border border-sky-200 rounded-xl bg-sky-50">
-                            Mengirim ke Order Editor...
-                          </div>
-                        );
-                      }
 
                       const handleSend = (brand) => {
                         onSendToOrder(getUpdatedScript(brand), brand);
@@ -1645,7 +1634,11 @@ export default function PreProductionPanel({
                             }`}
                           >
                             <Video className="w-3.5 h-3.5" />
-                            {readyToSend ? `Kirim Ulang "${detailBrandTab}"` : `Kirim Manual "${detailBrandTab}"`}
+                            {activeDetailScript.isOrdered
+                              ? `Kirim Ulang "${detailBrandTab}"`
+                              : readyToSend
+                              ? `Kirim "${detailBrandTab}" ke Order Editor`
+                              : `Kirim Manual "${detailBrandTab}"`}
                           </button>
                           {(activeDetailScript.selectedBrands || []).length > 1 && (
                             <button
