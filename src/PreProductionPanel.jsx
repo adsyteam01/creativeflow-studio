@@ -1566,6 +1566,13 @@ export default function PreProductionPanel({
                       ).trim();
                       const readyToSend = isApproved && isBrandTaken && Boolean(brandRawSaved);
                       if (!isApproved) return null;
+                      if (readyToSend) {
+                        setTimeout(() => {
+                          onSendToOrder(activeDetailScript, detailBrandTab);
+                          setDetailScriptId(null);
+                        }, 0);
+                        return null;
+                      }
                       if (!readyToSend) {
                         return (
                           <span className="text-[11px] text-slate-500 font-medium">
