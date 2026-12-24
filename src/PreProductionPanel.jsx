@@ -1560,20 +1560,36 @@ export default function PreProductionPanel({
                       const isApproved =
                         activeDetailScript.status === SCRIPT_STATUSES.APPROVED_SHOOT ||
                         activeDetailScript.status === SCRIPT_STATUSES.DONE_TAKE;
+
+                      // Gunakan link dari draft jika ada, agar otomatis terisi meski belum di-save ke DB
+                      const currentDraftLink = String(rawFootageDrafts[detailBrandTab] || "").trim();
                       const isBrandTaken = Boolean(activeDetailScript.takeStatusByBrand?.[detailBrandTab]);
-                      const brandRawSaved = String(
-                        activeDetailScript.rawFootageByBrand?.[detailBrandTab] || ""
-                      ).trim();
-                      const readyToSend = isApproved && isBrandTaken && Boolean(brandRawSaved);
+
+                      // Kesiapan kirim brand aktif (prioritaskan draft link)
+                      const readyToSend = isApproved && isBrandTaken && Boolean(currentDraftLink);
 
                       if (!isApproved) return null;
 
-                      // Automatic trigger for everyone (including BM)
+                      // Helper untuk menyiapkan payload script dengan link terbaru
+                      const getUpdatedScript = (brand) => {
+                        const brandLink = rawFootageDrafts[brand] || activeDetailScript.rawFootageByBrand?.[brand] || "";
+                        return {
+                          ...activeDetailScript,
+                          rawFootageByBrand: {
+                            ...activeDetailScript.rawFootageByBrand,
+                            [brand]: brandLink
+                          },
+                          // Tambahkan field flat untuk kompatibilitas form order
+                          rawFootageUrl: brandLink
+                        };
+                      };
+
+                      // Automatic trigger
                       if (readyToSend && !activeDetailScript.isOrdered) {
                         setTimeout(() => {
-                          onSendToOrder(activeDetailScript, detailBrandTab);
+                          onSendToOrder(getUpdatedScript(detailBrandTab), detailBrandTab);
                           setDetailScriptId(null);
-                        }, 0);
+                        }, 500); // Beri jeda agar state input sinkron
                         return (
                           <div className="p-2 text-center text-xs text-sky-700 font-bold border border-sky-200 rounded-xl bg-sky-50">
                             Mengirim ke Order Editor...
@@ -1581,32 +1597,24 @@ export default function PreProductionPanel({
                         );
                       }
 
-                      // Show manual button if not sent, or if user wants to re-send (e.g. failed)
                       const handleSend = (brand) => {
-                        // Use the latest draft raw footage link if available
-                        const updatedScript = {
-                          ...activeDetailScript,
-                          rawFootageByBrand: {
-                            ...activeDetailScript.rawFootageByBrand,
-                            [brand]: rawFootageDrafts[brand] || activeDetailScript.rawFootageByBrand?.[brand]
-                          }
-                        };
-                        onSendToOrder(updatedScript, brand);
+                        onSendToOrder(getUpdatedScript(brand), brand);
                         setDetailScriptId(null);
                       };
 
                       const handleSendAll = () => {
-                        (activeDetailScript.selectedBrands || []).forEach((brand) => {
-                          const updatedScript = {
-                            ...activeDetailScript,
-                            rawFootageByBrand: {
-                              ...activeDetailScript.rawFootageByBrand,
-                              [brand]: rawFootageDrafts[brand] || activeDetailScript.rawFootageByBrand?.[brand]
-                            }
-                          };
-                          onSendToOrder(updatedScript, brand);
+                        const brands = activeDetailScript.selectedBrands || [];
+                        // Kirim berurutan dengan jeda agar modal di parent tidak tabrakan
+                        brands.forEach((brand, index) => {
+                          setTimeout(() => {
+                            onSendToOrder(getUpdatedScript(brand), brand);
+                          }, index * 800);
                         });
-                        setDetailScriptId(null);
+
+                        // Tutup detail setelah semua dipicu
+                        setTimeout(() => {
+                          setDetailScriptId(null);
+                        }, brands.length * 800);
                       };
 
                       return (
@@ -1630,7 +1638,7 @@ export default function PreProductionPanel({
                               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                             >
                               <Video className="w-3.5 h-3.5" />
-                              Kirim Semua Brand
+                              Kirim Semua Brand ({activeDetailScript.selectedBrands.length})
                             </button>
                           )}
                         </div>
