@@ -1526,6 +1526,23 @@ export default function PreProductionPanel({
                                       [brand]: e.target.value,
                                     }))
                                   }
+                                  onPaste={(e) => {
+                                    if (!canEditTakeAndRaw || !onUpdateRawFootage) return;
+                                    const pasted = String(e.clipboardData?.getData("text") || "").trim();
+                                    if (!pasted) return;
+                                    if (/^https?:\/\//i.test(pasted)) {
+                                      setRawFootageDrafts((prev) => ({ ...prev, [brand]: pasted }));
+                                      onUpdateRawFootage(activeDetailScript, brand, pasted);
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    if (!canEditTakeAndRaw || !onUpdateRawFootage) return;
+                                    const nextVal = String(e.target.value || "").trim();
+                                    const savedVal = String(activeDetailScript.rawFootageByBrand?.[brand] || "").trim();
+                                    if (nextVal !== savedVal && (!nextVal || /^https?:\/\//i.test(nextVal))) {
+                                      onUpdateRawFootage(activeDetailScript, brand, nextVal);
+                                    }
+                                  }}
                                   placeholder={`https://drive.google.com/... (${brand})`}
                                   className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                                 />
