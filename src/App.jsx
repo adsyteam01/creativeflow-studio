@@ -2535,7 +2535,7 @@ function CreativeFlowApp() {
     }
   };
 
-  const handleTogglePreProdTakeBrand = async (scriptObj, brand, nextVal) => {
+  const handleTogglePreProdTakeBrand = async (scriptObj, brand, nextVal, rawUrl = null) => {
     if (isAuditor) {
       triggerAuditorLockToast();
       return;
@@ -2555,9 +2555,16 @@ function CreativeFlowApp() {
       : scriptObj?.status === SCRIPT_STATUSES.DONE_TAKE
       ? SCRIPT_STATUSES.APPROVED_SHOOT
       : scriptObj?.status;
+
+    // Update raw footage map if provided (auto-save from draft)
+    const nextRawMap = rawUrl !== null
+      ? { ...(scriptObj?.rawFootageByBrand || {}), [brand]: String(rawUrl).trim() }
+      : null;
+
     await updateScriptRecord(scriptObj, {
       takeStatusByBrand: nextTakeMap,
       takeDoneByBrand: nextTakeByBrand,
+      ...(nextRawMap ? { rawFootageByBrand: nextRawMap, rawFootageUrl: String(rawUrl).trim() } : {}),
       ...(nextVal && actorLabel ? { takeDoneBy: actorLabel } : {}),
       ...(nextStatus ? { status: nextStatus } : {}),
     });
@@ -2575,7 +2582,8 @@ function CreativeFlowApp() {
     };
     await updateScriptRecord(scriptObj, {
       rawFootageByBrand: nextRawMap,
-      ...(cleanUrl ? { rawFootageUrl: cleanUrl } : {}),
+      // Selalu update field flat agar form order punya referensi terbaru untuk brand ini
+      rawFootageUrl: cleanUrl,
     });
   };
 
@@ -2597,20 +2605,39 @@ function CreativeFlowApp() {
     }
   };
 
-  const handleSendScriptToOrder = async (scriptObj, brandName) => {
+  const handleSendScriptToOrder = async (scriptObj, brandNameOrNames) => {
     if (isAuditor) {
       triggerAuditorLockToast();
       return;
     }
     if (!scriptObj) return;
+
+    const isBatch = Array.isArray(brandNameOrNames);
+    const brandNames = isBatch ? brandNameOrNames : [brandNameOrNames];
+    const firstBrand = brandNames[0] || "";
+
     const list = Array.isArray(tiktokAccounts) ? tiktokAccounts : [];
-    const matchedAcc = list.find(
-      (a) =>
-        String(a?.brandName || "").trim().toLowerCase() === String(brandName || "").trim().toLowerCase() ||
-        String(a?.accountName || "").trim().toLowerCase().includes(String(brandName || "").trim().toLowerCase())
-    );
-    const accName = matchedAcc?.accountName || brandName || "";
-    const scriptText = String(scriptObj.scriptsByBrand?.[brandName] || "").trim();
+
+    // Cari semua akun yang cocok untuk semua brand yang dikirim
+    const selectedAccs = [];
+    brandNames.forEach(bn => {
+      const matched = list.find(
+        (a) =>
+          String(a?.brandName || "").trim().toLowerCase() === String(bn || "").trim().toLowerCase() ||
+          String(a?.accountName || "").trim().toLowerCase().includes(String(bn || "").trim().toLowerCase())
+      );
+      if (matched?.accountName) {
+        if (!selectedAccs.includes(matched.accountName)) {
+          selectedAccs.push(matched.accountName);
+        }
+      } else if (bn && !selectedAccs.includes(bn)) {
+        selectedAccs.push(bn);
+      }
+    });
+
+    const firstAccName = selectedAccs[0] || "";
+    const scriptText = String(scriptObj.scriptsByBrand?.[firstBrand] || "").trim();
+
     const metaLines = [
       scriptObj.location ? `Lokasi: ${scriptObj.location}` : "",
       scriptObj.talentCount ? `Talent: ${scriptObj.talentCount} orang` : "",
@@ -2620,15 +2647,18 @@ function CreativeFlowApp() {
       .join(" | ");
     const combinedBrief = [metaLines, scriptText].filter(Boolean).join("\n\n");
 
-    setNewTitle(`${scriptObj.title} (${brandName})`);
-    setNewBrand(accName);
-    setSelectedOrderAccounts(accName ? [accName] : []);
+    setNewTitle(`${scriptObj.title}${isBatch ? "" : ` (${firstBrand})`}`);
+    setNewBrand(firstAccName);
+    setSelectedOrderAccounts(selectedAccs);
+
     if (scriptObj.category) setNewContentType(scriptObj.category);
     setNewBrief(combinedBrief);
     setNewReferenceUrl(scriptObj.referenceUrl || "");
+
+    // Prioritaskan link spesifik brand (atau brand pertama jika batch)
     const brandRawUrl = (
-      String(scriptObj.rawFootageUrl || "").trim() ||
-      String(scriptObj.rawFootageByBrand?.[brandName] || "").trim()
+      String(scriptObj.rawFootageByBrand?.[firstBrand] || "").trim() ||
+      String(scriptObj.rawFootageUrl || "").trim()
     );
     setNewRawFootageUrl(brandRawUrl);
     setIsNewOrderOpen(true);

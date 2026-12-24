@@ -1422,11 +1422,13 @@ export default function PreProductionPanel({
                                 type="checkbox"
                                 disabled={!canEditTakeAndRaw}
                                 checked={checked}
-                                onChange={() =>
-                                  canEditTakeAndRaw &&
-                                  onToggleTakeBrand &&
-                                  onToggleTakeBrand(activeDetailScript, brand, !checked)
-                                }
+                                onChange={() => {
+                                  if (canEditTakeAndRaw && onToggleTakeBrand) {
+                                    // Kirim juga link draft terbaru saat toggle agar otomatis tersimpan
+                                    const currentDraft = rawFootageDrafts[brand];
+                                    onToggleTakeBrand(activeDetailScript, brand, !checked, currentDraft);
+                                  }
+                                }}
                                 className="w-4 h-4 accent-emerald-600 disabled:cursor-not-allowed cursor-pointer"
                               />
                             </label>
@@ -1604,17 +1606,31 @@ export default function PreProductionPanel({
 
                       const handleSendAll = () => {
                         const brands = activeDetailScript.selectedBrands || [];
-                        // Kirim berurutan dengan jeda agar modal di parent tidak tabrakan
-                        brands.forEach((brand, index) => {
-                          setTimeout(() => {
-                            onSendToOrder(getUpdatedScript(brand), brand);
-                          }, index * 800);
+                        if (brands.length === 0) return;
+
+                        // Bangun payload dengan link RAW Footage per-brand untuk semua brand
+                        const rawFootageByBrandAll = {};
+                        brands.forEach((b) => {
+                          rawFootageByBrandAll[b] =
+                            rawFootageDrafts[b] ||
+                            activeDetailScript.rawFootageByBrand?.[b] ||
+                            "";
                         });
 
-                        // Tutup detail setelah semua dipicu
-                        setTimeout(() => {
-                          setDetailScriptId(null);
-                        }, brands.length * 800);
+                        const scriptWithAllLinks = {
+                          ...activeDetailScript,
+                          rawFootageByBrand: {
+                            ...activeDetailScript.rawFootageByBrand,
+                            ...rawFootageByBrandAll,
+                          },
+                          // Flat field untuk kompatibilitas form order (brand pertama)
+                          rawFootageUrl: rawFootageByBrandAll[brands[0]] || "",
+                        };
+
+                        // Kirim semua brand sekaligus dalam satu payload array
+                        // Ini akan memicu modal Order Editor dengan semua akun terpilih
+                        onSendToOrder(scriptWithAllLinks, brands);
+                        setDetailScriptId(null);
                       };
 
                       return (
