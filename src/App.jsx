@@ -2691,9 +2691,9 @@ function CreativeFlowApp() {
     setNewStoryboardUrl(String(scriptObj.storyboardUrl || "").trim());
     const scriptYbRaw = String(scriptObj?.yellowBasketType || "").trim().toLowerCase();
     setNewYellowBasket(
-      scriptYbRaw === "tanpa_keranjang" || scriptObj?.hasYellowBasket === false
-        ? "tanpa_keranjang"
-        : "dengan_keranjang"
+      scriptYbRaw === "dengan_keranjang" || scriptObj?.hasYellowBasket === true
+        ? "dengan_keranjang"
+        : "tanpa_keranjang"
     );
     setIsNewOrderOpen(true);
 
