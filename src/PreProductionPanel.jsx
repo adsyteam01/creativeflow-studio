@@ -440,14 +440,14 @@ export default function PreProductionPanel({
     setIsFormOpen(true);
   };
 
-  const openDetailModal = (scriptObj) => {
+  const openDetailModal = (scriptObj, preferredBrand = "") => {
     if (!scriptObj) return;
     const brands =
       Array.isArray(scriptObj.selectedBrands) && scriptObj.selectedBrands.length > 0
         ? scriptObj.selectedBrands
         : [];
     setDetailScriptId(scriptObj.docId || scriptObj.id);
-    setDetailBrandTab(brands[0] || "");
+    setDetailBrandTab(preferredBrand && brands.includes(preferredBrand) ? preferredBrand : brands[0] || "");
     const initialRawMap = {};
     const hasPerBrandMap = Boolean(scriptObj.rawFootageByBrand && typeof scriptObj.rawFootageByBrand === "object");
     brands.forEach((b) => {
@@ -697,47 +697,58 @@ export default function PreProductionPanel({
               Klik "Buat Script Baru" untuk mulai menyusun konsep konten, storyboard, dan jadwal take.
             </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {filteredScripts.map((item) => {
-              const stTheme = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP[SCRIPT_STATUSES.DRAFT];
-              const brands = Array.isArray(item.selectedBrands) ? item.selectedBrands : [];
-              const takeStatus = item.takeStatusByBrand || {};
-              const doneTakeCount = brands.filter((b) => Boolean(takeStatus[b])).length;
+        ) : (() => {
+          const activeScripts = filteredScripts.filter((s) => s?.isOrdered !== true);
+          const orderedScripts = filteredScripts.filter((s) => s?.isOrdered === true);
+          const renderScriptCard = (item) => {
+            const stTheme = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP[SCRIPT_STATUSES.DRAFT];
+            const brands = Array.isArray(item.selectedBrands) ? item.selectedBrands : [];
+            const takeStatus = item.takeStatusByBrand || {};
+            const doneTakeCount = brands.filter((b) => Boolean(takeStatus[b])).length;
+            const isOrderedCard = item?.isOrdered === true;
 
-              return (
-                <div
-                  key={item.docId || item.id}
-                  onClick={() => openDetailModal(item)}
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-sky-300 p-4 shadow-2xs hover:shadow-sm transition cursor-pointer flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {item.pilarKonten ? (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                            {item.pilarKonten}
-                          </span>
-                        ) : null}
-                        {item.formatKonten ? (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
-                            {item.formatKonten}
-                          </span>
-                        ) : null}
-                        {!item.pilarKonten && !item.formatKonten && (
-                          <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">
-                            {item.category || "Konten"}
-                          </span>
-                        )}
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${stTheme.badge}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${stTheme.dot}`} />
-                          {item.status}
+            return (
+              <div
+                key={item.docId || item.id}
+                onClick={() => openDetailModal(item)}
+                className={`rounded-2xl border p-4 shadow-2xs hover:shadow-sm transition cursor-pointer flex flex-col justify-between gap-3 ${
+                  isOrderedCard
+                    ? "bg-amber-50/60 border-amber-300/80 hover:border-amber-400"
+                    : "bg-white border-slate-200 hover:border-sky-300"
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isOrderedCard && (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">
+                          Sudah Order Editor
                         </span>
-                      </div>
-                      {item.shootDate && (
-                        <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200 shrink-0">
-                          Take: {formatIsoToShortId(item.shootDate)}
+                      )}
+                      {item.pilarKonten ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                          {item.pilarKonten}
                         </span>
+                      ) : null}
+                      {item.formatKonten ? (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                          {item.formatKonten}
+                        </span>
+                      ) : null}
+                      {!item.pilarKonten && !item.formatKonten && (
+                        <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold">
+                          {item.category || "Konten"}
+                        </span>
+                      )}
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${stTheme.badge}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${stTheme.dot}`} />
+                        {item.status}
+                      </span>
+                    </div>
+                    {item.shootDate && (
+                      <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200 shrink-0">
+                        Take: {formatIsoToShortId(item.shootDate)}
+                      </span>
                       )}
                     </div>
 
@@ -792,15 +803,40 @@ export default function PreProductionPanel({
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
                     <span className="text-slate-500 font-medium">
-                      Take Brand: <strong className="text-slate-800">{doneTakeCount}/{brands.length}</strong>
+                    Take Brand: <strong className="text-slate-800">{doneTakeCount}/{brands.length}</strong>
+                  </span>
+                  <span className="font-bold text-sky-700">Lihat & Kelola →</span>
+                </div>
+              </div>
+            );
+          };
+
+          return (
+            <div className="space-y-5">
+              {activeScripts.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {activeScripts.map(renderScriptCard)}
+                </div>
+              )}
+
+              {orderedScripts.length > 0 && (
+                <div className="space-y-2.5 pt-2 border-t border-amber-200/80">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wide text-amber-800">
+                      Sudah Order ke Editor ({orderedScripts.length})
+                    </h3>
+                    <span className="text-[11px] font-medium text-amber-700">
+                      Script yang sudah diteruskan ke antrean edit
                     </span>
-                    <span className="font-bold text-sky-700">Lihat & Kelola →</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {orderedScripts.map(renderScriptCard)}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )
+              )}
+            </div>
+          );
+        })()
       ) : (
         /* TAB 2: KALENDER SHOOT KHUSUS PRA-PRODUKSI */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 items-start">
@@ -1733,11 +1769,55 @@ export default function PreProductionPanel({
                   <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
                     {cfg.emptyText}
                   </div>
+                ) : kpiModalKey === "ordered" ? (
+                  modalScripts.flatMap((s) => {
+                    const sId = s.docId || s.id;
+                    const brandsArr =
+                      Array.isArray(s.selectedBrands) && s.selectedBrands.length > 0
+                        ? s.selectedBrands
+                        : Array.isArray(s.brands) && s.brands.length > 0
+                        ? s.brands
+                        : [s.accountName || s.brand || "-"];
+                    return brandsArr.map((brandName, idx) => {
+                      const chipTheme = BRAND_CHIP_THEMES[idx % BRAND_CHIP_THEMES.length];
+                      return (
+                        <button
+                          key={`${sId}_${brandName}`}
+                          type="button"
+                          onClick={() => {
+                            setKpiModalKey(null);
+                            openDetailModal(s, brandName);
+                          }}
+                          className="w-full text-left p-3.5 rounded-2xl border border-slate-200 hover:border-amber-400 bg-slate-50/70 hover:bg-amber-50/40 transition cursor-pointer flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${chipTheme}`}>
+                                {brandName}
+                              </span>
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {s.title || "Untitled Script"}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {s.shootDate ? `Shoot: ${s.shootDate}` : "Tanpa tanggal shoot"}
+                              {s.location ? ` · Lokasi: ${s.location}` : ""}
+                            </p>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-sky-700 shrink-0">
+                            Buka →
+                          </span>
+                        </button>
+                      );
+                    });
+                  })
                 ) : (
                   modalScripts.map((s) => {
                     const sId = s.docId || s.id;
                     const brandsList =
-                      Array.isArray(s.brands) && s.brands.length > 0
+                      Array.isArray(s.selectedBrands) && s.selectedBrands.length > 0
+                        ? s.selectedBrands.join(", ")
+                        : Array.isArray(s.brands) && s.brands.length > 0
                         ? s.brands.join(", ")
                         : s.accountName || s.brand || "-";
                     return (
@@ -1790,7 +1870,7 @@ export default function PreProductionPanel({
   );
 }
 
-function StoryboardLightbox({ src, onClose }) {
+export function StoryboardLightbox({ src, onClose }) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const gestureRef = React.useRef({

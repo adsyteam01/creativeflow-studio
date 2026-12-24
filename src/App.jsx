@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, AlertCircle, Play, Pause, Volume2, VolumeX, Download, Bell, Film, LogOut, X, ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, Send, Wrench, Eye, EyeOff, Trash2, Pencil, Home, FileText, TrendingUp, Smartphone, LayoutGrid, BarChart3, Users, Settings, Lock, Zap } from "lucide-react";
 import { auth, db } from "./firebase";
@@ -9,7 +10,7 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole, isAuditorRole,
   getRoleLabel, validateOrderTransition, canViewAllTiktokAccounts, canCreateTiktokAccount, canEditTiktokCard, canCreateOrder, canCurateOrder, canMarkPosted } from "./workflowRules.js";
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
-import PreProductionPanel, { SCRIPT_STATUSES } from "./PreProductionPanel.jsx";
+import PreProductionPanel, { SCRIPT_STATUSES, StoryboardLightbox } from "./PreProductionPanel.jsx";
 function lazyWithRetry(importer, key) {
   return lazy(() =>
     importer()
@@ -1761,6 +1762,9 @@ function CreativeFlowApp() {
   const [newYellowBasket, setNewYellowBasket] = useState("dengan_keranjang");
   const [newBrief, setNewBrief] = useState("");
   const [newRawFootageUrl, setNewRawFootageUrl] = useState("");
+  const [newRawFootageByAccount, setNewRawFootageByAccount] = useState({});
+  const [newStoryboardUrl, setNewStoryboardUrl] = useState("");
+  const [orderStoryboardZoomUrl, setOrderStoryboardZoomUrl] = useState("");
   const [newReferenceUrl, setNewReferenceUrl] = useState("");
   const [newDeadline, setNewDeadline] = useState("");
   const [newPriority, setNewPriority] = useState("Normal");
@@ -1788,8 +1792,13 @@ function CreativeFlowApp() {
   const [ftBrief, setFtBrief] = useState("");
   const [ftVideoUrl, setFtVideoUrl] = useState("");
   const [ftPostingDate, setFtPostingDate] = useState("");
+  const [ftPostingTime, setFtPostingTime] = useState("");
+  const [ftCaption, setFtCaption] = useState("");
   const [ftYellowBasket, setFtYellowBasket] = useState("dengan_keranjang");
   const [ftContentType, setFtContentType] = useState("");
+  const [ftPillar, setFtPillar] = useState("");
+  const [ftSelectedAccounts, setFtSelectedAccounts] = useState([]);
+  const [ftVideoByAccount, setFtVideoByAccount] = useState({});
   const [ftAccBm, setFtAccBm] = useState(false);
   const [ftIsTiktokDropdownOpen, setFtIsTiktokDropdownOpen] = useState(false);
   const [showProductivityPanel, setShowProductivityPanel] = useState(false);
@@ -2624,18 +2633,22 @@ function CreativeFlowApp() {
 
     // Cari semua akun yang cocok untuk semua brand yang dikirim
     const selectedAccs = [];
+    const perAccRaw = {};
     brandNames.forEach(bn => {
       const matched = list.find(
         (a) =>
           String(a?.brandName || "").trim().toLowerCase() === String(bn || "").trim().toLowerCase() ||
           String(a?.accountName || "").trim().toLowerCase().includes(String(bn || "").trim().toLowerCase())
       );
-      if (matched?.accountName) {
-        if (!selectedAccs.includes(matched.accountName)) {
-          selectedAccs.push(matched.accountName);
+      const targetAccName = matched?.accountName || bn;
+      if (targetAccName) {
+        if (!selectedAccs.includes(targetAccName)) {
+          selectedAccs.push(targetAccName);
         }
-      } else if (bn && !selectedAccs.includes(bn)) {
-        selectedAccs.push(bn);
+        const rawForBrand = String(scriptObj.rawFootageByBrand?.[bn] || "").trim();
+        if (rawForBrand) {
+          perAccRaw[targetAccName] = rawForBrand;
+        }
       }
     });
 
@@ -2674,6 +2687,8 @@ function CreativeFlowApp() {
       String(scriptObj.rawFootageUrl || "").trim()
     );
     setNewRawFootageUrl(brandRawUrl);
+    setNewRawFootageByAccount(perAccRaw);
+    setNewStoryboardUrl(String(scriptObj.storyboardUrl || "").trim());
     setIsNewOrderOpen(true);
 
     // Simpan ID script yang sedang dikirim — baru ditandai isOrdered: true SETELAH order benar-benar disubmit
@@ -4308,6 +4323,26 @@ function CreativeFlowApp() {
     );
   }, [matchedOrderTiktokAccount]);
 
+  const pilarKontenLowerSet = useMemo(
+    () => new Set(PILAR_KONTEN_TYPES.map((p) => String(p || "").trim().toLowerCase())),
+    []
+  );
+
+  const orderModalPillarOptions = useMemo(() => {
+    if (!matchedOrderTiktokAccount) return [];
+    const matched = orderModalContentTypes.filter((item) =>
+      pilarKontenLowerSet.has(String(item || "").trim().toLowerCase())
+    );
+    return matched;
+  }, [matchedOrderTiktokAccount, orderModalContentTypes, pilarKontenLowerSet]);
+
+  const orderModalFormatOptions = useMemo(() => {
+    if (!matchedOrderTiktokAccount) return [];
+    return orderModalContentTypes.filter(
+      (item) => !pilarKontenLowerSet.has(String(item || "").trim().toLowerCase())
+    );
+  }, [matchedOrderTiktokAccount, orderModalContentTypes, pilarKontenLowerSet]);
+
   const matchedFashtrackTiktokAccount = useMemo(() => {
     const q = String(typeof ftBrand !== "undefined" ? ftBrand : "").trim().toLowerCase();
     if (!q || !Array.isArray(tiktokAccounts)) return null;
@@ -4330,6 +4365,20 @@ function CreativeFlowApp() {
       new Set((Array.isArray(cleaned) ? cleaned : []).map((x) => String(x || "").trim()).filter(Boolean))
     );
   }, [matchedFashtrackTiktokAccount]);
+
+  const fashtrackPillarOptions = useMemo(() => {
+    if (!matchedFashtrackTiktokAccount) return [];
+    return fashtrackOrderModalContentTypes.filter((item) =>
+      pilarKontenLowerSet.has(String(item || "").trim().toLowerCase())
+    );
+  }, [matchedFashtrackTiktokAccount, fashtrackOrderModalContentTypes, pilarKontenLowerSet]);
+
+  const fashtrackFormatOptions = useMemo(() => {
+    if (!matchedFashtrackTiktokAccount) return [];
+    return fashtrackOrderModalContentTypes.filter(
+      (item) => !pilarKontenLowerSet.has(String(item || "").trim().toLowerCase())
+    );
+  }, [matchedFashtrackTiktokAccount, fashtrackOrderModalContentTypes, pilarKontenLowerSet]);
 
   const parseNumberedTitles = (rawText) => {
     const text = String(rawText || "").trim();
@@ -4471,7 +4520,11 @@ function CreativeFlowApp() {
             yellowBasketType: newYellowBasket === "tanpa_keranjang" ? "tanpa_keranjang" : "dengan_keranjang",
             hasYellowBasket: newYellowBasket !== "tanpa_keranjang",
             brief: String(typeof newBrief !== "undefined" ? newBrief : "").trim(),
-            rawFootageUrl: String(typeof newRawFootageUrl !== "undefined" ? newRawFootageUrl : "").trim(),
+            rawFootageUrl: String(
+              (newRawFootageByAccount && newRawFootageByAccount[accName]) ||
+              (typeof newRawFootageUrl !== "undefined" ? newRawFootageUrl : "")
+            ).trim(),
+            storyboardUrl: String(newStoryboardUrl || "").trim(),
             referenceUrl: String(typeof newReferenceUrl !== "undefined" ? newReferenceUrl : "").trim(),
             deadline: String(typeof newDeadline !== "undefined" ? newDeadline : "").trim(),
             priority: String(typeof newPriority !== "undefined" && newPriority ? newPriority : "Normal").trim(),
@@ -4522,6 +4575,8 @@ function CreativeFlowApp() {
       setNewYellowBasket("dengan_keranjang");
       if (typeof setNewBrief === "function") setNewBrief("");
       if (typeof setNewRawFootageUrl === "function") setNewRawFootageUrl("");
+      setNewRawFootageByAccount({});
+      setNewStoryboardUrl("");
       if (typeof setNewReferenceUrl === "function") setNewReferenceUrl("");
       // Tandai script Pra-Produksi sebagai sudah di-order SETELAH order berhasil dibuat
       const orderedScriptId = pendingOrderedScriptIdRef.current;
@@ -4575,10 +4630,19 @@ function CreativeFlowApp() {
     const cleanBrief = String(typeof ftBrief !== "undefined" ? ftBrief : "").trim();
     const cleanVideoUrl = String(typeof ftVideoUrl !== "undefined" ? ftVideoUrl : "").trim();
     const cleanPostingDate = String(typeof ftPostingDate !== "undefined" ? ftPostingDate : "").trim();
+    const cleanPostingTime = String(typeof ftPostingTime !== "undefined" ? ftPostingTime : "").trim();
+    const cleanCaption = String(typeof ftCaption !== "undefined" ? ftCaption : "").trim();
     const cleanContentType = String(typeof ftContentType !== "undefined" ? ftContentType : "").trim();
     const cleanYellowBasket = String(typeof ftYellowBasket !== "undefined" ? ftYellowBasket : "dengan_keranjang").trim();
+    const cleanPillar = String(typeof ftPillar !== "undefined" ? ftPillar : "").trim();
+    const targetFtAccounts =
+      Array.isArray(ftSelectedAccounts) && ftSelectedAccounts.length > 0
+        ? ftSelectedAccounts.map((a) => String(a || "").trim()).filter(Boolean)
+        : cleanBrand
+        ? [cleanBrand]
+        : [];
 
-    if (!cleanBrand || !cleanTitle) {
+    if (targetFtAccounts.length === 0 || !cleanTitle) {
       alert("Isi akun TikTok/brand dan judul konten terlebih dahulu.");
       releaseOrderLock();
       return;
@@ -4587,56 +4651,74 @@ function CreativeFlowApp() {
     // Jika "acc BM" dicentang, lewati kurasi BM dan langsung Siap Posting.
     // Jika tidak, harus melewati kurasi BM dulu (status Kurasi BM).
     const initialStatus = ftAccBm ? ORDER_STATUSES.READY_TO_POST : ORDER_STATUSES.BM_CURATION;
-
-    const baseOrderId = `FT-${Date.now()}`;
-    const itemOrder = {
-      id: baseOrderId,
-      batchId: "",
-      batchGroupId: "",
-      batchIndex: 1,
-      batchTotal: 1,
-      title: cleanTitle,
-      baseTitle: cleanTitle,
-      brand: cleanBrand,
-      brandCategory: cleanBrand,
-      contentCategory: "",
-      accountName: cleanBrand,
-      platform: "TikTok",
-      type: "",
-      yellowBasketType: cleanYellowBasket,
-      hasYellowBasket: cleanYellowBasket === "dengan_keranjang",
-      brief: cleanBrief,
-      videoUrl: cleanVideoUrl,
-      referenceUrl: cleanReferenceUrl,
-      postingDate: cleanPostingDate,
-      contentType: cleanContentType,
-      assignedEditor: "",
-      status: initialStatus,
-      isPosted: false,
-      requestedByUid: currentUser?.uid || currentUser?.id || "",
-      requestedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
-      requestedBy: currentUser?.name || currentUser?.email || "Team Produksi",
-      requestedByRole: currentUser?.role || WORKFLOW_ROLES.PRODUCTION,
-      isFashtrack: true,
-      fashtrackAccBm: Boolean(ftAccBm),
-      createdAt: new Date().toISOString(),
-    };
+    const batchGroupId = targetFtAccounts.length > 1 ? `FT-BATCH-${Date.now()}` : "";
 
     try {
-      if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
-        const docRef = await addDoc(collection(db, "orders"), itemOrder);
-        itemOrder.docId = docRef.id;
-        if (import.meta.env.DEV) console.info("[CF_FASTTRACK_SAVED] tersimpan ke Firestore orders:", docRef.id, itemOrder.id);
-      }
+      for (let i = 0; i < targetFtAccounts.length; i += 1) {
+        const accName = targetFtAccounts[i];
+        const accVideoUrl = String(ftVideoByAccount?.[accName] || cleanVideoUrl).trim();
+        const baseOrderId = `FT-${Date.now()}-${i + 1}`;
+        const itemOrder = {
+          id: baseOrderId,
+          batchId: "",
+          batchGroupId,
+          batchIndex: i + 1,
+          batchTotal: targetFtAccounts.length,
+          title: cleanTitle,
+          baseTitle: cleanTitle,
+          brand: accName,
+          brandCategory: accName,
+          contentCategory: cleanContentType,
+          accountName: accName,
+          platform: "TikTok",
+          pillar: cleanPillar,
+          type: cleanContentType,
+          yellowBasketType: cleanYellowBasket,
+          hasYellowBasket: cleanYellowBasket === "dengan_keranjang",
+          brief: cleanBrief,
+          videoUrl: accVideoUrl,
+          referenceUrl: cleanReferenceUrl,
+          postingDate: cleanPostingDate,
+          scheduleDate: cleanPostingDate,
+          scheduledDate: cleanPostingDate,
+          scheduleTime: cleanPostingTime,
+          scheduledTime: cleanPostingTime,
+          caption: cleanCaption,
+          scheduledCaption: cleanCaption,
+          postCaption: cleanCaption,
+          contentType: cleanContentType,
+          assignedEditor: "",
+          status: initialStatus,
+          isPosted: false,
+          requestedByUid: currentUser?.uid || currentUser?.id || "",
+          requestedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
+          requestedBy: currentUser?.name || currentUser?.email || "Team Produksi",
+          requestedByRole: currentUser?.role || WORKFLOW_ROLES.PRODUCTION,
+          isFashtrack: true,
+          fashtrackAccBm: Boolean(ftAccBm),
+          createdAt: new Date().toISOString(),
+        };
 
-      await dispatchWorkflowWaNotifications({
-        eventType: "order_created",
-        order: itemOrder,
-        teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
-        actor: typeof currentUser !== "undefined" ? currentUser : {},
-        note: cleanBrief || "",
-        sendFn: sendWorkflowWaViaApi,
-      });
+        if (import.meta.env.DEV && currentUser?.isDevPreview) {
+          itemOrder.docId = `dev-${baseOrderId}`;
+          setOrders((prev) => [itemOrder, ...(Array.isArray(prev) ? prev : [])]);
+        } else if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
+          const docRef = await addDoc(collection(db, "orders"), itemOrder);
+          itemOrder.docId = docRef.id;
+          if (import.meta.env.DEV) console.info("[CF_FASTTRACK_SAVED] tersimpan ke Firestore orders:", docRef.id, itemOrder.id);
+        }
+
+        if (!(import.meta.env.DEV && currentUser?.isDevPreview)) {
+          await dispatchWorkflowWaNotifications({
+            eventType: "order_created",
+            order: itemOrder,
+            teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
+            actor: typeof currentUser !== "undefined" ? currentUser : {},
+            note: cleanBrief || "",
+            sendFn: sendWorkflowWaViaApi,
+          });
+        }
+      }
 
       setFtBrand("");
       setFtTitle("");
@@ -4644,7 +4726,12 @@ function CreativeFlowApp() {
       setFtBrief("");
       setFtVideoUrl("");
       setFtPostingDate("");
+      setFtPostingTime("");
+      setFtCaption("");
+      setFtPillar("");
       setFtContentType("");
+      setFtSelectedAccounts([]);
+      setFtVideoByAccount({});
       setFtYellowBasket("dengan_keranjang");
       setFtAccBm(false);
       setIsFashtrackOpen(false);
@@ -5186,6 +5273,15 @@ function CreativeFlowApp() {
         </div>
       )}
       <AppDownloadPromoModal />
+      {orderStoryboardZoomUrl &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <StoryboardLightbox
+            src={orderStoryboardZoomUrl}
+            onClose={() => setOrderStoryboardZoomUrl("")}
+          />,
+          document.body
+        )}
 
       {import.meta.env.DEV && devPreviewRole && (
         <div className="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -5949,6 +6045,8 @@ function CreativeFlowApp() {
       setNewPillar("");
                             if (typeof setNewBrief === "function") setNewBrief("");
                             if (typeof setNewRawFootageUrl === "function") setNewRawFootageUrl("");
+      setNewRawFootageByAccount({});
+      setNewStoryboardUrl("");
                             if (typeof setNewReferenceUrl === "function") setNewReferenceUrl("");
                             if (typeof setNewDeadline === "function") setNewDeadline("");
                             if (typeof setNewPriority === "function") setNewPriority("Normal");
@@ -5969,8 +6067,14 @@ function CreativeFlowApp() {
                             setFtBrief("");
                             setFtVideoUrl("");
                             setFtPostingDate("");
+                            setFtPostingTime("");
+                            setFtCaption("");
                             setFtYellowBasket("dengan_keranjang");
+                            setFtPillar("");
                             setFtContentType("");
+                            setFtSelectedAccounts([]);
+                            setFtVideoByAccount({});
+                            setIsFashtrackOpen(true);
                           }}
                           title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-red-700 cursor-pointer"}`}>
                             {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Zap className="w-4 h-4 fill-white" />}fashtrack Video
@@ -8736,13 +8840,13 @@ function CreativeFlowApp() {
                 )}
           
                 {isNewOrderOpen && (
-                  <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full p-6 shadow-xl space-y-4" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(254, 243, 199, 0.38) 100%)" }}>
-                      <div className="flex items-center justify-between">
+                  <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-start lg:items-center justify-center p-3 sm:p-4 overflow-y-auto no-scrollbar">
+                    <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full my-auto shadow-xl flex flex-col lg:max-h-[90dvh] lg:overflow-hidden" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(254, 243, 199, 0.38) 100%)" }}>
+                      <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-3 border-b border-slate-100/80 shrink-0">
                         <h3 className="font-bold text-base text-slate-900">Buat Order Video Vertikal (9:16)</h3>
-                        <button type="button" onClick={() => setIsNewOrderOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => { setIsNewOrderOpen(false); setSelectedOrderAccounts([]); setNewRawFootageByAccount({}); setNewPillar(""); setNewContentType(""); }} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
-                      <form onSubmit={(e) => { if (typeof handleCreateOrder === "function") return handleCreateOrder(e); e.preventDefault(); }} className="space-y-3.5">
+                      <form onSubmit={(e) => { if (typeof handleCreateOrder === "function") return handleCreateOrder(e); e.preventDefault(); }} className="space-y-3.5 px-5 sm:px-6 py-4 lg:overflow-y-auto no-scrollbar">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="relative">
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Akun Tiktok</label>
@@ -8793,7 +8897,10 @@ function CreativeFlowApp() {
                               </div>
                             </div>
                             {isTiktokDropdownOpen && (
-                              <div className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg py-1 transition-all duration-150">
+                              <div
+                                style={{ backgroundColor: "#ffffff", backgroundImage: "none" }}
+                                className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-300 shadow-2xl py-1 transition-all duration-150"
+                              >
                                 {(Array.isArray(tiktokAccounts) ? tiktokAccounts : [])
                                   .filter((acc) => {
                                     const q = (newBrand || "").trim().toLowerCase();
@@ -8813,7 +8920,8 @@ function CreativeFlowApp() {
                                         onMouseDown={(e) => {
                                           e.preventDefault();
                                           setNewBrand(acc.accountName);
-                                          setNewContentType(Array.isArray(cleanTypes) && cleanTypes.length > 0 ? cleanTypes[0] : "");
+                                          setNewPillar("");
+                                          setNewContentType("");
                                           setIsTiktokDropdownOpen(false);
                                         }}
                                         className="w-full text-left px-3.5 py-2 hover:bg-sky-50/80 transition flex flex-col cursor-pointer border-b border-slate-50 last:border-b-0"
@@ -8846,12 +8954,13 @@ function CreativeFlowApp() {
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Pilar konten</label>
                             <select
-                              value={newPillar}
+                              value={orderModalPillarOptions.includes(newPillar) ? newPillar : ""}
                               onChange={(e) => setNewPillar(e.target.value)}
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800"
+                              disabled={orderModalPillarOptions.length === 0}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
                             >
-                              <option value="">Pilih pilar konten</option>
-                              {PILAR_KONTEN_TYPES.map((p, idx) => (
+                              <option value="">{orderModalPillarOptions.length === 0 ? "Pilih akun TikTok dulu" : "Pilih pilar konten"}</option>
+                              {orderModalPillarOptions.map((p, idx) => (
                                 <option key={String(p) + "_" + idx} value={p}>
                                   {p}
                                 </option>
@@ -8861,13 +8970,13 @@ function CreativeFlowApp() {
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis konten</label>
                             <select
-                              value={orderModalContentTypes.includes(newContentType) ? newContentType : ""}
+                              value={orderModalFormatOptions.includes(newContentType) ? newContentType : ""}
                               onChange={(e) => setNewContentType(e.target.value)}
-                              disabled={orderModalContentTypes.length === 0}
+                              disabled={orderModalFormatOptions.length === 0}
                               className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
                             >
-                              <option value="">{orderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
-                              {orderModalContentTypes.map((ct, idx) => (
+                              <option value="">{orderModalFormatOptions.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
+                              {orderModalFormatOptions.map((ct, idx) => (
                                 <option key={String(ct) + "_" + idx} value={ct}>
                                   {ct}
                                 </option>
@@ -8929,7 +9038,7 @@ function CreativeFlowApp() {
                           );
                           const primaryTypes = getTypesForAcc(primaryObj);
                           const activeContentType = String(
-                            newContentType || primaryTypes[0] || ""
+                            newContentType || newPillar || ""
                           ).trim();
           
                           const sameCategoryAccounts = activeContentType
@@ -9066,8 +9175,43 @@ function CreativeFlowApp() {
                           <textarea required rows={3} value={newBrief} onChange={(e) => setNewBrief(e.target.value)} placeholder="Tulis hook, pacing, caption, atau referensi gaya edit..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link RAW Footage <span className="text-rose-600">*</span></label>
-                          <input type="url" required value={newRawFootageUrl} onChange={(e) => setNewRawFootageUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Link RAW Footage {selectedOrderAccounts.length > 1 ? `(${selectedOrderAccounts.length} akun)` : ""} <span className="text-rose-600">*</span>
+                          </label>
+                          {selectedOrderAccounts.length > 1 ? (
+                            <div className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/40 p-2.5">
+                              {selectedOrderAccounts.map((accName) => {
+                                const accVal =
+                                  newRawFootageByAccount[accName] !== undefined
+                                    ? newRawFootageByAccount[accName]
+                                    : "";
+                                return (
+                                  <div key={accName} className="space-y-1">
+                                    <span className="block text-[11px] font-bold text-slate-700">
+                                      {accName}
+                                    </span>
+                                    <input
+                                      type="url"
+                                      required
+                                      value={accVal}
+                                      onChange={(e) => {
+                                        const v = e.target.value;
+                                        setNewRawFootageByAccount((prev) => ({
+                                          ...prev,
+                                          [accName]: v,
+                                        }));
+                                        if (accName === newBrand) setNewRawFootageUrl(v);
+                                      }}
+                                      placeholder={`https://drive.google.com/... (${accName})`}
+                                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <input type="url" required value={newRawFootageUrl} onChange={(e) => setNewRawFootageUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          )}
                         </div>
           
                         
@@ -9097,7 +9241,7 @@ function CreativeFlowApp() {
                         </div>
           
                         <div className="pt-2 flex justify-end gap-2">
-                          <button type="button" onClick={() => setIsNewOrderOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+                          <button type="button" onClick={() => { setIsNewOrderOpen(false); setSelectedOrderAccounts([]); setNewRawFootageByAccount({}); setNewPillar(""); setNewContentType(""); }} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
                           <button type="submit" className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm">Kirim Order (Otomatis Antrean + WA)</button>
                         </div>
                       </form>
@@ -9106,13 +9250,13 @@ function CreativeFlowApp() {
                 )}
 
                 {isFashtrackOpen && (
-                  <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full p-6 shadow-xl space-y-4" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(229, 245, 233, 0.38) 100%)" }}>
-                      <div className="flex items-center justify-between">
+                  <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-start lg:items-center justify-center p-3 sm:p-4 overflow-y-auto no-scrollbar">
+                    <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full my-auto shadow-xl flex flex-col lg:max-h-[90dvh] lg:overflow-hidden" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(229, 245, 233, 0.38) 100%)" }}>
+                      <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-3 border-b border-slate-100/80 shrink-0">
                         <h3 className="font-bold text-base text-slate-900 flex items-center gap-2"><Zap className="w-4 h-4 text-red-600 fill-red-600 shrink-0" /> fashtrack Video</h3>
-                        <button type="button" onClick={() => setIsFashtrackOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => { setIsFashtrackOpen(false); setFtSelectedAccounts([]); setFtVideoByAccount({}); setFtPillar(""); setFtContentType(""); }} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
-                      <form onSubmit={(e) => { if (typeof handleCreateFashtrackOrder === "function") return handleCreateFashtrackOrder(e); e.preventDefault(); }} className="space-y-3.5">
+                      <form onSubmit={(e) => { if (typeof handleCreateFashtrackOrder === "function") return handleCreateFashtrackOrder(e); e.preventDefault(); }} className="space-y-3.5 px-5 sm:px-6 py-4 lg:overflow-y-auto no-scrollbar">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="relative">
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Akun Tiktok / Brand</label>
@@ -9160,7 +9304,10 @@ function CreativeFlowApp() {
                               </div>
                             </div>
                             {ftIsTiktokDropdownOpen && (
-                              <div className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg py-1 transition-all duration-150">
+                              <div
+                                style={{ backgroundColor: "#ffffff", backgroundImage: "none" }}
+                                className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-300 shadow-2xl py-1 transition-all duration-150"
+                              >
                                 {(Array.isArray(tiktokAccounts) ? tiktokAccounts : [])
                                   .filter((acc) => {
                                     const q = (ftBrand || "").trim().toLowerCase();
@@ -9178,8 +9325,8 @@ function CreativeFlowApp() {
                                       onMouseDown={(e) => {
                                         e.preventDefault();
                                         setFtBrand(acc.accountName);
-                                        const cleanTypes = Array.isArray(acc.contentTypes) ? sanitizeContentTypes(acc.contentTypes) : [];
-                                        setFtContentType(Array.isArray(cleanTypes) && cleanTypes.length > 0 ? cleanTypes[0] : "");
+                                        setFtPillar("");
+                                        setFtContentType("");
                                         setFtIsTiktokDropdownOpen(false);
                                       }}
                                       className="w-full text-left px-3.5 py-2 hover:bg-sky-50/80 transition flex flex-col cursor-pointer border-b border-slate-50 last:border-b-0"
@@ -9206,16 +9353,34 @@ function CreativeFlowApp() {
                               <option value="TikTok">TikTok</option>
                             </select>
                           </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Pilar konten</label>
+                            <select
+                              value={fashtrackPillarOptions.includes(ftPillar) ? ftPillar : ""}
+                              onChange={(e) => setFtPillar(e.target.value)}
+                              disabled={fashtrackPillarOptions.length === 0}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+                            >
+                              <option value="">{fashtrackPillarOptions.length === 0 ? "Pilih akun TikTok dulu" : "Pilih pilar konten"}</option>
+                              {fashtrackPillarOptions.map((p, idx) => (
+                                <option key={String(p) + "_" + idx} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Konten</label>
                             <select
-                              value={fashtrackOrderModalContentTypes.includes(ftContentType) ? ftContentType : ""}
+                              value={fashtrackFormatOptions.includes(ftContentType) ? ftContentType : ""}
                               onChange={(e) => setFtContentType(e.target.value)}
-                              disabled={fashtrackOrderModalContentTypes.length === 0}
+                              disabled={fashtrackFormatOptions.length === 0}
                               className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 transition text-sm bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
                             >
-                              <option value="">{fashtrackOrderModalContentTypes.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
-                              {fashtrackOrderModalContentTypes.map((ct, idx) => (
+                              <option value="">{fashtrackFormatOptions.length === 0 ? "Pilih akun TikTok dulu" : "Pilih jenis konten"}</option>
+                              {fashtrackFormatOptions.map((ct, idx) => (
                                 <option key={String(ct) + "_" + idx} value={ct}>
                                   {ct}
                                 </option>
@@ -9254,6 +9419,73 @@ function CreativeFlowApp() {
                             </button>
                           </div>
                         </div>
+                        {(Boolean(String(ftBrand || "").trim()) || ftSelectedAccounts.length > 0) && Array.isArray(tiktokAccounts) && tiktokAccounts.length > 1 && (() => {
+                          const allFtAccounts = tiktokAccounts
+                            .map((a) => String(a?.accountName || "").trim())
+                            .filter(Boolean);
+                          const currentFtSelected =
+                            ftSelectedAccounts.length > 0
+                              ? ftSelectedAccounts
+                              : ftBrand
+                              ? [ftBrand]
+                              : [];
+                          const toggleFtAccount = (accName) => {
+                            setFtSelectedAccounts((prev) => {
+                              const base = prev.length > 0 ? prev : ftBrand ? [ftBrand] : [];
+                              const exists = base.some((x) => x.toLowerCase() === accName.toLowerCase());
+                              let next;
+                              if (exists) {
+                                if (base.length === 1) return base;
+                                next = base.filter((x) => x.toLowerCase() !== accName.toLowerCase());
+                              } else {
+                                next = [...base, accName];
+                              }
+                              setFtBrand(next[0] || "");
+                              return next;
+                            });
+                          };
+                          return (
+                            <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                                <span>
+                                  Pilih Akun TikTok <span className="text-slate-500">({currentFtSelected.length} dipilih)</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFtSelectedAccounts(allFtAccounts);
+                                    if (allFtAccounts[0]) setFtBrand(allFtAccounts[0]);
+                                  }}
+                                  className="text-sky-700 font-semibold hover:underline cursor-pointer whitespace-nowrap"
+                                >
+                                  Pilih semua ({allFtAccounts.length})
+                                </button>
+                              </div>
+                              <div className="flex flex-row flex-wrap items-center gap-1.5">
+                                {allFtAccounts.map((accName) => {
+                                  const isChecked = currentFtSelected.some(
+                                    (s) => s.toLowerCase() === accName.toLowerCase()
+                                  );
+                                  return (
+                                    <button
+                                      key={accName}
+                                      type="button"
+                                      onClick={() => toggleFtAccount(accName)}
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
+                                        isChecked
+                                          ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs"
+                                          : "bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50"
+                                      }`}
+                                    >
+                                      <span>{isChecked ? "✓" : "+"}</span>
+                                      <span>{accName}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })()}
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Judul Konten</label>
                           <input type="text" required value={ftTitle} onChange={(e) => setFtTitle(e.target.value)} placeholder="Contoh: Hook 3 Detik Promo Spesial" className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
@@ -9267,17 +9499,51 @@ function CreativeFlowApp() {
                           <textarea rows={3} value={ftBrief} onChange={(e) => setFtBrief(e.target.value)} placeholder="Tulis hook, pacing, caption, atau referensi gaya edit..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Link Video <span className="text-rose-600">*</span></label>
-                          <input type="url" required value={ftVideoUrl} onChange={(e) => setFtVideoUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Link Video {ftSelectedAccounts.length > 1 ? `(${ftSelectedAccounts.length} akun)` : ""} <span className="text-rose-600">*</span>
+                          </label>
+                          {ftSelectedAccounts.length > 1 ? (
+                            <div className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/40 p-2.5">
+                              {ftSelectedAccounts.map((accName) => (
+                                <div key={accName} className="space-y-1">
+                                  <span className="block text-[11px] font-bold text-slate-700">{accName}</span>
+                                  <input
+                                    type="url"
+                                    required
+                                    value={ftVideoByAccount[accName] || ""}
+                                    onChange={(e) => {
+                                      const v = e.target.value;
+                                      setFtVideoByAccount((prev) => ({ ...prev, [accName]: v }));
+                                      if (accName === ftBrand) setFtVideoUrl(v);
+                                    }}
+                                    placeholder={`https://drive.google.com/... (${accName})`}
+                                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <input type="url" required value={ftVideoUrl} onChange={(e) => setFtVideoUrl(e.target.value)} placeholder="https://drive.google.com/..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Posting (DD/MM/YYYY)</label>
+                            <input type="date" value={ftPostingDate} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => setFtPostingDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm cursor-pointer bg-white" />
+                            {ftPostingDate && (
+                              <p className="mt-1 text-[11px] font-medium text-slate-500">
+                                Format tanggal: <span className="font-bold text-slate-700">{(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ftPostingDate).trim()); return m ? `${m[3]}/${m[2]}/${m[1]}` : ftPostingDate; })()}</span>
+                              </p>
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Jam Upload</label>
+                            <input type="time" value={ftPostingTime} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => setFtPostingTime(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm cursor-pointer bg-white" />
+                          </div>
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Posting (DD/MM/YYYY)</label>
-                          <input type="date" value={ftPostingDate} onChange={(e) => setFtPostingDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-                          {ftPostingDate && (
-                            <p className="mt-1 text-[11px] font-medium text-slate-500">
-                              Format tanggal: <span className="font-bold text-slate-700">{(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ftPostingDate).trim()); return m ? `${m[3]}/${m[2]}/${m[1]}` : ftPostingDate; })()}</span>
-                            </p>
-                          )}
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Caption Video (Opsional)</label>
+                          <textarea rows={2} value={ftCaption} onChange={(e) => setFtCaption(e.target.value)} placeholder="Tulis caption & hashtag posting..." className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
                         </div>
 
                         {/* Acc BM checkbox — checked => langsung Siap Posting, unchecked => Kurasi BM */}
@@ -9299,7 +9565,7 @@ function CreativeFlowApp() {
                         </div>
 
                         <div className="pt-2 flex justify-end gap-2">
-                          <button type="button" onClick={() => setIsFashtrackOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+                          <button type="button" onClick={() => { setIsFashtrackOpen(false); setFtSelectedAccounts([]); setFtVideoByAccount({}); setFtPillar(""); setFtContentType(""); }} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
                           <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 hover:shadow-sm">Kirim ke BM</button>
                         </div>
                       </form>
@@ -9729,6 +9995,26 @@ function CreativeFlowApp() {
                                 <span>-</span>
                               )}
                             </div>
+                            {selectedOrder.storyboardUrl && (
+                              <div className="pt-2 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold text-slate-800">Storyboard:</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setOrderStoryboardZoomUrl(selectedOrder.storyboardUrl)}
+                                    className="text-[11px] font-bold text-sky-700 hover:underline cursor-pointer"
+                                  >
+                                    Perbesar (Zoom)
+                                  </button>
+                                </div>
+                                <img
+                                  src={selectedOrder.storyboardUrl}
+                                  alt="Storyboard Order"
+                                  onClick={() => setOrderStoryboardZoomUrl(selectedOrder.storyboardUrl)}
+                                  className="w-full max-h-48 object-contain rounded-xl border border-slate-200 bg-white cursor-zoom-in"
+                                />
+                              </div>
+                            )}
                             {selectedOrder.revisionNote && (
                               <div className="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 whitespace-pre-wrap [overflow-wrap:anywhere]">
                                 <span className="font-bold">Catatan Revisi:</span> {selectedOrder.revisionNote}
