@@ -7681,14 +7681,8 @@ function CreativeFlowApp() {
                       return (
                         <>
                           <section className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-baseline gap-2">
-                                <h2 className="text-base font-bold text-slate-900">Jenis Konten</h2>
-                                <span className="text-xs font-medium text-slate-500">
-                                  {contentTypeCards.length} jenis konten · klik untuk lihat Antrean &amp; Revisi
-                                </span>
-                              </div>
-                              {selectedEditorContentType !== "Semua" && (
+                            {selectedEditorContentType !== "Semua" && (
+                              <div className="flex justify-end">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedEditorContentType("Semua")}
@@ -7696,8 +7690,8 @@ function CreativeFlowApp() {
                                 >
                                   Tampilkan semua jenis konten
                                 </button>
-                              )}
-                            </div>
+                              </div>
+                            )}
           
                             {contentTypeCards.length === 0 ? (
                               <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">
@@ -7783,11 +7777,9 @@ function CreativeFlowApp() {
                               return (
                                 <div className="space-y-4">
                                   {pillarCards.length > 0 && (
-                                    <div className="space-y-2">
-                                      <div className="flex items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold">
-                                          Pilar Konten ({pillarCards.length})
-                                        </span>
+                                    <div className="space-y-2.5">
+                                      <div className="w-full py-2.5 px-4 rounded-xl bg-emerald-100/90 border border-emerald-300/80 text-emerald-900 text-sm font-extrabold tracking-wide text-center shadow-2xs">
+                                        Pilar Konten ({pillarCards.length})
                                       </div>
                                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
                                         {pillarCards.map(renderTypeCard)}
@@ -7795,11 +7787,9 @@ function CreativeFlowApp() {
                                     </div>
                                   )}
                                   {formatCards.length > 0 && (
-                                    <div className="space-y-2">
-                                      <div className="flex items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 text-[10.5px] font-bold">
-                                          Jenis / Format Konten ({formatCards.length})
-                                        </span>
+                                    <div className="space-y-2.5">
+                                      <div className="w-full py-2.5 px-4 rounded-xl bg-amber-100/90 border border-amber-300/80 text-amber-900 text-sm font-extrabold tracking-wide text-center shadow-2xs">
+                                        Jenis / Format Konten ({formatCards.length})
                                       </div>
                                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
                                         {formatCards.map(renderTypeCard)}
