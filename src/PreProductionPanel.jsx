@@ -1424,8 +1424,11 @@ export default function PreProductionPanel({
                                 checked={checked}
                                 onChange={() => {
                                   if (canEditTakeAndRaw && onToggleTakeBrand) {
-                                    // Kirim juga link draft terbaru saat toggle agar otomatis tersimpan
-                                    const currentDraft = rawFootageDrafts[brand];
+                                    // Kirim link draft hanya jika memang diisi agar tidak menimpa link tersimpan dengan undefined
+                                    const currentDraft =
+                                      typeof rawFootageDrafts[brand] === "string" && rawFootageDrafts[brand].trim()
+                                        ? rawFootageDrafts[brand].trim()
+                                        : null;
                                     onToggleTakeBrand(activeDetailScript, brand, !checked, currentDraft);
                                   }
                                 }}

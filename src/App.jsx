@@ -2557,15 +2557,17 @@ function CreativeFlowApp() {
       ? SCRIPT_STATUSES.APPROVED_SHOOT
       : scriptObj?.status;
 
-    // Update raw footage map if provided (auto-save from draft)
-    const nextRawMap = rawUrl !== null
-      ? { ...(scriptObj?.rawFootageByBrand || {}), [brand]: String(rawUrl).trim() }
+    // Update raw footage map ONLY if a non-empty string was explicitly provided
+    // (never overwrite a saved link with undefined / empty string on checkbox toggle)
+    const hasValidRawUrl = typeof rawUrl === "string" && rawUrl.trim() !== "" && rawUrl.trim() !== "undefined";
+    const nextRawMap = hasValidRawUrl
+      ? { ...(scriptObj?.rawFootageByBrand || {}), [brand]: rawUrl.trim() }
       : null;
 
     await updateScriptRecord(scriptObj, {
       takeStatusByBrand: nextTakeMap,
       takeDoneByBrand: nextTakeByBrand,
-      ...(nextRawMap ? { rawFootageByBrand: nextRawMap, rawFootageUrl: String(rawUrl).trim() } : {}),
+      ...(nextRawMap ? { rawFootageByBrand: nextRawMap, rawFootageUrl: rawUrl.trim() } : {}),
       ...(nextVal && actorLabel ? { takeDoneBy: actorLabel } : {}),
       ...(nextStatus ? { status: nextStatus } : {}),
     });
