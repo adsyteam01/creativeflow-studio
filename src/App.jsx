@@ -2689,6 +2689,12 @@ function CreativeFlowApp() {
     setNewRawFootageUrl(brandRawUrl);
     setNewRawFootageByAccount(perAccRaw);
     setNewStoryboardUrl(String(scriptObj.storyboardUrl || "").trim());
+    const scriptYbRaw = String(scriptObj?.yellowBasketType || "").trim().toLowerCase();
+    setNewYellowBasket(
+      scriptYbRaw === "tanpa_keranjang" || scriptObj?.hasYellowBasket === false
+        ? "tanpa_keranjang"
+        : "dengan_keranjang"
+    );
     setIsNewOrderOpen(true);
 
     // Simpan ID script yang sedang dikirim — baru ditandai isOrdered: true SETELAH order benar-benar disubmit

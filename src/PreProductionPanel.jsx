@@ -233,6 +233,7 @@ export default function PreProductionPanel({
   const [formTalentCount, setFormTalentCount] = useState("1");
   const [formLocation, setFormLocation] = useState("");
   const [formStoryboardUrl, setFormStoryboardUrl] = useState("");
+  const [formYellowBasket, setFormYellowBasket] = useState("dengan_keranjang");
   const [formBrands, setFormBrands] = useState([]);
   const [formActiveBrand, setFormActiveBrand] = useState("");
   const [formScriptsByBrand, setFormScriptsByBrand] = useState({});
@@ -402,6 +403,7 @@ export default function PreProductionPanel({
     setFormTalentCount("1");
     setFormLocation("");
     setFormStoryboardUrl("");
+    setFormYellowBasket("dengan_keranjang");
     setFormBrands(initialBrands);
     setFormActiveBrand(initialBrands[0] || "");
     setFormScriptsByBrand({});
@@ -434,6 +436,12 @@ export default function PreProductionPanel({
     setFormTalentCount(String(scriptObj.talentCount || "1"));
     setFormLocation(scriptObj.location || "");
     setFormStoryboardUrl(scriptObj.storyboardUrl || "");
+    const rawYb = String(scriptObj?.yellowBasketType || "").trim().toLowerCase();
+    setFormYellowBasket(
+      rawYb === "tanpa_keranjang" || scriptObj?.hasYellowBasket === false
+        ? "tanpa_keranjang"
+        : "dengan_keranjang"
+    );
     setFormBrands(brands);
     setFormActiveBrand(brands[0] || "");
     setFormScriptsByBrand({ ...(scriptObj.scriptsByBrand || {}) });
@@ -522,6 +530,8 @@ export default function PreProductionPanel({
           talentCount: Number(formTalentCount) || 1,
           location: formLocation.trim(),
           storyboardUrl: formStoryboardUrl.trim(),
+          yellowBasketType: formYellowBasket === "tanpa_keranjang" ? "tanpa_keranjang" : "dengan_keranjang",
+          hasYellowBasket: formYellowBasket !== "tanpa_keranjang",
           selectedBrands: formBrands,
           scriptsByBrand: formScriptsByBrand,
           status: targetStatus,
@@ -1092,6 +1102,36 @@ export default function PreProductionPanel({
                         <option key={f} value={f}>{f}</option>
                       ))}
                     </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Opsi Keranjang Kuning</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormYellowBasket("dengan_keranjang")}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        formYellowBasket === "dengan_keranjang"
+                          ? "bg-amber-50 border-amber-400 text-amber-900 shadow-2xs"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${formYellowBasket === "dengan_keranjang" ? "bg-amber-500" : "bg-slate-300"}`} />
+                      Dengan Keranjang Kuning
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormYellowBasket("tanpa_keranjang")}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        formYellowBasket === "tanpa_keranjang"
+                          ? "bg-slate-100 border-slate-400 text-slate-900 shadow-2xs"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${formYellowBasket === "tanpa_keranjang" ? "bg-slate-600" : "bg-slate-300"}`} />
+                      Tanpa Keranjang Kuning
+                    </button>
                   </div>
                 </div>
 
