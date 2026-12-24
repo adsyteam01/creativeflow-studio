@@ -1331,23 +1331,46 @@ export default function PreProductionPanel({
               >
                 Batal
               </button>
-              <button
-                type="button"
-                disabled={isSavingForm}
-                onClick={() => handleSubmitForm(SCRIPT_STATUSES.DRAFT)}
-                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 cursor-pointer"
-              >
-                Simpan Draft
-              </button>
-              <button
-                type="button"
-                disabled={isSavingForm}
-                onClick={() => handleSubmitForm(SCRIPT_STATUSES.APPROVED_SHOOT)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                Siap Produksi
-              </button>
+              {(() => {
+                const editingScriptObj = editingScriptId
+                  ? (Array.isArray(scripts) ? scripts : []).find((s) => (s.docId || s.id) === editingScriptId)
+                  : null;
+                const isEditingDoneTake = editingScriptObj?.status === SCRIPT_STATUSES.DONE_TAKE;
+                if (isEditingDoneTake) {
+                  return (
+                    <button
+                      type="button"
+                      disabled={isSavingForm}
+                      onClick={() => handleSubmitForm(SCRIPT_STATUSES.DONE_TAKE)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Simpan Perubahan
+                    </button>
+                  );
+                }
+                return (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isSavingForm}
+                      onClick={() => handleSubmitForm(SCRIPT_STATUSES.DRAFT)}
+                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 cursor-pointer"
+                    >
+                      Simpan Draft
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSavingForm}
+                      onClick={() => handleSubmitForm(SCRIPT_STATUSES.APPROVED_SHOOT)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Siap Produksi
+                    </button>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
