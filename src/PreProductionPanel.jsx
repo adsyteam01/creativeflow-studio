@@ -1516,7 +1516,22 @@ export default function PreProductionPanel({
                                 canEditTakeAndRaw ? "cursor-pointer" : "cursor-not-allowed"
                               }`}
                             >
-                              <span className="font-bold text-slate-800">Take {brand}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-bold text-slate-800">Take {brand}</span>
+                                {activeDetailScript.isOrdered ? (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[9.5px] font-bold">
+                                    Sudah Order
+                                  </span>
+                                ) : checked ? (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9.5px] font-bold">
+                                    Siap Kirim
+                                  </span>
+                                ) : (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[9.5px] font-bold">
+                                    Belum Take
+                                  </span>
+                                )}
+                              </div>
                               <input
                                 type="checkbox"
                                 disabled={!canEditTakeAndRaw || (!checked && !brandRawVal.trim())}
@@ -1613,8 +1628,10 @@ export default function PreProductionPanel({
                       `Belum ada naskah script untuk brand ${detailBrandTab}.`}
                   </div>
 
-                  {/* Panel Catatan Brand Manager (notes only) */}
-                  {isBrandManager && (
+                  {/* Panel Catatan Brand Manager (disembunyikan jika sudah Selesai Take / Sudah Order) */}
+                  {isBrandManager &&
+                    activeDetailScript.status !== SCRIPT_STATUSES.DONE_TAKE &&
+                    activeDetailScript.isOrdered !== true && (
                     <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2.5">
                       <div className="text-xs font-bold text-slate-800">
                         Catatan Brand Manager
