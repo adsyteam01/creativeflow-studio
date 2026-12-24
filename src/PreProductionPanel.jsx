@@ -1571,7 +1571,7 @@ export default function PreProductionPanel({
                           onSendToOrder(activeDetailScript, detailBrandTab);
                           setDetailScriptId(null);
                         }, 0);
-                        return null;
+                        return <div className="p-4 text-center text-xs text-sky-700 font-bold">Sedang mengirim ke Order Editor...</div>;
                       }
                       if (!readyToSend) {
                         return (
