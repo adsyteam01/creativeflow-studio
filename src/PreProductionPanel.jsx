@@ -1582,22 +1582,58 @@ export default function PreProductionPanel({
                       }
 
                       // Show manual button if not sent, or if user wants to re-send (e.g. failed)
+                      const handleSend = (brand) => {
+                        // Use the latest draft raw footage link if available
+                        const updatedScript = {
+                          ...activeDetailScript,
+                          rawFootageByBrand: {
+                            ...activeDetailScript.rawFootageByBrand,
+                            [brand]: rawFootageDrafts[brand] || activeDetailScript.rawFootageByBrand?.[brand]
+                          }
+                        };
+                        onSendToOrder(updatedScript, brand);
+                        setDetailScriptId(null);
+                      };
+
+                      const handleSendAll = () => {
+                        (activeDetailScript.selectedBrands || []).forEach((brand) => {
+                          const updatedScript = {
+                            ...activeDetailScript,
+                            rawFootageByBrand: {
+                              ...activeDetailScript.rawFootageByBrand,
+                              [brand]: rawFootageDrafts[brand] || activeDetailScript.rawFootageByBrand?.[brand]
+                            }
+                          };
+                          onSendToOrder(updatedScript, brand);
+                        });
+                        setDetailScriptId(null);
+                      };
+
                       return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSendToOrder(activeDetailScript, detailBrandTab);
-                            setDetailScriptId(null);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                            readyToSend
-                              ? "bg-slate-900 hover:bg-slate-800 text-white"
-                              : "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                          }`}
-                        >
-                          <Video className="w-3.5 h-3.5" />
-                          {readyToSend ? `Kirim Ulang "${detailBrandTab}"` : `Kirim Manual "${detailBrandTab}"`}
-                        </button>
+                        <div className="flex flex-col gap-2 w-full">
+                          <button
+                            type="button"
+                            onClick={() => handleSend(detailBrandTab)}
+                            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                              readyToSend
+                                ? "bg-slate-900 hover:bg-slate-800 text-white"
+                                : "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                            }`}
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            {readyToSend ? `Kirim Ulang "${detailBrandTab}"` : `Kirim Manual "${detailBrandTab}"`}
+                          </button>
+                          {(activeDetailScript.selectedBrands || []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={handleSendAll}
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                              Kirim Semua Brand
+                            </button>
+                          )}
+                        </div>
                       );
                     })()}
                   </div>
