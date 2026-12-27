@@ -1000,15 +1000,29 @@ export default function PreProductionPanel({
                           </span>
                           <h4 className="text-xs font-bold text-slate-900 mt-1">{item.title}</h4>
                         </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            item.status === SCRIPT_STATUSES.DONE_TAKE
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-sky-50 text-sky-700 border-sky-200"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
+                        {(() => {
+                          const allBrandsTaken =
+                            brands.length > 0 && brands.every((b) => Boolean(takeStatus[b]));
+                          if (item.isOrdered) {
+                            return (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-100 text-amber-800 border-amber-300 shrink-0">
+                                Sudah Order Editor
+                              </span>
+                            );
+                          }
+                          if (item.status === SCRIPT_STATUSES.DONE_TAKE || allBrandsTaken) {
+                            return (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">
+                                Selesai Take
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-50 text-sky-700 border-sky-200 shrink-0">
+                              {item.status}
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
