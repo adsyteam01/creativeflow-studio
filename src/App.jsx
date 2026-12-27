@@ -1790,6 +1790,7 @@ function CreativeFlowApp() {
     rawFootageUrl: "",
   });
   const [showContentHistory, setShowContentHistory] = useState(false);
+  const [editorPillarFilter, setEditorPillarFilter] = useState("Semua");
 
   // Fashtrack Konten state (Team Produksi submih video hasil langsung ke BM)
   const [isFashtrackOpen, setIsFashtrackOpen] = useState(false);
@@ -7595,6 +7596,8 @@ function CreativeFlowApp() {
                         const rawList = [];
                         if (Array.isArray(ord?.contentTypes)) rawList.push(...ord.contentTypes);
                         for (const key of [
+                          "pillar",
+                          "pilarKonten",
                           "contentType",
                           "jenisKonten",
                           "tipeKonten",
@@ -7603,6 +7606,8 @@ function CreativeFlowApp() {
                         ]) {
                           if (ord && ord[key]) rawList.push(ord[key]);
                         }
+                        const briefMatch = /(?:^|\n|\|)\s*Pilar:\s*([^|\n]+)/i.exec(String(ord?.brief || ""));
+                        if (briefMatch && briefMatch[1]) rawList.push(briefMatch[1].trim());
                         const cleaned =
                           typeof sanitizeContentTypes === "function"
                             ? sanitizeContentTypes(rawList)
@@ -8501,7 +8506,7 @@ function CreativeFlowApp() {
                     </section>
           
                     <section className="space-y-3">
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex items-baseline gap-2.5 min-w-0">
                           <h2 className="text-base font-bold text-slate-900 truncate">
                             {showContentHistory ? "Riwayat Konten" : "Daftar Order Video"}
@@ -8510,18 +8515,34 @@ function CreativeFlowApp() {
                             {(displayedBrandOrders?.length ?? 0)} order
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowContentHistory((prev) => !prev)}
-                          className={
-                            "px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 " +
-                            (showContentHistory
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white text-slate-700 border-slate-200 hover:border-sky-300 hover:text-sky-700")
-                          }
-                        >
-                          Riwayat Konten
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {Boolean(isEditor || String(currentUser?.role || "").toLowerCase().includes("editor")) && (
+                            <select
+                              value={editorPillarFilter}
+                              onChange={(e) => setEditorPillarFilter(e.target.value)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-200 bg-emerald-50/70 text-emerald-900 focus:border-emerald-400 focus:outline-none cursor-pointer"
+                            >
+                              <option value="Semua">Semua Pilar</option>
+                              {PILAR_KONTEN_TYPES.map((p) => (
+                                <option key={p} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowContentHistory((prev) => !prev)}
+                            className={
+                              "px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 " +
+                              (showContentHistory
+                                ? "bg-slate-900 text-white border-slate-900"
+                                : "bg-white text-slate-700 border-slate-200 hover:border-sky-300 hover:text-sky-700")
+                            }
+                          >
+                            Riwayat Konten
+                          </button>
+                        </div>
                       </div>
           
                       {(displayedBrandOrders?.length ?? 0) === 0 ? (
@@ -8645,8 +8666,27 @@ function CreativeFlowApp() {
                             );
                           }
           
+                          const getOrdPillar = (ord) => {
+                            const direct = String(ord?.pillar || ord?.pilarKonten || "").trim();
+                            if (direct) return direct;
+                            const m = /(?:^|\n|\|)\s*Pilar:\s*([^|\n]+)/i.exec(String(ord?.brief || ""));
+                            if (m && m[1]) return m[1].trim();
+                            for (const k of ["contentType", "category", "contentCategory"]) {
+                              const v = String(ord?.[k] || "").trim();
+                              if (v && pilarKontenLowerSet.has(v.toLowerCase())) return v;
+                            }
+                            return "";
+                          };
+
+                          const editorFilteredOrders =
+                            editorPillarFilter && editorPillarFilter !== "Semua"
+                              ? (displayedBrandOrders || []).filter(
+                                  (ord) => getOrdPillar(ord).toLowerCase() === editorPillarFilter.toLowerCase()
+                                )
+                              : displayedBrandOrders || [];
+
                           const editorGroupsMap = new Map();
-                          (displayedBrandOrders || []).forEach((ord) => {
+                          editorFilteredOrders.forEach((ord) => {
                             const rawAcc = String(
                               ord?.accountName || ord?.tiktokAccountName || ord?.brand || "Tanpa Akun"
                             ).trim();
@@ -8656,7 +8696,7 @@ function CreativeFlowApp() {
                                 : `@${rawAcc}`
                               : "@akun";
                             const kindLabel = String(
-                              ord?.contentType || ord?.type || ord?.contentCategory || "Umum"
+                              getOrdPillar(ord) || ord?.contentType || ord?.type || ord?.contentCategory || "Umum"
                             ).trim();
                             const groupKey = `${handleAcc.toLowerCase()}||${kindLabel.toLowerCase()}`;
                             if (!editorGroupsMap.has(groupKey)) {
