@@ -1490,7 +1490,19 @@ export default function PreProductionPanel({
                         <ClipboardCheck className="w-4 h-4 text-emerald-600" />
                         Keterangan Take per Brand
                       </div>
-                      {canEditTakeAndRaw ? (
+                      {activeDetailScript.isOrdered ? (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-[10px] font-bold text-amber-800">
+                          Sudah Order Editor
+                        </span>
+                      ) : activeDetailScript.status === SCRIPT_STATUSES.DONE_TAKE ||
+                        ((activeDetailScript.selectedBrands || []).length > 0 &&
+                          (activeDetailScript.selectedBrands || []).every((b) =>
+                            Boolean(activeDetailScript.takeStatusByBrand?.[b])
+                          )) ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-[10px] font-bold text-emerald-800">
+                          Selesai Take
+                        </span>
+                      ) : canEditTakeAndRaw ? (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-800">
                           Siap Ambil Konten
                         </span>
