@@ -350,8 +350,14 @@ export default function PreProductionPanel({
       if (!d) continue;
       if (!map[d]) map[d] = { total: 0, pending: 0, done: 0 };
       map[d].total += 1;
-      if (s.status === SCRIPT_STATUSES.DONE_TAKE) map[d].done += 1;
-      else map[d].pending += 1;
+      const sBrands = Array.isArray(s.selectedBrands) ? s.selectedBrands : [];
+      const allTaken =
+        sBrands.length > 0 && sBrands.every((b) => Boolean(s.takeStatusByBrand?.[b]));
+      if (s.isOrdered === true || s.status === SCRIPT_STATUSES.DONE_TAKE || allTaken) {
+        map[d].done += 1;
+      } else {
+        map[d].pending += 1;
+      }
     }
     return map;
   }, [shootCalendarScripts]);
