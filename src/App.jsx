@@ -445,6 +445,41 @@ function extractGoogleDriveId(url) {
   return "";
 }
 
+function extractGoogleDriveFolderId(url) {
+  if (!url) return "";
+  const matchFolder = String(url).match(/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([a-zA-Z0-9_-]+)/i);
+  return matchFolder && matchFolder[1] ? matchFolder[1] : "";
+}
+
+function extractFirstValidUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const m = s.match(/https?:\/\/[^\s]+/i);
+  return m ? m[0] : s;
+}
+
+function triggerDirectDownload(url, filename = "raw-video") {
+  if (!url) return;
+  const safeName = String(filename || "raw-video").replace(/[\\/:*?"<>|]/g, "_");
+  if (typeof window !== "undefined") {
+    if (window.webkit?.messageHandlers?.downloadFile) {
+      window.webkit.messageHandlers.downloadFile.postMessage({ url, filename: safeName });
+      return;
+    }
+    if (window.AndroidBridge?.downloadFile) {
+      window.AndroidBridge.downloadFile(url, safeName);
+      return;
+    }
+  }
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = safeName;
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
 function VideoPreviewPlayer({ previewUrl, title, platform, compact = false }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -1772,6 +1807,13 @@ function CreativeFlowApp() {
   const [newRawFootageByAccount, setNewRawFootageByAccount] = useState({});
   const [newStoryboardUrl, setNewStoryboardUrl] = useState("");
   const [orderStoryboardZoomUrl, setOrderStoryboardZoomUrl] = useState("");
+  const [rawDownloadState, setRawDownloadState] = useState({
+    loading: false,
+    message: "",
+    error: "",
+    folderName: "",
+    files: [],
+  });
   const [newReferenceUrl, setNewReferenceUrl] = useState("");
   const [newDeadline, setNewDeadline] = useState("");
   const [newPriority, setNewPriority] = useState("Normal");
@@ -2495,6 +2537,112 @@ function CreativeFlowApp() {
     setOrders([]);
     setPreProductionScripts([]);
     setSelectedOrderId(null);
+  };
+
+  useEffect(() => {
+    setRawDownloadState({
+      loading: false,
+      message: "",
+      error: "",
+      folderName: "",
+      files: [],
+    });
+  }, [selectedOrderId]);
+
+  const handleDownloadRawFootage = async (rawUrl, titleHint = "raw-video") => {
+    const cleanUrl = extractFirstValidUrl(rawUrl);
+    if (!cleanUrl) return;
+    const safeBase =
+      String(titleHint || "raw-video")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60) || "raw-video";
+
+    const folderId = extractGoogleDriveFolderId(cleanUrl);
+    if (folderId) {
+      setRawDownloadState({
+        loading: true,
+        message: "",
+        error: "",
+        folderName: "",
+        files: [],
+      });
+      try {
+        const res = await fetch(`/api/gdrive-folder?id=${encodeURIComponent(folderId)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || "Gagal membaca isi folder Google Drive.");
+        }
+        const files = Array.isArray(data.files) ? data.files : [];
+        if (files.length === 0) {
+          setRawDownloadState({
+            loading: false,
+            message: "",
+            error: "Folder kosong atau akses folder belum dibuka ('Siapa saja yang memiliki link').",
+            folderName: data.folderName || "",
+            files: [],
+          });
+          return;
+        }
+        if (files.length === 1) {
+          triggerDirectDownload(files[0].downloadUrl, files[0].name || `${safeBase}.mp4`);
+          setRawDownloadState({
+            loading: false,
+            message: `Mengunduh: ${files[0].name}`,
+            error: "",
+            folderName: data.folderName || "",
+            files,
+          });
+          return;
+        }
+        // Multiple files: trigger staggered direct downloads + show list
+        files.forEach((f, idx) => {
+          setTimeout(() => {
+            triggerDirectDownload(f.downloadUrl, f.name || `${safeBase}-${idx + 1}.mp4`);
+          }, idx * 450);
+        });
+        setRawDownloadState({
+          loading: false,
+          message: `Mengunduh ${files.length} file dari folder "${data.folderName || "RAW"}"...`,
+          error: "",
+          folderName: data.folderName || "",
+          files,
+        });
+      } catch (err) {
+        setRawDownloadState({
+          loading: false,
+          message: "",
+          error: err?.message || "Gagal mengambil daftar file folder. Gunakan tombol Buka Drive.",
+          folderName: "",
+          files: [],
+        });
+      }
+      return;
+    }
+
+    const fileId = extractGoogleDriveId(cleanUrl);
+    if (fileId) {
+      const directUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`;
+      triggerDirectDownload(directUrl, `${safeBase}.mp4`);
+      setRawDownloadState({
+        loading: false,
+        message: "Unduhan file RAW dimulai.",
+        error: "",
+        folderName: "",
+        files: [],
+      });
+      return;
+    }
+
+    triggerDirectDownload(cleanUrl, `${safeBase}.mp4`);
+    setRawDownloadState({
+      loading: false,
+      message: "Unduhan link RAW dimulai.",
+      error: "",
+      folderName: "",
+      files: [],
+    });
   };
 
   const updateScriptRecord = async (scriptObj, patch) => {
@@ -10164,13 +10312,87 @@ function CreativeFlowApp() {
                             <div className="pt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
                               <span className="font-semibold text-slate-800">Brief:</span> {selectedOrder.brief || "-"}
                             </div>
-                            <div className="pt-1">
-                              <span className="font-semibold text-slate-800">Link RAW Footage:</span>{" "}
-                              {selectedOrder.rawFootageUrl ? (
-                                <a href={selectedOrder.rawFootageUrl} target="_blank" rel="noreferrer" className="text-sky-700 underline break-all">{selectedOrder.rawFootageUrl}</a>
-                              ) : (
-                                <span>-</span>
-                              )}
+                            <div className="pt-1 space-y-1.5">
+                              <div>
+                                <span className="font-semibold text-slate-800">Link RAW Footage:</span>{" "}
+                                {selectedOrder.rawFootageUrl ? (
+                                  <a
+                                    href={extractFirstValidUrl(selectedOrder.rawFootageUrl)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-sky-700 underline break-all"
+                                  >
+                                    {extractFirstValidUrl(selectedOrder.rawFootageUrl)}
+                                  </a>
+                                ) : (
+                                  <span>-</span>
+                                )}
+                              </div>
+                              {selectedOrder.rawFootageUrl && (() => {
+                                const cleanRawUrl = extractFirstValidUrl(selectedOrder.rawFootageUrl);
+                                const isDriveFolder = Boolean(extractGoogleDriveFolderId(cleanRawUrl));
+                                return (
+                                  <div className="space-y-1.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={rawDownloadState.loading}
+                                        onClick={() => handleDownloadRawFootage(cleanRawUrl, selectedOrder.title)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-[11px] font-bold shadow-sm transition cursor-pointer"
+                                      >
+                                        <Download className="w-3.5 h-3.5" />
+                                        {rawDownloadState.loading
+                                          ? "Membaca folder..."
+                                          : isDriveFolder
+                                            ? "Download RAW (Folder)"
+                                            : "Download RAW"}
+                                      </button>
+                                      <a
+                                        href={cleanRawUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition"
+                                      >
+                                        Buka Drive
+                                      </a>
+                                    </div>
+                                    {rawDownloadState.message && (
+                                      <div className="text-[11px] font-semibold text-emerald-700">
+                                        {rawDownloadState.message}
+                                      </div>
+                                    )}
+                                    {rawDownloadState.error && (
+                                      <div className="text-[11px] font-semibold text-rose-600">
+                                        {rawDownloadState.error}
+                                      </div>
+                                    )}
+                                    {rawDownloadState.files.length > 0 && (
+                                      <div className="p-2 rounded-lg bg-white border border-slate-200 space-y-1 max-h-40 overflow-y-auto">
+                                        <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                                          Isi Folder ({rawDownloadState.files.length} file)
+                                        </div>
+                                        {rawDownloadState.files.map((file) => (
+                                          <div
+                                            key={file.id}
+                                            className="flex items-center justify-between gap-2 text-[11px] py-1 border-t border-slate-100 first:border-t-0"
+                                          >
+                                            <span className="truncate text-slate-700 font-medium" title={file.path || file.name}>
+                                              {file.path || file.name}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() => triggerDirectDownload(file.downloadUrl, file.name)}
+                                              className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-[10px] cursor-pointer"
+                                            >
+                                              <Download className="w-3 h-3" /> Unduh
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                             {selectedOrder.storyboardUrl && (
                               <div className="pt-2 space-y-1.5">
