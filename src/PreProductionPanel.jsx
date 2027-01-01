@@ -2053,12 +2053,14 @@ export async function downloadStoryboardImage(src, titleHint = "storyboard") {
   const filename = safeBase.startsWith("storyboard") ? `${safeBase}.${ext}` : `storyboard-${safeBase}.${ext}`;
 
   const isHttp = /^https?:\/\//i.test(src);
-  if (isHttp && typeof window !== "undefined") {
+  if (typeof window !== "undefined") {
+    // macOS WKWebView: always delegate both http(s) and data: URLs to native downloadFile
+    // so WKWebView never navigates the main frame ("Frame load interrupted").
     if (window.webkit?.messageHandlers?.downloadFile) {
       window.webkit.messageHandlers.downloadFile.postMessage({ url: src, filename });
       return;
     }
-    if (window.AndroidBridge?.downloadFile) {
+    if (isHttp && window.AndroidBridge?.downloadFile) {
       window.AndroidBridge.downloadFile(src, filename);
       return;
     }
