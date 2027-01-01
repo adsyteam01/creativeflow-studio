@@ -1481,15 +1481,24 @@ export default function PreProductionPanel({
 
                   {activeDetailScript.storyboardUrl && (
                     <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50">
-                      <div className="px-3 py-2 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
+                      <div className="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
                         <span>Storyboard Visual</span>
-                        <button
-                          type="button"
-                          onClick={() => setLightboxImageUrl(activeDetailScript.storyboardUrl)}
-                          className="inline-flex items-center gap-1 text-sky-700 hover:underline cursor-pointer"
-                        >
-                          <ZoomIn className="w-3.5 h-3.5" /> Perbesar
-                        </button>
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => downloadStoryboardImage(activeDetailScript.storyboardUrl, activeDetailScript.title)}
+                            className="inline-flex items-center gap-1 text-emerald-700 hover:underline cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" /> Download
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImageUrl(activeDetailScript.storyboardUrl)}
+                            className="inline-flex items-center gap-1 text-sky-700 hover:underline cursor-pointer"
+                          >
+                            <ZoomIn className="w-3.5 h-3.5" /> Perbesar
+                          </button>
+                        </div>
                       </div>
                       <img
                         src={activeDetailScript.storyboardUrl}
@@ -2013,6 +2022,7 @@ export default function PreProductionPanel({
         createPortal(
           <StoryboardLightbox
             src={lightboxImageUrl}
+            title={activeDetailScript?.title}
             onClose={() => setLightboxImageUrl("")}
           />,
           document.body
@@ -2021,7 +2031,70 @@ export default function PreProductionPanel({
   );
 }
 
-export function StoryboardLightbox({ src, onClose }) {
+export async function downloadStoryboardImage(src, titleHint = "storyboard") {
+  if (!src) return;
+  const safeBase =
+    String(titleHint || "storyboard")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "storyboard";
+
+  let ext = "jpg";
+  if (/^data:image\/(png|jpeg|jpg|webp|gif)/i.test(src)) {
+    const mime = RegExp.$1.toLowerCase();
+    ext = mime === "jpeg" ? "jpg" : mime;
+  } else {
+    const match = String(src).split("?")[0].match(/\.(png|jpe?g|webp|gif)$/i);
+    if (match) {
+      ext = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+    }
+  }
+  const filename = safeBase.startsWith("storyboard") ? `${safeBase}.${ext}` : `storyboard-${safeBase}.${ext}`;
+
+  const isHttp = /^https?:\/\//i.test(src);
+  if (isHttp && typeof window !== "undefined") {
+    if (window.webkit?.messageHandlers?.downloadFile) {
+      window.webkit.messageHandlers.downloadFile.postMessage({ url: src, filename });
+      return;
+    }
+    if (window.AndroidBridge?.downloadFile) {
+      window.AndroidBridge.downloadFile(src, filename);
+      return;
+    }
+  }
+
+  const triggerAnchor = (href, openBlank = false) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = filename;
+    if (openBlank) {
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    }
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  if (!isHttp) {
+    triggerAnchor(src, false);
+    return;
+  }
+
+  try {
+    const res = await fetch(src);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    triggerAnchor(blobUrl, false);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+  } catch {
+    triggerAnchor(src, true);
+  }
+}
+
+export function StoryboardLightbox({ src, title, onClose }) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const gestureRef = React.useRef({
@@ -2158,6 +2231,15 @@ export function StoryboardLightbox({ src, onClose }) {
           className="px-2.5 py-2 rounded-full bg-white/90 text-slate-900 text-xs font-bold shadow-lg cursor-pointer"
         >
           +
+        </button>
+        <button
+          type="button"
+          onClick={() => downloadStoryboardImage(src, title)}
+          aria-label="Download storyboard"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-lg cursor-pointer transition"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>Download</span>
         </button>
         <button
           type="button"

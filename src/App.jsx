@@ -10,7 +10,7 @@ import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole, isAuditorRole,
   getRoleLabel, validateOrderTransition, canViewAllTiktokAccounts, canCreateTiktokAccount, canEditTiktokCard, canCreateOrder, canCurateOrder, canMarkPosted } from "./workflowRules.js";
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
-import PreProductionPanel, { SCRIPT_STATUSES, StoryboardLightbox } from "./PreProductionPanel.jsx";
+import PreProductionPanel, { SCRIPT_STATUSES, StoryboardLightbox, downloadStoryboardImage } from "./PreProductionPanel.jsx";
 function lazyWithRetry(importer, key) {
   return lazy(() =>
     importer()
@@ -5392,6 +5392,7 @@ function CreativeFlowApp() {
         createPortal(
           <StoryboardLightbox
             src={orderStoryboardZoomUrl}
+            title={selectedOrder?.title}
             onClose={() => setOrderStoryboardZoomUrl("")}
           />,
           document.body
@@ -10175,13 +10176,22 @@ function CreativeFlowApp() {
                               <div className="pt-2 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-semibold text-slate-800">Storyboard:</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setOrderStoryboardZoomUrl(selectedOrder.storyboardUrl)}
-                                    className="text-[11px] font-bold text-sky-700 hover:underline cursor-pointer"
-                                  >
-                                    Perbesar (Zoom)
-                                  </button>
+                                  <div className="flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => downloadStoryboardImage(selectedOrder.storyboardUrl, selectedOrder.title)}
+                                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5" /> Download
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setOrderStoryboardZoomUrl(selectedOrder.storyboardUrl)}
+                                      className="text-[11px] font-bold text-sky-700 hover:underline cursor-pointer"
+                                    >
+                                      Perbesar (Zoom)
+                                    </button>
+                                  </div>
                                 </div>
                                 <img
                                   src={selectedOrder.storyboardUrl}
