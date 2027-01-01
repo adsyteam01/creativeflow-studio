@@ -455,7 +455,84 @@ function extractFirstValidUrl(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
   const m = s.match(/https?:\/\/[^\s]+/i);
-  return m ? m[0] : s;
+  if (!m) return s;
+  const first = m[0];
+  // Handle accidentally concatenated duplicate URLs with no whitespace
+  const secondIdx = first.slice(8).search(/https?:\/\//i);
+  return secondIdx >= 0 ? first.slice(0, secondIdx + 8) : first;
+}
+
+function formatBytesMB(bytes) {
+  const num = Number(bytes) || 0;
+  if (num <= 0) return "0 MB";
+  const mb = num / (1024 * 1024);
+  return mb >= 100 ? `${mb.toFixed(0)} MB` : `${mb.toFixed(1)} MB`;
+}
+
+async function downloadFileWithProgress(url, filename, onProgress) {
+  if (!url) return { mode: "none" };
+  const safeName = String(filename || "raw-video").replace(/[\\/:*?"<>|]/g, "_");
+
+  // On native mobile/macOS WebView bridges, delegate directly to OS download manager
+  if (typeof window !== "undefined") {
+    if (window.AndroidBridge?.downloadFile) {
+      window.AndroidBridge.downloadFile(url, safeName);
+      return { mode: "native" };
+    }
+    if (window.webkit?.messageHandlers?.downloadFile) {
+      window.webkit.messageHandlers.downloadFile.postMessage({ url, filename: safeName });
+      return { mode: "native" };
+    }
+  }
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const contentType = String(res.headers.get("content-type") || "").toLowerCase();
+    // If Google returns HTML (e.g. login or virus-scan confirm page), fallback to direct download
+    if (contentType.includes("text/html")) {
+      triggerDirectDownload(url, safeName);
+      return { mode: "fallback" };
+    }
+
+    const total = Number(res.headers.get("content-length")) || 0;
+    if (!res.body || typeof res.body.getReader !== "function") {
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      triggerDirectDownload(blobUrl, safeName);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      if (onProgress) onProgress({ loaded: blob.size, total: blob.size, percent: 100 });
+      return { mode: "blob" };
+    }
+
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    let lastEmit = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength || value.length || 0;
+      const now = Date.now();
+      if (now - lastEmit >= 120) {
+        lastEmit = now;
+        const percent = total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : 0;
+        if (onProgress) onProgress({ loaded, total, percent });
+      }
+    }
+
+    if (onProgress) onProgress({ loaded, total: total || loaded, percent: 100 });
+    const blob = new Blob(chunks, { type: contentType || "application/octet-stream" });
+    const blobUrl = URL.createObjectURL(blob);
+    triggerDirectDownload(blobUrl, safeName);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+    return { mode: "stream" };
+  } catch {
+    triggerDirectDownload(url, safeName);
+    return { mode: "fallback" };
+  }
 }
 
 function triggerDirectDownload(url, filename = "raw-video") {
@@ -1809,10 +1886,17 @@ function CreativeFlowApp() {
   const [orderStoryboardZoomUrl, setOrderStoryboardZoomUrl] = useState("");
   const [rawDownloadState, setRawDownloadState] = useState({
     loading: false,
+    downloading: false,
     message: "",
     error: "",
     folderName: "",
     files: [],
+    currentFileName: "",
+    fileIndex: 0,
+    totalFiles: 0,
+    loaded: 0,
+    total: 0,
+    percent: 0,
   });
   const [newReferenceUrl, setNewReferenceUrl] = useState("");
   const [newDeadline, setNewDeadline] = useState("");
@@ -2542,12 +2626,76 @@ function CreativeFlowApp() {
   useEffect(() => {
     setRawDownloadState({
       loading: false,
+      downloading: false,
       message: "",
       error: "",
       folderName: "",
       files: [],
+      currentFileName: "",
+      fileIndex: 0,
+      totalFiles: 0,
+      loaded: 0,
+      total: 0,
+      percent: 0,
     });
   }, [selectedOrderId]);
+
+  const handleDownloadSingleRawFile = async (file, existingFiles = null, index = 1, totalCount = 1) => {
+    const fileName = file?.name || "raw-video.mp4";
+    const fileUrl = file?.downloadUrl || file?.url || "";
+    if (!fileUrl) return;
+    setRawDownloadState((prev) => ({
+      ...prev,
+      loading: false,
+      downloading: true,
+      error: "",
+      message: `Mengunduh: ${fileName}`,
+      files: existingFiles ?? prev.files,
+      currentFileName: fileName,
+      fileIndex: index,
+      totalFiles: totalCount,
+      loaded: 0,
+      total: 0,
+      percent: 0,
+    }));
+
+    const result = await downloadFileWithProgress(fileUrl, fileName, ({ loaded, total, percent }) => {
+      setRawDownloadState((prev) => ({
+        ...prev,
+        downloading: true,
+        loaded,
+        total,
+        percent,
+      }));
+    });
+
+    if (result?.mode === "native") {
+      setRawDownloadState((prev) => ({
+        ...prev,
+        downloading: false,
+        percent: 100,
+        message: `Unduhan "${fileName}" dikirim ke pengelola unduhan perangkat.`,
+      }));
+      return;
+    }
+
+    if (result?.mode === "fallback") {
+      setRawDownloadState((prev) => ({
+        ...prev,
+        downloading: false,
+        percent: 100,
+        message: `Unduhan "${fileName}" dimulai lewat browser.`,
+      }));
+      return;
+    }
+
+    setRawDownloadState((prev) => ({
+      ...prev,
+      downloading: false,
+      percent: 100,
+      message: `Selesai mengunduh: ${fileName}`,
+    }));
+  };
 
   const handleDownloadRawFootage = async (rawUrl, titleHint = "raw-video") => {
     const cleanUrl = extractFirstValidUrl(rawUrl);
@@ -2563,10 +2711,17 @@ function CreativeFlowApp() {
     if (folderId) {
       setRawDownloadState({
         loading: true,
+        downloading: false,
         message: "",
         error: "",
         folderName: "",
         files: [],
+        currentFileName: "",
+        fileIndex: 0,
+        totalFiles: 0,
+        loaded: 0,
+        total: 0,
+        percent: 0,
       });
       try {
         const res = await fetch(`/api/gdrive-folder?id=${encodeURIComponent(folderId)}`);
@@ -2576,47 +2731,52 @@ function CreativeFlowApp() {
         }
         const files = Array.isArray(data.files) ? data.files : [];
         if (files.length === 0) {
-          setRawDownloadState({
+          setRawDownloadState((prev) => ({
+            ...prev,
             loading: false,
+            downloading: false,
             message: "",
             error: "Folder kosong atau akses folder belum dibuka ('Siapa saja yang memiliki link').",
             folderName: data.folderName || "",
             files: [],
-          });
+          }));
           return;
         }
-        if (files.length === 1) {
-          triggerDirectDownload(files[0].downloadUrl, files[0].name || `${safeBase}.mp4`);
-          setRawDownloadState({
-            loading: false,
-            message: `Mengunduh: ${files[0].name}`,
-            error: "",
-            folderName: data.folderName || "",
-            files,
-          });
-          return;
-        }
-        // Multiple files: trigger staggered direct downloads + show list
-        files.forEach((f, idx) => {
-          setTimeout(() => {
-            triggerDirectDownload(f.downloadUrl, f.name || `${safeBase}-${idx + 1}.mp4`);
-          }, idx * 450);
-        });
-        setRawDownloadState({
+        setRawDownloadState((prev) => ({
+          ...prev,
           loading: false,
-          message: `Mengunduh ${files.length} file dari folder "${data.folderName || "RAW"}"...`,
-          error: "",
+          downloading: true,
           folderName: data.folderName || "",
           files,
-        });
+          totalFiles: files.length,
+        }));
+        for (let i = 0; i < files.length; i += 1) {
+          const f = files[i];
+          await handleDownloadSingleRawFile(
+            { name: f.name || `${safeBase}-${i + 1}.mp4`, downloadUrl: f.downloadUrl },
+            files,
+            i + 1,
+            files.length
+          );
+        }
+        if (files.length > 1) {
+          setRawDownloadState((prev) => ({
+            ...prev,
+            downloading: false,
+            percent: 100,
+            message: `Selesai memproses ${files.length} file dari folder "${data.folderName || "RAW"}".`,
+          }));
+        }
       } catch (err) {
-        setRawDownloadState({
+        setRawDownloadState((prev) => ({
+          ...prev,
           loading: false,
+          downloading: false,
           message: "",
           error: err?.message || "Gagal mengambil daftar file folder. Gunakan tombol Buka Drive.",
           folderName: "",
           files: [],
-        });
+        }));
       }
       return;
     }
@@ -2624,25 +2784,11 @@ function CreativeFlowApp() {
     const fileId = extractGoogleDriveId(cleanUrl);
     if (fileId) {
       const directUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`;
-      triggerDirectDownload(directUrl, `${safeBase}.mp4`);
-      setRawDownloadState({
-        loading: false,
-        message: "Unduhan file RAW dimulai.",
-        error: "",
-        folderName: "",
-        files: [],
-      });
+      await handleDownloadSingleRawFile({ name: `${safeBase}.mp4`, downloadUrl: directUrl }, [], 1, 1);
       return;
     }
 
-    triggerDirectDownload(cleanUrl, `${safeBase}.mp4`);
-    setRawDownloadState({
-      loading: false,
-      message: "Unduhan link RAW dimulai.",
-      error: "",
-      folderName: "",
-      files: [],
-    });
+    await handleDownloadSingleRawFile({ name: `${safeBase}.mp4`, downloadUrl: cleanUrl }, [], 1, 1);
   };
 
   const updateScriptRecord = async (scriptObj, patch) => {
@@ -10336,16 +10482,20 @@ function CreativeFlowApp() {
                                     <div className="flex flex-wrap items-center gap-2">
                                       <button
                                         type="button"
-                                        disabled={rawDownloadState.loading}
+                                        disabled={rawDownloadState.loading || rawDownloadState.downloading}
                                         onClick={() => handleDownloadRawFootage(cleanRawUrl, selectedOrder.title)}
                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-[11px] font-bold shadow-sm transition cursor-pointer"
                                       >
                                         <Download className="w-3.5 h-3.5" />
                                         {rawDownloadState.loading
                                           ? "Membaca folder..."
-                                          : isDriveFolder
-                                            ? "Download RAW (Folder)"
-                                            : "Download RAW"}
+                                          : rawDownloadState.downloading
+                                            ? rawDownloadState.total > 0
+                                              ? `Mengunduh ${rawDownloadState.percent}%`
+                                              : "Mengunduh..."
+                                            : isDriveFolder
+                                              ? "Download RAW (Folder)"
+                                              : "Download RAW"}
                                       </button>
                                       <a
                                         href={cleanRawUrl}
@@ -10356,7 +10506,50 @@ function CreativeFlowApp() {
                                         Buka Drive
                                       </a>
                                     </div>
-                                    {rawDownloadState.message && (
+                                    {(rawDownloadState.downloading || (rawDownloadState.percent > 0 && rawDownloadState.message)) && (
+                                      <div className="p-2.5 rounded-lg bg-emerald-50/90 border border-emerald-200 space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-emerald-800">
+                                          <span className="truncate">
+                                            {rawDownloadState.totalFiles > 1 && rawDownloadState.downloading
+                                              ? `(${rawDownloadState.fileIndex}/${rawDownloadState.totalFiles}) `
+                                              : ""}
+                                            {rawDownloadState.message || `Mengunduh: ${rawDownloadState.currentFileName}`}
+                                          </span>
+                                          <span className="shrink-0 tabular-nums font-bold">
+                                            {rawDownloadState.total > 0
+                                              ? `${rawDownloadState.percent}%`
+                                              : rawDownloadState.percent === 100
+                                                ? "100%"
+                                                : "..."}
+                                          </span>
+                                        </div>
+                                        <div className="w-full h-2 rounded-full bg-emerald-200/80 overflow-hidden">
+                                          <div
+                                            className={`h-full rounded-full transition-all duration-150 ${
+                                              rawDownloadState.percent === 100
+                                                ? "bg-emerald-600"
+                                                : rawDownloadState.total > 0
+                                                  ? "bg-emerald-500"
+                                                  : "bg-emerald-500 animate-pulse"
+                                            }`}
+                                            style={{
+                                              width:
+                                                rawDownloadState.total > 0 || rawDownloadState.percent === 100
+                                                  ? `${Math.max(4, rawDownloadState.percent)}%`
+                                                  : "65%",
+                                            }}
+                                          />
+                                        </div>
+                                        {rawDownloadState.loaded > 0 && (
+                                          <div className="text-[10px] font-medium text-emerald-700 tabular-nums">
+                                            {rawDownloadState.total > 0
+                                              ? `${formatBytesMB(rawDownloadState.loaded)} / ${formatBytesMB(rawDownloadState.total)}`
+                                              : `${formatBytesMB(rawDownloadState.loaded)} diunduh`}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                    {!rawDownloadState.downloading && rawDownloadState.percent === 0 && rawDownloadState.message && (
                                       <div className="text-[11px] font-semibold text-emerald-700">
                                         {rawDownloadState.message}
                                       </div>
@@ -10371,7 +10564,7 @@ function CreativeFlowApp() {
                                         <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
                                           Isi Folder ({rawDownloadState.files.length} file)
                                         </div>
-                                        {rawDownloadState.files.map((file) => (
+                                        {rawDownloadState.files.map((file, idx) => (
                                           <div
                                             key={file.id}
                                             className="flex items-center justify-between gap-2 text-[11px] py-1 border-t border-slate-100 first:border-t-0"
@@ -10381,8 +10574,9 @@ function CreativeFlowApp() {
                                             </span>
                                             <button
                                               type="button"
-                                              onClick={() => triggerDirectDownload(file.downloadUrl, file.name)}
-                                              className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-bold text-[10px] cursor-pointer"
+                                              disabled={rawDownloadState.downloading}
+                                              onClick={() => handleDownloadSingleRawFile(file, rawDownloadState.files, idx + 1, rawDownloadState.files.length)}
+                                              className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 border border-emerald-200 text-emerald-700 font-bold text-[10px] cursor-pointer"
                                             >
                                               <Download className="w-3 h-3" /> Unduh
                                             </button>
