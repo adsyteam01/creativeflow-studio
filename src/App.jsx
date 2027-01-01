@@ -2004,6 +2004,9 @@ function CreativeFlowApp() {
   const [showRevisionInput, setShowRevisionInput] = useState(false);
   const [revisionNote, setRevisionNote] = useState("");
   const [showEditorSubmitTab, setShowEditorSubmitTab] = useState(false);
+  const [isReplacingEditorLink, setIsReplacingEditorLink] = useState(false);
+  const [replacementEditorUrl, setReplacementEditorUrl] = useState("");
+  const [isSavingReplacementLink, setIsSavingReplacementLink] = useState(false);
   const [editorVideoUrl, setEditorVideoUrl] = useState("");
   const [pendingDeleteOrder, setPendingDeleteOrder] = useState(null);
   const [scheduleModalState, setScheduleModalState] = useState({ isOpen: false, mode: "create", targetOrder: null, isSaving: false });
@@ -2638,6 +2641,8 @@ function CreativeFlowApp() {
       total: 0,
       percent: 0,
     });
+    setIsReplacingEditorLink(false);
+    setReplacementEditorUrl("");
   }, [selectedOrderId]);
 
   const handleDownloadSingleRawFile = async (file, existingFiles = null, index = 1, totalCount = 1) => {
@@ -5307,6 +5312,53 @@ function CreativeFlowApp() {
 
     if (typeof setEditorVideoUrl === "function") setEditorVideoUrl("");
     if (typeof setShowEditorSubmitTab === "function") setShowEditorSubmitTab(false);
+  };
+
+  const handleReplaceEditorVideoLink = async (e) => {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    const target = typeof selectedOrder !== "undefined" ? selectedOrder : null;
+    if (!target) return;
+    if (isAuditor) {
+      if (typeof showAuditorToast === "function") showAuditorToast("Mode Auditor tidak dapat mengubah link video.");
+      return;
+    }
+    const cleanUrl = extractFirstValidUrl(replacementEditorUrl);
+    if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
+      alert("Masukkan link Google Drive / video yang valid (diawali https://).");
+      return;
+    }
+    const docId = String(target.docId || target.id || "").trim();
+    if (!docId) return;
+    setIsSavingReplacementLink(true);
+    try {
+      const editorLabel = String(currentUser?.name || currentUser?.email || "Video Editor").trim();
+      const patch = {
+        previewUrl: cleanUrl,
+        videoUrl: cleanUrl,
+        submittedBy: editorLabel,
+        submittedAt: new Date().toISOString(),
+        updatedAtMs: Date.now(),
+      };
+      if (import.meta.env.DEV && currentUser?.isDevPreview) {
+        setOrders((prev) =>
+          (Array.isArray(prev) ? prev : []).map((o) =>
+            String(o.docId || o.id || "").trim() === docId ? { ...o, ...patch } : o
+          )
+        );
+      } else if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+        await updateDoc(doc(db, "orders", docId), patch);
+      }
+      setIsReplacingEditorLink(false);
+      setReplacementEditorUrl("");
+      if (typeof showSuccessToast === "function") {
+        showSuccessToast("Link Google Drive / video hasil edit berhasil diperbarui.");
+      }
+    } catch (err) {
+      console.error("Gagal mengganti link video:", err);
+      alert("Gagal memperbarui link video. Coba lagi.");
+    } finally {
+      setIsSavingReplacementLink(false);
+    }
   };
 
     if (authLoading) {
@@ -10695,8 +10747,56 @@ function CreativeFlowApp() {
                               )}
           
                               {(selectedOrder.status === "Kurasi BM" || selectedOrder.status === "Review") && (
-                                <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 font-medium">
-                                  Video sudah dikirim dan berstatus <span className="font-bold">Kurasi BM</span>. Menunggu kurasi Brand Manager (Revisi / Siap Posting).
+                                <div className="space-y-2.5">
+                                  <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 font-medium">
+                                    Video sudah dikirim dan berstatus <span className="font-bold">Kurasi BM</span>. Menunggu kurasi Brand Manager (Revisi / Siap Posting).
+                                  </div>
+                                  {!isAuditor && !isReplacingEditorLink ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReplacementEditorUrl(selectedOrder.previewUrl || selectedOrder.videoUrl || "");
+                                        setIsReplacingEditorLink(true);
+                                      }}
+                                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-sky-700 font-semibold text-xs transition cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                      Ganti Link Google Drive / Video
+                                    </button>
+                                  ) : !isAuditor && isReplacingEditorLink ? (
+                                    <form onSubmit={handleReplaceEditorVideoLink} className="p-3 rounded-xl bg-white border border-sky-200 space-y-2.5">
+                                      <div className="text-xs font-bold text-sky-900">Ganti Link Hasil Edit (Google Drive / MP4)</div>
+                                      <input
+                                        type="url"
+                                        required
+                                        value={replacementEditorUrl}
+                                        onChange={(e) => setReplacementEditorUrl(e.target.value)}
+                                        placeholder="https://drive.google.com/file/d/..."
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                                      />
+                                      <div className="flex gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={isSavingReplacementLink}
+                                          onClick={() => {
+                                            setIsReplacingEditorLink(false);
+                                            setReplacementEditorUrl("");
+                                          }}
+                                          className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer"
+                                        >
+                                          Batal
+                                        </button>
+                                        <button
+                                          type="submit"
+                                          disabled={isSavingReplacementLink}
+                                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-white font-semibold text-xs transition cursor-pointer"
+                                        >
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                          {isSavingReplacementLink ? "Menyimpan..." : "Simpan Link Baru"}
+                                        </button>
+                                      </div>
+                                    </form>
+                                  ) : null}
                                 </div>
                               )}
           
