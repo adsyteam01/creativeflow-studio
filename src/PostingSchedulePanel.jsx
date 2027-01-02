@@ -1056,7 +1056,9 @@ export default function PostingSchedulePanel({
 
         {dayOrders.length === 0 ? (
           <div className="flex-1 min-h-[120px] flex items-center justify-center p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
-            Belum ada konten terjadwal pada tanggal <span className="font-semibold ml-1">{formatDateToDDMMYYYY(selectedDate)}</span>.
+            <p className="leading-relaxed">
+              Belum ada konten terjadwal pada tanggal <span className="font-semibold">{formatDateToDDMMYYYY(selectedDate)}</span>.
+            </p>
           </div>
         ) : (
           <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">

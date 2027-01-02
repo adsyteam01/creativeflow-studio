@@ -344,7 +344,7 @@ export default function TiktokProfilePanel({
                   Belum ada data video tersinkronisasi untuk @{activeHandle}.
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Klik <strong>Sync Sekarang</strong> untuk mengambil video &amp; statistik publik terbaru (Views, Like, Comment, Save, Share).
+                  Data video &amp; statistik publik terbaru (Views, Like, Comment, Save, Share) akan tampil di sini setelah sinkronisasi akun.
                 </p>
               </div>
             ) : (

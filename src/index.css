@@ -18,12 +18,11 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: #dce9f7;
-  background-image:
-    radial-gradient(ellipse 75% 65% at 10% 10%, rgba(147, 197, 253, 0.54) 0%, transparent 72%),
-    radial-gradient(ellipse 65% 60% at 90% 14%, rgba(196, 181, 253, 0.34) 0%, transparent 70%),
-    radial-gradient(ellipse 70% 60% at 80% 90%, rgba(253, 230, 138, 0.36) 0%, transparent 72%),
-    linear-gradient(145deg, #d6e6f5 0%, #e1ecf5 48%, #ebe8e1 100%);
+  background-color: #eaedf2;
+  background-image: url("/wallpapers/lg-light.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 /* Override App.jsx inline white-middle gradient so Liquid Glass body mesh shows through */
@@ -32,38 +31,54 @@
   background-image: none !important;
 }
 
-/* Main surfaces: sidebar, mobile header, cards, panels */
+/* Clean translucent crystal cards + spring bounce on hover
+   (avoids background-attachment: fixed shrinking wallpaper inside transformed cards!) */
 :root[data-theme="liquidglass"] aside,
-:root[data-theme="liquidglass"] header.lg\:hidden {
-  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
-  backdrop-filter: blur(18px) saturate(165%) !important;
-}
-:root[data-theme="liquidglass"] header.lg\:hidden {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.74) 0%,
-    rgba(244, 249, 255, 0.56) 100%
-  ) !important;
-  border-color: rgba(255, 255, 255, 0.88) !important;
-  box-shadow:
-    0 8px 22px -6px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
-}
-:root[data-theme="liquidglass"] aside,
+:root[data-theme="liquidglass"] header.lg\:hidden,
 :root[data-theme="liquidglass"] main > div > .bg-white,
 :root[data-theme="liquidglass"] .bg-white.rounded-2xl,
 :root[data-theme="liquidglass"] .bg-white.rounded-3xl,
 :root[data-theme="liquidglass"] .bg-white.rounded-xl {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(244, 249, 255, 0.54) 100%
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.52) 28%,
+    rgba(248, 251, 255, 0.44) 72%,
+    rgba(255, 255, 255, 0.62) 100%
   ) !important;
-  border-color: rgba(255, 255, 255, 0.82) !important;
-  box-shadow:
-    0 6px 18px -6px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.28) !important;
+  background-attachment: scroll !important;
+}
+:root[data-theme="liquidglass"] header.lg\:hidden {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.62) 100%
+  ) !important;
+}
+
+/* Tactile spring bounce effect on hovered KPI / dashboard cards (lightweight, no permanent GPU layer!) */
+:root[data-theme="liquidglass"] main .bg-white.rounded-2xl.cursor-pointer,
+:root[data-theme="liquidglass"] main .bg-white.rounded-xl.cursor-pointer,
+:root[data-theme="liquidglass"] main button.bg-white.rounded-2xl,
+:root[data-theme="liquidglass"] main button.bg-white.rounded-xl {
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color 0.18s ease !important;
+}
+:root[data-theme="liquidglass"] main .bg-white.rounded-2xl.cursor-pointer:hover,
+:root[data-theme="liquidglass"] main .bg-white.rounded-xl.cursor-pointer:hover,
+:root[data-theme="liquidglass"] main button.bg-white.rounded-2xl:hover,
+:root[data-theme="liquidglass"] main button.bg-white.rounded-xl:hover {
+  transform: translateY(-3px) scale(1.022) !important;
+}
+:root[data-theme="liquidglass"] main .bg-white.rounded-2xl.cursor-pointer:active,
+:root[data-theme="liquidglass"] main .bg-white.rounded-xl.cursor-pointer:active,
+:root[data-theme="liquidglass"] main button.bg-white.rounded-2xl:active,
+:root[data-theme="liquidglass"] main button.bg-white.rounded-xl:active {
+  transform: translateY(0px) scale(0.975) !important;
 }
 
 /* Give main column breathing room so glass card shadows never clip straight */
@@ -94,9 +109,9 @@
 :root[data-theme="liquidglass"] .bg-slate-50\/70,
 :root[data-theme="liquidglass"] .bg-slate-100,
 :root[data-theme="liquidglass"] .bg-slate-100\/90 {
-  background: rgba(255, 255, 255, 0.56) !important;
-  border-color: rgba(255, 255, 255, 0.72) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.36) !important;
+  border-color: rgba(255, 255, 255, 0.78) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
 }
 
 /* Keep sidebar buttons crisp, clearly visible & identical across Chrome/web and macOS WKWebView */
@@ -110,7 +125,7 @@
   border-color: rgba(148, 163, 184, 0.50) !important;
 }
 
-/* Glossy translucent modal backdrop — consistent Liquid Glass blur across all popups */
+/* Lightweight translucent modal backdrop (zero GPU blur lag when opening/closing popups!) */
 :root[data-theme="liquidglass"] .bg-slate-900\/35,
 :root[data-theme="liquidglass"] .bg-slate-900\/40,
 :root[data-theme="liquidglass"] .bg-slate-900\/45,
@@ -118,9 +133,9 @@
 :root[data-theme="liquidglass"] .bg-slate-900\/60,
 :root[data-theme="liquidglass"] .bg-slate-950\/50,
 :root[data-theme="liquidglass"] .bg-slate-950\/60 {
-  background-color: rgba(15, 23, 42, 0.30) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  backdrop-filter: blur(8px) !important;
+  background-color: rgba(15, 23, 42, 0.42) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* Modal cards: glossy Liquid Glass translucent styling WITHOUT backdrop-filter
@@ -215,7 +230,7 @@ body:has(.fixed.inset-0) .cf-mobile-nav {
   color: #475569;
 }
 
-/* Cat GIF feathers smoothly into the Liquid Glass sidebar with a long radial fade */
+/* Transparent cat WebP sits directly on the sidebar with no oval backdrop or fade mask */
 :root[data-theme="liquidglass"] .cf-cat-card {
   background: transparent !important;
   border: none !important;
@@ -225,20 +240,12 @@ body:has(.fixed.inset-0) .cf-mobile-nav {
 }
 :root[data-theme="liquidglass"] .cf-cat-card img {
   width: 100% !important;
-  height: auto !important;
-  max-height: none !important;
-  -webkit-mask-image: radial-gradient(
-    ellipse 50% 44% at 50% 56%,
-    #000 64%,
-    rgba(0, 0, 0, 0.55) 82%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    ellipse 50% 44% at 50% 56%,
-    #000 64%,
-    rgba(0, 0, 0, 0.55) 82%,
-    transparent 100%
-  );
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
 }
 
 /* Prevent horizontal overflow on mobile viewports without breaking sticky elements */
@@ -268,18 +275,719 @@ html, body {
   scrollbar-width: none;
 }
 
-/* Floating iOS-style Liquid Glass bottom navigation pill (mobile only) */
+/* Floating iOS-style Liquid Glass bottom navigation pill (mobile only, lightweight) */
 .cf-mobile-nav {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(246, 250, 255, 0.72) 100%
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(246, 250, 255, 0.86) 100%
   );
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.90);
   box-shadow:
-    0 12px 32px -6px rgba(15, 23, 42, 0.18),
-    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 8px 20px -6px rgba(15, 23, 42, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* =========================================================
+   CreativeFlow Studio — Opt-In Dark Mode
+   Strictly scoped to data-mode="dark" so existing Light Mode
+   (both Liquid Glass & Standar) remains 100% untouched.
+   ========================================================= */
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+/* --- 1. Standar (Normal) Dark Mode — macOS Charcoal (#2c2c2a) --- */
+:root[data-mode="dark"][data-theme="default"] body,
+:root[data-mode="dark"][data-theme="default"] #root > div.min-h-screen {
+  background: #2c2c2a !important;
+  background-image: none !important;
+  color: #e8e8e6 !important;
+}
+
+:root[data-mode="dark"][data-theme="default"] aside,
+:root[data-mode="dark"][data-theme="default"] header.lg\:hidden,
+:root[data-mode="dark"][data-theme="default"] main > div > .bg-white,
+:root[data-mode="dark"][data-theme="default"] .bg-white.rounded-2xl,
+:root[data-mode="dark"][data-theme="default"] .bg-white.rounded-3xl,
+:root[data-mode="dark"][data-theme="default"] .bg-white.rounded-xl,
+:root[data-mode="dark"][data-theme="default"] .bg-white\/80,
+:root[data-mode="dark"][data-theme="default"] .bg-white\/85,
+:root[data-mode="dark"][data-theme="default"] .bg-white\/90,
+:root[data-mode="dark"][data-theme="default"] .bg-white\/95 {
+  background: #353533 !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* --- 2. Liquid Glass Dark Mode — macOS Charcoal (#2c2c2a) --- */
+:root[data-mode="dark"][data-theme="liquidglass"] body {
+  background-color: #2c2c2a !important;
+  color: #e8e8e6 !important;
+}
+
+:root[data-mode="dark"][data-theme="liquidglass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #0b0b0c;
+  background-image: url("/wallpapers/lg-dark.webp");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+:root[data-mode="dark"][data-theme="liquidglass"] #root > div.min-h-screen {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* Clean translucent obsidian crystal cards (no shrinking background-image on hover transform!) */
+:root[data-mode="dark"][data-theme="liquidglass"] aside,
+:root[data-mode="dark"][data-theme="liquidglass"] header.lg\:hidden,
+:root[data-mode="dark"][data-theme="liquidglass"] main > div > .bg-white,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white.rounded-2xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white.rounded-3xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white.rounded-xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white\/80,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white\/85,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white\/90,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white\/95 {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(32, 32, 34, 0.56) 28%,
+    rgba(20, 20, 22, 0.62) 72%,
+    rgba(255, 255, 255, 0.06) 100%
+  ) !important;
+  background-attachment: scroll !important;
+}
+
+/* Keep modal surfaces crisper/more legible over blurred backdrop */
+:root[data-mode="dark"][data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
+:root[data-mode="dark"][data-theme="liquidglass"] .fixed .bg-white.rounded-3xl,
+:root[data-mode="dark"][data-theme="liquidglass"] form.fixed.bg-white {
+  background-color: #242426 !important;
+  background-image: linear-gradient(
+    180deg,
+    rgba(62, 62, 60, 0.94) 0%,
+    rgba(40, 40, 42, 0.94) 100%
+  ) !important;
+  background-attachment: scroll !important;
+}
+
+/* --- Shared Dark Mode Secondary Surfaces & Typography --- */
+:root[data-mode="dark"] .bg-white,
+:root[data-mode="dark"] .bg-white\/70,
+:root[data-mode="dark"] .bg-white\/60 {
+  background-color: rgba(52, 52, 50, 0.90) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+:root[data-mode="dark"] .bg-slate-50,
+:root[data-mode="dark"] .bg-slate-50\/40,
+:root[data-mode="dark"] .bg-slate-50\/50,
+:root[data-mode="dark"] .bg-slate-50\/60,
+:root[data-mode="dark"] .bg-slate-50\/70,
+:root[data-mode="dark"] .bg-slate-50\/80,
+:root[data-mode="dark"] .bg-slate-50\/90,
+:root[data-mode="dark"] .bg-slate-100,
+:root[data-mode="dark"] .bg-slate-100\/50,
+:root[data-mode="dark"] .bg-slate-100\/70,
+:root[data-mode="dark"] .bg-slate-100\/80,
+:root[data-mode="dark"] .bg-slate-100\/90 {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+:root[data-mode="dark"] aside button.bg-slate-100\/90 {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #e8e8e6 !important;
+}
+:root[data-mode="dark"] aside button.bg-slate-100\/90:hover {
+  background: rgba(255, 255, 255, 0.13) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+/* Active navigation tab highlight ONLY (do NOT highlight Profil Setting button) */
+:root[data-mode="dark"] aside > div:first-child button.bg-slate-900 {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(147, 197, 253, 0.42) !important;
+  box-shadow: 0 6px 18px -4px rgba(37, 99, 235, 0.45) !important;
+}
+/* Keep Profil Setting neutral charcoal so Dashboard stays primary focal point */
+:root[data-mode="dark"] aside > div:last-child button.bg-slate-900 {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #e8e8e6 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+:root[data-mode="dark"] aside > div:last-child button.bg-slate-900:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Transparent cat WebP sits directly on the dark sidebar with no oval mask or white halo */
+:root[data-mode="dark"] .cf-cat-card {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+:root[data-mode="dark"] .cf-cat-card img {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+
+/* Text contrast (never override dark text on bright amber/yellow buttons & badges) */
+:root[data-mode="dark"] .text-slate-900,
+:root[data-mode="dark"] .text-slate-950 {
+  color: #f8fafc !important;
+}
+:root[data-mode="dark"] .bg-amber-400,
+:root[data-mode="dark"] .bg-amber-300,
+:root[data-mode="dark"] .bg-amber-500,
+:root[data-mode="dark"] .bg-yellow-400,
+:root[data-mode="dark"] .bg-amber-400.text-slate-950,
+:root[data-mode="dark"] .bg-amber-300.text-slate-950,
+:root[data-mode="dark"] .bg-amber-500.text-slate-950 {
+  color: #0f172a !important;
+}
+:root[data-mode="dark"] .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+:root[data-mode="dark"] .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+:root[data-mode="dark"] .text-slate-600 {
+  color: #a8b7cc !important;
+}
+:root[data-mode="dark"] .text-slate-500 {
+  color: #9aaac0 !important;
+}
+
+/* Borders */
+:root[data-mode="dark"] .border-slate-100,
+:root[data-mode="dark"] .border-slate-200,
+:root[data-mode="dark"] .border-slate-200\/70,
+:root[data-mode="dark"] .border-slate-200\/80,
+:root[data-mode="dark"] .border-white\/80 {
+  border-color: rgba(148, 163, 184, 0.18) !important;
+}
+
+/* Form controls (higher specificity than Liquid Glass light-mode input rule) */
+:root[data-mode="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+:root[data-mode="dark"] select,
+:root[data-mode="dark"] textarea {
+  background-color: #232321 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f2f2f0 !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28) !important;
+}
+:root[data-mode="dark"] input::placeholder,
+:root[data-mode="dark"] textarea::placeholder {
+  color: #8c8c88 !important;
+}
+:root[data-mode="dark"] select option {
+  background-color: #2c2c2a !important;
+  color: #f2f2f0 !important;
+}
+
+/* Keep Yellow Basket cards distinct in warm dark amber glass */
+:root[data-mode="dark"] .bg-amber-50\/40,
+:root[data-mode="dark"] .bg-amber-50\/60,
+:root[data-mode="dark"] .bg-amber-50\/70,
+:root[data-mode="dark"] .bg-amber-50\/75,
+:root[data-mode="dark"] .bg-amber-50\/80,
+:root[data-mode="dark"] .bg-amber-50\/90 {
+  background: linear-gradient(
+    145deg,
+    rgba(120, 53, 15, 0.42) 0%,
+    rgba(69, 26, 3, 0.34) 100%
+  ) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+}
+
+/* Soft tinted status cards in dark mode */
+:root[data-mode="dark"] .bg-sky-50,
+:root[data-mode="dark"] .bg-sky-50\/60,
+:root[data-mode="dark"] .bg-sky-50\/70,
+:root[data-mode="dark"] .bg-sky-50\/80,
+:root[data-mode="dark"] .bg-sky-50\/90 {
+  background: rgba(12, 74, 110, 0.32) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+:root[data-mode="dark"] .bg-emerald-50,
+:root[data-mode="dark"] .bg-emerald-50\/60,
+:root[data-mode="dark"] .bg-emerald-50\/70,
+:root[data-mode="dark"] .bg-emerald-50\/80,
+:root[data-mode="dark"] .bg-emerald-50\/90,
+:root[data-mode="dark"] .bg-emerald-100\/90,
+:root[data-mode="dark"] .bg-emerald-100 {
+  background: rgba(6, 78, 59, 0.42) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+}
+:root[data-mode="dark"] .bg-amber-100\/90,
+:root[data-mode="dark"] .bg-amber-100,
+:root[data-mode="dark"] .bg-amber-50 {
+  background: rgba(120, 53, 15, 0.44) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+}
+:root[data-mode="dark"] .bg-rose-50,
+:root[data-mode="dark"] .bg-rose-50\/60,
+:root[data-mode="dark"] .bg-rose-50\/70,
+:root[data-mode="dark"] .bg-rose-50\/75,
+:root[data-mode="dark"] .bg-rose-50\/80,
+:root[data-mode="dark"] .bg-rose-50\/90,
+:root[data-mode="dark"] .bg-rose-100,
+:root[data-mode="dark"] .bg-rose-100\/80,
+:root[data-mode="dark"] .bg-rose-100\/90 {
+  background: rgba(136, 19, 55, 0.36) !important;
+  border-color: rgba(251, 113, 133, 0.38) !important;
+}
+:root[data-mode="dark"] .bg-violet-50,
+:root[data-mode="dark"] .bg-violet-50\/60,
+:root[data-mode="dark"] .bg-violet-50\/70,
+:root[data-mode="dark"] .bg-violet-50\/80,
+:root[data-mode="dark"] .bg-violet-100 {
+  background: rgba(76, 29, 149, 0.38) !important;
+  border-color: rgba(167, 139, 250, 0.38) !important;
+}
+:root[data-mode="dark"] .bg-indigo-50,
+:root[data-mode="dark"] .bg-indigo-50\/70,
+:root[data-mode="dark"] .bg-indigo-50\/80 {
+  background: rgba(49, 46, 129, 0.36) !important;
+  border-color: rgba(129, 140, 248, 0.35) !important;
+}
+:root[data-mode="dark"] .bg-fuchsia-50,
+:root[data-mode="dark"] .bg-fuchsia-50\/90,
+:root[data-mode="dark"] .bg-fuchsia-100,
+:root[data-mode="dark"] .bg-fuchsia-100\/90 {
+  background: rgba(112, 26, 117, 0.38) !important;
+  border-color: rgba(232, 121, 249, 0.38) !important;
+}
+
+/* Mobile bottom nav pill in dark mode */
+:root[data-mode="dark"] .cf-mobile-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(52, 52, 50, 0.90) 0%,
+    rgba(38, 38, 36, 0.86) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 12px 32px -6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Keep Storyboard / Logo images readable */
+:root[data-mode="dark"] .text-sky-700,
+:root[data-mode="dark"] .text-sky-800 {
+  color: #7dd3fc !important;
+}
+:root[data-mode="dark"] .text-emerald-700,
+:root[data-mode="dark"] .text-emerald-800,
+:root[data-mode="dark"] .text-emerald-900,
+:root[data-mode="dark"] .text-emerald-950 {
+  color: #6ee7b7 !important;
+}
+:root[data-mode="dark"] .text-amber-700,
+:root[data-mode="dark"] .text-amber-800,
+:root[data-mode="dark"] .text-amber-900 {
+  color: #fcd34d !important;
+}
+:root[data-mode="dark"] .text-rose-700,
+:root[data-mode="dark"] .text-rose-800,
+:root[data-mode="dark"] .text-rose-900,
+:root[data-mode="dark"] .text-rose-950 {
+  color: #fda4af !important;
+}
+:root[data-mode="dark"] .text-indigo-800,
+:root[data-mode="dark"] .text-indigo-950 {
+  color: #c7d2fe !important;
+}
+:root[data-mode="dark"] .text-sky-950,
+:root[data-mode="dark"] .text-sky-900 {
+  color: #bae6fd !important;
+}
+:root[data-mode="dark"] .text-amber-950 {
+  color: #fde68a !important;
+}
+:root[data-mode="dark"] .text-fuchsia-800,
+:root[data-mode="dark"] .text-fuchsia-900,
+:root[data-mode="dark"] .text-fuchsia-950 {
+  color: #f0abfc !important;
+}
+:root[data-mode="dark"] .text-teal-700,
+:root[data-mode="dark"] .text-teal-800,
+:root[data-mode="dark"] .text-teal-950 {
+  color: #5eead4 !important;
+}
+:root[data-mode="dark"] .text-violet-700,
+:root[data-mode="dark"] .text-violet-800,
+:root[data-mode="dark"] .text-violet-950,
+:root[data-mode="dark"] .text-purple-700,
+:root[data-mode="dark"] .text-purple-800,
+:root[data-mode="dark"] .text-purple-950 {
+  color: #c4b5fd !important;
+}
+:root[data-mode="dark"] .border-teal-200 {
+  border-color: rgba(45, 212, 191, 0.30) !important;
+}
+:root[data-mode="dark"] .border-violet-200 {
+  border-color: rgba(167, 139, 250, 0.32) !important;
+}
+:root[data-mode="dark"] .border-sky-200,
+:root[data-mode="dark"] .border-sky-100\/90 {
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+:root[data-mode="dark"] .border-amber-200,
+:root[data-mode="dark"] .border-amber-300\/80 {
+  border-color: rgba(251, 191, 36, 0.30) !important;
+}
+:root[data-mode="dark"] .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.30) !important;
+}
+
+/* =========================================================
+   Apple Liquid Glass — Directional Refractive Bevel Borders
+   Gives curved specular light-catch on top/left rims and
+   subtle translucent drop on bottom/right rims in BOTH
+   Light Mode and Dark Mode.
+   ========================================================= */
+
+/* Light Mode — Liquid Glass Borders (lightweight 2-layer shadow) */
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) aside,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) header.lg\:hidden,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) main > div > .bg-white,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-white.rounded-2xl,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-white.rounded-3xl,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-white.rounded-xl {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 255, 255, 0.98) !important;
+  border-left-color: rgba(255, 255, 255, 0.88) !important;
+  border-right-color: rgba(255, 255, 255, 0.56) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 6px 18px -8px rgba(15, 23, 42, 0.12) !important;
+}
+
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) aside button.bg-slate-100\/90,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-slate-50.rounded-xl,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-slate-50.rounded-2xl,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-slate-100.rounded-xl,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) .bg-slate-100\/90.rounded-xl {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 255, 255, 0.98) !important;
+  border-left-color: rgba(255, 255, 255, 0.85) !important;
+  border-right-color: rgba(255, 255, 255, 0.50) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.30) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 5px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Dark Mode — Apple Liquid Glass Rim (lightweight 2-layer shadow, zero lag) */
+:root[data-mode="dark"][data-theme="liquidglass"] aside,
+:root[data-mode="dark"][data-theme="liquidglass"] header.lg\:hidden,
+:root[data-mode="dark"][data-theme="liquidglass"] main > div > .bg-white,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white.rounded-2xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white.rounded-3xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-white.rounded-xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
+:root[data-mode="dark"][data-theme="liquidglass"] .fixed .bg-white.rounded-3xl,
+:root[data-mode="dark"][data-theme="liquidglass"] form.fixed.bg-white {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 255, 255, 0.56) !important;
+  border-left-color: rgba(255, 255, 255, 0.26) !important;
+  border-right-color: rgba(255, 255, 255, 0.16) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 20px -10px rgba(0, 0, 0, 0.50) !important;
+}
+
+:root[data-mode="dark"][data-theme="liquidglass"] aside button.bg-slate-100\/90,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-50.rounded-xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-50.rounded-2xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-100.rounded-xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-100\/90.rounded-xl,
+:root[data-mode="dark"][data-theme="liquidglass"] .rounded-xl.border-slate-200,
+:root[data-mode="dark"][data-theme="liquidglass"] .rounded-2xl.border-slate-200,
+:root[data-mode="dark"][data-theme="liquidglass"] .rounded-xl.border-slate-200\/80 {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 255, 255, 0.34) !important;
+  border-left-color: rgba(255, 255, 255, 0.20) !important;
+  border-right-color: rgba(255, 255, 255, 0.09) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 2px 8px -3px rgba(0, 0, 0, 0.32) !important;
+}
+
+:root[data-mode="dark"][data-theme="liquidglass"] aside button.bg-slate-100\/90:hover {
+  border-top-color: rgba(255, 255, 255, 0.56) !important;
+  border-left-color: rgba(255, 255, 255, 0.36) !important;
+}
+
+/* Keep active dark buttons outside sidebar clearly readable in Dark Mode Liquid Glass */
+:root[data-mode="dark"][data-theme="liquidglass"] button.bg-slate-900 {
+  background: linear-gradient(180deg, rgba(39, 39, 42, 0.94) 0%, rgba(24, 24, 27, 0.96) 100%) !important;
+  color: #f8fafc !important;
+}
+/* Active sidebar button & Light Mode Profil Setting — Translucent Gold Crystal */
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) aside > div:first-child button.bg-slate-900,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) aside > div:last-child button.bg-slate-900 {
+  background: linear-gradient(
+    135deg,
+    rgba(253, 224, 71, 0.56) 0%,
+    rgba(251, 191, 36, 0.40) 55%,
+    rgba(245, 158, 11, 0.44) 100%
+  ) !important;
+  color: #451a03 !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 251, 235, 0.95) !important;
+  border-left-color: rgba(254, 240, 138, 0.80) !important;
+  border-right-color: rgba(217, 119, 6, 0.35) !important;
+  border-bottom-color: rgba(180, 83, 9, 0.38) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(180, 83, 9, 0.18),
+    0 6px 18px -4px rgba(217, 119, 6, 0.28) !important;
+}
+:root[data-mode="dark"][data-theme="liquidglass"] aside > div:first-child button.bg-slate-900 {
+  background: linear-gradient(
+    135deg,
+    rgba(251, 191, 36, 0.34) 0%,
+    rgba(217, 119, 6, 0.18) 52%,
+    rgba(253, 224, 71, 0.24) 100%
+  ) !important;
+  color: #fef3c7 !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(254, 240, 138, 0.82) !important;
+  border-left-color: rgba(253, 224, 71, 0.52) !important;
+  border-right-color: rgba(251, 191, 36, 0.28) !important;
+  border-bottom-color: rgba(180, 83, 9, 0.42) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 251, 235, 0.55),
+    inset 1px 0 0 rgba(253, 224, 71, 0.28),
+    inset 0 -1px 0 rgba(180, 83, 9, 0.30),
+    0 8px 22px -6px rgba(245, 158, 11, 0.38) !important;
+}
+/* Dark Mode Profil Setting button matches Light Mode Gold Crystal identically */
+:root[data-mode="dark"][data-theme="liquidglass"] aside > div:last-child button.bg-slate-900 {
+  background: linear-gradient(
+    135deg,
+    rgba(253, 224, 71, 0.56) 0%,
+    rgba(251, 191, 36, 0.40) 55%,
+    rgba(245, 158, 11, 0.44) 100%
+  ) !important;
+  color: #451a03 !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 251, 235, 0.95) !important;
+  border-left-color: rgba(254, 240, 138, 0.80) !important;
+  border-right-color: rgba(217, 119, 6, 0.35) !important;
+  border-bottom-color: rgba(180, 83, 9, 0.38) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(180, 83, 9, 0.18),
+    0 6px 18px -4px rgba(217, 119, 6, 0.28) !important;
+}
+
+/* Logout button — Translucent Red/Ruby Crystal in BOTH Light & Dark Liquid Glass */
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) aside > div:last-child button.bg-red-600,
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) aside > div:last-child button.bg-rose-600 {
+  background: linear-gradient(
+    135deg,
+    rgba(244, 63, 94, 0.52) 0%,
+    rgba(225, 29, 72, 0.38) 55%,
+    rgba(251, 113, 133, 0.44) 100%
+  ) !important;
+  color: #881337 !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 241, 242, 0.92) !important;
+  border-left-color: rgba(254, 205, 211, 0.72) !important;
+  border-right-color: rgba(225, 29, 72, 0.30) !important;
+  border-bottom-color: rgba(190, 18, 60, 0.34) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -1px 0 rgba(190, 18, 60, 0.18),
+    0 6px 18px -4px rgba(225, 29, 72, 0.24) !important;
+}
+:root[data-mode="dark"][data-theme="liquidglass"] aside > div:last-child button.bg-red-600,
+:root[data-mode="dark"][data-theme="liquidglass"] aside > div:last-child button.bg-rose-600 {
+  background: linear-gradient(
+    135deg,
+    rgba(244, 63, 94, 0.38) 0%,
+    rgba(190, 18, 60, 0.22) 52%,
+    rgba(251, 113, 133, 0.28) 100%
+  ) !important;
+  color: #ffe4e6 !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(254, 205, 211, 0.78) !important;
+  border-left-color: rgba(251, 113, 133, 0.48) !important;
+  border-right-color: rgba(244, 63, 94, 0.24) !important;
+  border-bottom-color: rgba(159, 18, 57, 0.42) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 241, 242, 0.50),
+    inset 1px 0 0 rgba(251, 113, 133, 0.25),
+    inset 0 -1px 0 rgba(159, 18, 57, 0.30),
+    0 8px 22px -6px rgba(225, 29, 72, 0.35) !important;
+}
+
+/* =========================================================
+   Universal Liquid Glass Polish Across All Roles & Controls
+   (Buttons, active pills, inputs, selects, alert & sub-cards)
+   ========================================================= */
+
+/* Glossy crystal rim on ALL colored/primary buttons & action CTAs (preserve button base color!) */
+:root[data-theme="liquidglass"] button.bg-sky-600,
+:root[data-theme="liquidglass"] button.bg-amber-400,
+:root[data-theme="liquidglass"] button.bg-red-600,
+:root[data-theme="liquidglass"] button.bg-rose-600,
+:root[data-theme="liquidglass"] button.bg-emerald-600,
+:root[data-theme="liquidglass"] button.bg-slate-900 {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 255, 255, 0.58) !important;
+  border-left-color: rgba(255, 255, 255, 0.30) !important;
+  border-right-color: rgba(255, 255, 255, 0.18) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.20) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 4px 14px -4px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Keep solid dark slate-900 buttons crisp & unmistakable in Light Mode Liquid Glass */
+:root[data-theme="liquidglass"]:not([data-mode="dark"]) button.bg-slate-900 {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 59, 0.96) 0%,
+    rgba(15, 23, 42, 0.98) 100%
+  ) !important;
+  color: #ffffff !important;
+}
+
+/* Subtle glossy sheen ONLY on colored CTA buttons (never strip dark slate-900 fill!) */
+:root[data-theme="liquidglass"] button.bg-sky-600 {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="liquidglass"] button.bg-amber-400 {
+  background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%) !important;
+  color: #0f172a !important;
+}
+:root[data-theme="liquidglass"] button.bg-red-600 {
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="liquidglass"] button.bg-rose-600 {
+  background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="liquidglass"] button.bg-emerald-600 {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%) !important;
+  color: #ffffff !important;
+}
+
+/* Bright readable Sunday dates in Dark Mode calendar */
+:root[data-mode="dark"] .text-rose-600,
+:root[data-mode="dark"] .text-rose-500,
+:root[data-mode="dark"] .text-red-600,
+:root[data-mode="dark"] .text-red-500 {
+  color: #fda4af !important;
+}
+
+/* Keep disabled Auditor buttons readable while clearly dimmed */
+:root[data-mode="dark"] button:disabled.opacity-55 {
+  opacity: 0.72 !important;
+}
+
+/* Specular bevel on active dark pill badges (e.g. "Pilih >" on Editor cards) */
+:root[data-mode="dark"][data-theme="liquidglass"] span.bg-slate-900,
+:root[data-mode="dark"][data-theme="liquidglass"] span.bg-slate-800 {
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  border-top-color: rgba(255, 255, 255, 0.52) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+}
+
+/* Specular glass bevel on ALL inputs & selects across all tabs/roles */
+:root[data-theme="liquidglass"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+:root[data-theme="liquidglass"] select,
+:root[data-theme="liquidglass"] textarea {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-top-color: rgba(255, 255, 255, 0.38) !important;
+  border-left-color: rgba(255, 255, 255, 0.22) !important;
+  border-right-color: rgba(255, 255, 255, 0.16) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.20) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Frosted crystal alert card (Talent right sidebar "tugas perlu perhatian") */
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-rose-600.text-white:not(button) {
+  background: linear-gradient(
+    180deg,
+    rgba(225, 29, 72, 0.72) 0%,
+    rgba(190, 18, 60, 0.56) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border-top-color: rgba(255, 255, 255, 0.60) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 8px 20px -6px rgba(225, 29, 72, 0.45) !important;
+}
+
+/* Publisher inner TikTok cards (.bg-slate-50/50) & other subtle sub-cards get crisp crystal bevel */
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-50\/50,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-50\/40,
+:root[data-mode="dark"][data-theme="liquidglass"] .bg-slate-50\/60 {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(44, 44, 42, 0.28) 100%
+  ) !important;
+  border-top-color: rgba(255, 255, 255, 0.42) !important;
+  border-left-color: rgba(255, 255, 255, 0.22) !important;
+  border-right-color: rgba(255, 255, 255, 0.14) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Crisp glass rim on Editor colored section bars & tinted cards (Talent task cards, etc.) */
+:root[data-mode="dark"][data-theme="liquidglass"] .border-emerald-200,
+:root[data-mode="dark"][data-theme="liquidglass"] .border-amber-200,
+:root[data-mode="dark"][data-theme="liquidglass"] .border-amber-200\/80,
+:root[data-mode="dark"][data-theme="liquidglass"] .border-sky-200,
+:root[data-mode="dark"][data-theme="liquidglass"] .border-rose-200 {
+  border-top-color: rgba(255, 255, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16) !important;
 }

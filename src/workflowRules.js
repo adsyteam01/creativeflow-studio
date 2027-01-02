@@ -74,7 +74,8 @@ export function isTalentRole(rawRole) {
 }
 
 export function canReviewTalentSubmission(rawRole) {
-  return normalizeWorkflowRole(rawRole) === WORKFLOW_ROLES.BRAND_MANAGER;
+  const role = normalizeWorkflowRole(rawRole);
+  return role === WORKFLOW_ROLES.BRAND_MANAGER || role === WORKFLOW_ROLES.PRODUCTION;
 }
 
 export function normalizeWorkflowRole(rawRole, fallback = WORKFLOW_ROLES.PRODUCTION) {

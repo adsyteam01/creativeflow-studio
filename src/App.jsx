@@ -1302,18 +1302,61 @@ function CreativeFlowApp() {
       return "liquidglass";
     }
   });
+  const resolveEffectiveMode = (modeValue) => {
+    if (modeValue === "dark") return "dark";
+    if (modeValue === "light") return "light";
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    return "light";
+  };
+  const [uiMode, setUiMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem("cf_ui_mode");
+      return saved === "dark" || saved === "light" || saved === "system" ? saved : "system";
+    } catch {
+      return "system";
+    }
+  });
+  const [profileModeDraft, setProfileModeDraft] = useState(() => {
+    try {
+      const saved = localStorage.getItem("cf_ui_mode");
+      return saved === "dark" || saved === "light" || saved === "system" ? saved : "system";
+    } catch {
+      return "system";
+    }
+  });
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   useEffect(() => {
-    if (typeof document !== "undefined") {
-      document.documentElement.dataset.theme = uiTheme === "liquidglass" ? "liquidglass" : "default";
-    }
+    const applyMode = () => {
+      if (typeof document !== "undefined") {
+        document.documentElement.dataset.theme = uiTheme === "liquidglass" ? "liquidglass" : "default";
+        document.documentElement.dataset.mode = resolveEffectiveMode(uiMode);
+      }
+    };
+    applyMode();
     try {
       localStorage.setItem("cf_ui_theme", uiTheme === "liquidglass" ? "liquidglass" : "default");
+      localStorage.setItem("cf_ui_mode", uiMode === "dark" || uiMode === "light" ? uiMode : "system");
     } catch {
       // ignore storage errors
     }
-  }, [uiTheme]);
+    if (uiMode !== "system" || typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyMode();
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+    if (typeof mq.addListener === "function") {
+      mq.addListener(onChange);
+      return () => mq.removeListener(onChange);
+    }
+    return undefined;
+  }, [uiTheme, uiMode]);
 
   useEffect(() => {
     const remoteTheme = currentUser?.uiTheme;
@@ -1450,9 +1493,17 @@ function CreativeFlowApp() {
     setProfilePopupPos({ left: clampedLeft, bottom: bottomOffset, width: popupWidth, centered: false });
   };
 
+  const handleCloseProfileModal = () => {
+    document.documentElement.dataset.theme = uiTheme;
+    document.documentElement.dataset.mode = resolveEffectiveMode(uiMode);
+    setProfileThemeDraft(uiTheme);
+    setProfileModeDraft(uiMode);
+    setIsProfileModalOpen(false);
+  };
+
   const handleOpenProfileModal = () => {
     if (isProfileModalOpen) {
-      setIsProfileModalOpen(false);
+      handleCloseProfileModal();
       return;
     }
     updateProfilePopupPosition();
@@ -1467,6 +1518,7 @@ function CreativeFlowApp() {
     setProfileWaDraft(displayUserWa);
     setProfilePhotoDraft(displayUserPhoto);
     setProfileThemeDraft(uiTheme);
+    setProfileModeDraft(uiMode);
     setProfileError("");
     setIsProfileModalOpen(true);
   };
@@ -1555,15 +1607,18 @@ function CreativeFlowApp() {
     setProfileError("");
 
     const nextTheme = profileThemeDraft === "liquidglass" ? "liquidglass" : "default";
+    const nextMode = profileModeDraft === "dark" || profileModeDraft === "light" ? profileModeDraft : "system";
     const nextData = {
       name: cleanedName,
       email: cleanedEmail,
       whatsapp: cleanedWa,
       photo: profilePhotoDraft || "",
       uiTheme: nextTheme,
+      uiMode: nextMode,
     };
 
     setUiTheme(nextTheme);
+    setUiMode(nextMode);
     setProfileOverrides(nextData);
     try {
       localStorage.setItem(profileStorageKey, JSON.stringify(nextData));
@@ -5617,7 +5672,7 @@ function CreativeFlowApp() {
         <div className="w-full max-w-4xl rounded-3xl bg-white/90 backdrop-blur-md border border-sky-100/90 shadow-xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-5">
             <div className="flex items-center gap-3.5">
-              <BrandLogo sizeClass="w-12 h-12" bordered />
+              <BrandLogo sizeClass="w-12 h-12" />
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
@@ -5672,7 +5727,7 @@ function CreativeFlowApp() {
           <div className="lg:col-span-6 p-6 sm:p-8 md:p-10 bg-gradient-to-b from-sky-600 to-sky-700 text-white flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-3">
-                <BrandLogo sizeClass="w-14 h-14 sm:w-16 sm:h-16 shrink-0" bordered />
+                <BrandLogo sizeClass="w-14 h-14 sm:w-16 sm:h-16 shrink-0" />
                 <div className="text-left min-w-0">
                   <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight leading-tight whitespace-nowrap">CreativeFlow Studio</h1>
                   <p className="text-amber-200 text-[11px] sm:text-sm font-medium leading-snug mt-0.5">Portal Order & Antrean Edit Video Sosial Media Tim</p>
@@ -6185,7 +6240,7 @@ function CreativeFlowApp() {
                   <button
                     type="button"
                     onClick={() => setActiveLeftNav("talent")}
-                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "talent" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-fuchsia-50/90 hover:bg-fuchsia-100/90 text-fuchsia-900 border border-fuchsia-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "talent" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-800 border border-slate-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
                   >
                     <span>{isTalent ? "Tugas Talent" : "Talent (Review)"}</span>
                     {pendingTalentCount > 0 && (
@@ -6778,12 +6833,12 @@ function CreativeFlowApp() {
                               setIsAddTiktokModalOpen(true);
                             }}
                             title={isAuditor ? "Dikunci (Mode Auditor)" : undefined}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold ${
-                              isAuditor ? "cursor-not-allowed" : "hover:bg-amber-500 cursor-pointer"
+                            className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-sm font-semibold transition shrink-0 ${
+                              isAuditor ? "cursor-not-allowed opacity-55" : "hover:bg-amber-500 cursor-pointer"
                             }`}
                           >
-                            {isAuditor && <Lock className="w-3 h-3 shrink-0" />}
-                            + Tambah Akun TikTok
+                            {isAuditor ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <Plus className="w-4 h-4 shrink-0" />}
+                            Tambah Akun TikTok
                           </motion.button>
                         )}
                         {(canCreateOrder(currentUser?.role) || isAuditor) && (
@@ -6805,7 +6860,7 @@ function CreativeFlowApp() {
                             if (typeof setNewDeadline === "function") setNewDeadline("");
                             if (typeof setNewPriority === "function") setNewPriority("Normal");
                             if (typeof setIsNewOrderOpen === "function") setIsNewOrderOpen(true);
-                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-sky-700 cursor-pointer"}`}>
+                          }} title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed opacity-55" : "hover:bg-sky-700 cursor-pointer"}`}>
                             {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-4 h-4" />}Buat Order Video
                           </motion.button>
                         )}
@@ -6830,8 +6885,8 @@ function CreativeFlowApp() {
                             setFtVideoByAccount({});
                             setIsFashtrackOpen(true);
                           }}
-                          title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed" : "hover:bg-red-700 cursor-pointer"}`}>
-                            {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Zap className="w-4 h-4 fill-white" />}fashtrack Video
+                          title={isAuditor ? "Dikunci (Mode Auditor)" : undefined} className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold transition shrink-0 ${isAuditor ? "cursor-not-allowed opacity-55" : "hover:bg-red-700 cursor-pointer"}`}>
+                            {isAuditor ? <Lock className="w-3.5 h-3.5" /> : <Zap className="w-4 h-4 fill-white" />}Fast Track Video
                           </motion.button>
                         )}
                       </div>
@@ -8423,7 +8478,7 @@ function CreativeFlowApp() {
                                 <div className="space-y-4">
                                   {pillarCards.length > 0 && (
                                     <div className="space-y-2.5">
-                                      <div className="w-full py-2.5 px-4 rounded-xl bg-emerald-100/90 border border-emerald-300/80 text-emerald-900 text-sm font-extrabold tracking-wide text-center shadow-2xs">
+                                      <div className="w-full py-2.5 px-4 rounded-xl bg-white border border-slate-200 text-emerald-900 text-sm font-extrabold tracking-wide text-center shadow-2xs">
                                         Pilar Konten ({pillarCards.length})
                                       </div>
                                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -8433,7 +8488,7 @@ function CreativeFlowApp() {
                                   )}
                                   {formatCards.length > 0 && (
                                     <div className="space-y-2.5">
-                                      <div className="w-full py-2.5 px-4 rounded-xl bg-amber-100/90 border border-amber-300/80 text-amber-900 text-sm font-extrabold tracking-wide text-center shadow-2xs">
+                                      <div className="w-full py-2.5 px-4 rounded-xl bg-white border border-slate-200 text-amber-900 text-sm font-extrabold tracking-wide text-center shadow-2xs">
                                         Jenis / Format Konten ({formatCards.length})
                                       </div>
                                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
@@ -9484,7 +9539,7 @@ function CreativeFlowApp() {
                 {isProfileModalOpen && (
                   <div className="fixed inset-0 z-[65] flex items-start sm:items-center justify-center p-4 pt-14 pb-24 lg:p-0 overflow-y-auto no-scrollbar lg:block">
                     <div
-                      onClick={() => setIsProfileModalOpen(false)}
+                      onClick={handleCloseProfileModal}
                       className="fixed inset-0 bg-slate-900/45 lg:bg-slate-900/15"
                     />
                     <form
@@ -9511,7 +9566,7 @@ function CreativeFlowApp() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setIsProfileModalOpen(false)}
+                          onClick={handleCloseProfileModal}
                           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
                         >
                           <X className="w-4 h-4" />
@@ -9600,7 +9655,7 @@ function CreativeFlowApp() {
                             }}
                             className={`px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
                               profileThemeDraft === "liquidglass"
-                                ? "bg-indigo-50/80 border-indigo-400 ring-2 ring-indigo-400/25 text-indigo-950"
+                                ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 text-amber-950"
                                 : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
                             }`}
                           >
@@ -9615,12 +9670,63 @@ function CreativeFlowApp() {
                             }}
                             className={`px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
                               profileThemeDraft === "default"
-                                ? "bg-sky-50 border-sky-400 ring-2 ring-sky-400/25 text-sky-950"
+                                ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 text-amber-950"
                                 : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
                             }`}
                           >
                             <div className="text-xs font-bold">Standar</div>
                             <div className="text-[10.5px] text-slate-500">Tanpa efek Liquid Glass</div>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-700">Mode Warna (Lokal)</label>
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileModeDraft("system");
+                              document.documentElement.dataset.mode = resolveEffectiveMode("system");
+                            }}
+                            className={`px-2.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              profileModeDraft === "system"
+                                ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 text-amber-950"
+                                : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
+                            }`}
+                          >
+                            <div className="text-xs font-bold">Sistem</div>
+                            <div className="text-[10px] text-slate-500">Ikuti OS</div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileModeDraft("light");
+                              document.documentElement.dataset.mode = "light";
+                            }}
+                            className={`px-2.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              profileModeDraft === "light"
+                                ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 text-amber-950"
+                                : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
+                            }`}
+                          >
+                            <div className="text-xs font-bold">Terang</div>
+                            <div className="text-[10px] text-slate-500">Light</div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileModeDraft("dark");
+                              document.documentElement.dataset.mode = "dark";
+                            }}
+                            className={`px-2.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                              profileModeDraft === "dark"
+                                ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 text-amber-950"
+                                : "bg-white border-slate-200 hover:border-slate-300 text-slate-700"
+                            }`}
+                          >
+                            <div className="text-xs font-bold">Gelap</div>
+                            <div className="text-[10px] text-slate-500">Dark</div>
                           </button>
                         </div>
                       </div>
@@ -9634,11 +9740,7 @@ function CreativeFlowApp() {
                       <div className="flex items-center justify-end gap-2 pt-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            document.documentElement.dataset.theme = uiTheme;
-                            setProfileThemeDraft(uiTheme);
-                            setIsProfileModalOpen(false);
-                          }}
+                          onClick={handleCloseProfileModal}
                           className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                         >
                           Batal
@@ -9714,8 +9816,7 @@ function CreativeFlowApp() {
                             </div>
                             {isTiktokDropdownOpen && (
                               <div
-                                style={{ backgroundColor: "#ffffff", backgroundImage: "none" }}
-                                className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-300 shadow-2xl py-1 transition-all duration-150"
+                                className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-2xl py-1 transition-all duration-150"
                               >
                                 {(Array.isArray(tiktokAccounts) ? tiktokAccounts : [])
                                   .filter((acc) => {
@@ -10069,7 +10170,7 @@ function CreativeFlowApp() {
                   <div className="fixed inset-0 z-40 bg-slate-900/40 flex items-start lg:items-center justify-center p-3 sm:p-4 overflow-y-auto no-scrollbar">
                     <div className="bg-white rounded-2xl border border-sky-100 max-w-lg w-full my-auto shadow-xl flex flex-col lg:max-h-[90dvh] lg:overflow-hidden" style={{ backgroundImage: "linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 249, 255, 0.35) 58%, rgba(229, 245, 233, 0.38) 100%)" }}>
                       <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-3 border-b border-slate-100/80 shrink-0">
-                        <h3 className="font-bold text-base text-slate-900 flex items-center gap-2"><Zap className="w-4 h-4 text-red-600 fill-red-600 shrink-0" /> fashtrack Video</h3>
+                        <h3 className="font-bold text-base text-slate-900 flex items-center gap-2"><Zap className="w-4 h-4 text-red-600 fill-red-600 shrink-0" /> Fast Track Video</h3>
                         <button type="button" onClick={() => { setIsFashtrackOpen(false); setFtSelectedAccounts([]); setFtVideoByAccount({}); setFtPillar(""); setFtContentType(""); }} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><X className="w-4 h-4" /></button>
                       </div>
                       <form onSubmit={(e) => { if (typeof handleCreateFashtrackOrder === "function") return handleCreateFashtrackOrder(e); e.preventDefault(); }} className="space-y-3.5 px-5 sm:px-6 py-4 lg:overflow-y-auto no-scrollbar">
@@ -12838,28 +12939,25 @@ function ScheduledCatWidget() {
 
       {(() => {
         const gifMap = {
-          play_ball: { src: "/cat-scenes/play_ball.gif", alt: "Play ball cat" },
-          work_energetic: { src: "/cat-scenes/work_energetic.gif", alt: "Work energetic cat" },
-          work_hungry_food: { src: "/cat-scenes/work_hungry_food.gif", alt: "Work hungry food cat" },
-          work_sleepy_home: { src: "/cat-scenes/work_sleepy_home.gif", alt: "Work sleepy home cat" },
-          eat_greedy_happy: { src: "/cat-scenes/eat_greedy_happy.gif", alt: "Eat greedy happy cat" },
-          sleep_work_dream: { src: "/cat-scenes/sleep_work_dream.gif", alt: "Sleep work dream cat" },
-          commute_grumpy: { src: "/cat-scenes/commute_grumpy.gif", alt: "Commute grumpy cat" },
-          beach_vacation: { src: "/cat-scenes/beach_vacation.gif", alt: "Beach vacation cat" },
-          watch_cinema: { src: "/cat-scenes/watch_cinema.gif", alt: "Watch cinema cat" },
-          jog_park: { src: "/cat-scenes/jog_park.gif", alt: "Jog park cat" },
+          play_ball: { src: "/cat-scenes/play_ball.webp", alt: "Play ball cat" },
+          work_energetic: { src: "/cat-scenes/work_energetic.webp", alt: "Work energetic cat" },
+          work_happy_extra: { src: "/cat-scenes/work_happy_extra.webp", alt: "Work happy extra cat" },
+          work_hungry_food: { src: "/cat-scenes/work_hungry_food.webp", alt: "Work hungry food cat" },
+          work_sleepy_home: { src: "/cat-scenes/work_sleepy_home.webp", alt: "Work sleepy home cat" },
+          eat_greedy_happy: { src: "/cat-scenes/eat_greedy_happy.webp", alt: "Eat greedy happy cat" },
+          sleep_work_dream: { src: "/cat-scenes/sleep_work_dream.webp", alt: "Sleep work dream cat" },
+          commute_grumpy: { src: "/cat-scenes/commute_grumpy.webp", alt: "Commute grumpy cat" },
+          beach_vacation: { src: "/cat-scenes/beach_vacation.webp", alt: "Beach vacation cat" },
+          watch_cinema: { src: "/cat-scenes/watch_cinema.webp", alt: "Watch cinema cat" },
+          jog_park: { src: "/cat-scenes/jog_park.webp", alt: "Jog park cat" },
         };
         const asset = gifMap[sceneKey] || gifMap.work_energetic;
         return (
-          <div className="cf-cat-card w-full h-44 sm:h-52 rounded-2xl flex items-center justify-center">
+          <div className="cf-cat-card w-full h-48 sm:h-56 flex items-center justify-center bg-transparent border-0 shadow-none">
             <img
               src={asset.src}
               alt={asset.alt}
               className="w-full h-full object-contain block"
-              style={{
-                filter: "contrast(1.08) brightness(1.02)",
-                mixBlendMode: "multiply",
-              }}
             />
           </div>
         );
