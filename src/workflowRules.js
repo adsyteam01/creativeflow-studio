@@ -4,6 +4,7 @@ export const WORKFLOW_ROLES = {
   BRAND_MANAGER: "brand_manager",
   SOCIAL_MEDIA_MANAGER: "social_media_manager",
   PUBLISHER: "publisher",
+  TALENT: "talent",
   AUDITOR: "auditor",
 };
 
@@ -13,7 +14,15 @@ export const ROLE_LABELS = {
   [WORKFLOW_ROLES.BRAND_MANAGER]: "Brand Manager",
   [WORKFLOW_ROLES.SOCIAL_MEDIA_MANAGER]: "Sosial Media Manager",
   [WORKFLOW_ROLES.PUBLISHER]: "Publisher",
+  [WORKFLOW_ROLES.TALENT]: "Talent",
   [WORKFLOW_ROLES.AUDITOR]: "Auditor (Read-Only)",
+};
+
+export const TALENT_SUBMISSION_STATUSES = {
+  ASSIGNED: "Script / Produk",
+  REVIEW: "Menunggu Review",
+  REVISION: "Revisi",
+  APPROVED: "ACC",
 };
 
 export const ORDER_STATUSES = {
@@ -45,6 +54,10 @@ const ROLE_ALIASES = {
   publisher: WORKFLOW_ROLES.PUBLISHER,
   pub: WORKFLOW_ROLES.PUBLISHER,
   penerbit: WORKFLOW_ROLES.PUBLISHER,
+  talent: WORKFLOW_ROLES.TALENT,
+  creator: WORKFLOW_ROLES.TALENT,
+  kreator: WORKFLOW_ROLES.TALENT,
+  host: WORKFLOW_ROLES.TALENT,
   auditor: WORKFLOW_ROLES.AUDITOR,
   viewer: WORKFLOW_ROLES.AUDITOR,
   observer: WORKFLOW_ROLES.AUDITOR,
@@ -54,6 +67,14 @@ const ROLE_ALIASES = {
 
 export function isAuditorRole(rawRole) {
   return normalizeWorkflowRole(rawRole) === WORKFLOW_ROLES.AUDITOR;
+}
+
+export function isTalentRole(rawRole) {
+  return normalizeWorkflowRole(rawRole) === WORKFLOW_ROLES.TALENT;
+}
+
+export function canReviewTalentSubmission(rawRole) {
+  return normalizeWorkflowRole(rawRole) === WORKFLOW_ROLES.BRAND_MANAGER;
 }
 
 export function normalizeWorkflowRole(rawRole, fallback = WORKFLOW_ROLES.PRODUCTION) {

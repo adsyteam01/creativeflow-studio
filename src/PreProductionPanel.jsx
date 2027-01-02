@@ -160,7 +160,7 @@ function getBrandTheme(brand) {
   return BRAND_CHIP_THEMES[hash % BRAND_CHIP_THEMES.length];
 }
 
-function compressStoryboardFile(file) {
+export function compressStoryboardFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {

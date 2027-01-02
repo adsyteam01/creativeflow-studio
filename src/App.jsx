@@ -6,11 +6,12 @@ import { auth, db } from "./firebase";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, setDoc, addDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, getDoc, getDocs, deleteDoc } from "firebase/firestore";
 
-import { WORKFLOW_ROLES, ORDER_STATUSES, normalizeWorkflowRole, isAuditorRole,
+import { WORKFLOW_ROLES, ORDER_STATUSES, TALENT_SUBMISSION_STATUSES, normalizeWorkflowRole, isAuditorRole, isTalentRole, canReviewTalentSubmission,
   getRoleLabel, validateOrderTransition, canViewAllTiktokAccounts, canCreateTiktokAccount, canEditTiktokCard, canCreateOrder, canCurateOrder, canMarkPosted } from "./workflowRules.js";
 import { dispatchWorkflowWaNotifications } from "./waWorkflowNotifier.js";
 import PostingSchedulePanel, { ScheduleFormModal, OrderScheduleInfoCard, isOrderPostedStatus, isOrderReadyToPostStatus } from "./PostingSchedulePanel.jsx";
 import PreProductionPanel, { SCRIPT_STATUSES, StoryboardLightbox, downloadStoryboardImage } from "./PreProductionPanel.jsx";
+import TalentPanel, { TalentScheduleCalendar } from "./TalentPanel.jsx";
 function lazyWithRetry(importer, key) {
   return lazy(() =>
     importer()
@@ -38,7 +39,7 @@ const TiktokProfilePanel = lazyWithRetry(() => import("./TiktokProfilePanel.jsx"
 const TiktokGrowthPanel = lazyWithRetry(() => import("./TiktokGrowthPanel.jsx"), "tiktok_growth");
 import AnimatedNumber from "./AnimatedNumber.jsx";
 import AppDownloadPromoModal from "./AppDownloadPromoModal.jsx";
-import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, getDevPreviewUser } from "./devPreviewData.js";
+import { DEV_PREVIEW_ROLES, DEV_PREVIEW_TEAM_USERS, DEV_PREVIEW_TIKTOK_ACCOUNTS, createDevPreviewOrders, createDevPreviewScripts, createDevPreviewTalentSubmissions, getDevPreviewUser } from "./devPreviewData.js";
 const sendWorkflowWaViaApi = async ({ phone, message }) => {
   const cleanPhone = String(phone || "").replace(/[^0-9]/g, "");
   if (!cleanPhone) return;
@@ -106,6 +107,7 @@ function normalizeTeamRole(rawRole, fallback = WORKFLOW_ROLES.BRAND_MANAGER) {
 const ROLES = [
   WORKFLOW_ROLES.BRAND_MANAGER,
   WORKFLOW_ROLES.PRODUCTION,
+  WORKFLOW_ROLES.TALENT,
   WORKFLOW_ROLES.EDITOR,
   WORKFLOW_ROLES.PUBLISHER,
 ];
@@ -1884,6 +1886,16 @@ function CreativeFlowApp() {
   const [newRawFootageByAccount, setNewRawFootageByAccount] = useState({});
   const [newStoryboardUrl, setNewStoryboardUrl] = useState("");
   const [orderStoryboardZoomUrl, setOrderStoryboardZoomUrl] = useState("");
+  const [talentCalendarOpenId, setTalentCalendarOpenId] = useState(null);
+  const [talentSubmissions, setTalentSubmissions] = useState(() => {
+    try {
+      const raw = localStorage.getItem("cf_cache_talent_submissions_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [rawDownloadState, setRawDownloadState] = useState({
     loading: false,
     downloading: false,
@@ -2610,6 +2622,14 @@ function CreativeFlowApp() {
       setTiktokAccounts(DEV_PREVIEW_TIKTOK_ACCOUNTS);
       setOrders(createDevPreviewOrders());
       setPreProductionScripts(createDevPreviewScripts());
+      setTalentSubmissions(createDevPreviewTalentSubmissions());
+    } else if (role === WORKFLOW_ROLES.TALENT && talentSubmissions.length === 0) {
+      setTalentSubmissions(createDevPreviewTalentSubmissions());
+    }
+    if (role === WORKFLOW_ROLES.TALENT) {
+      setActiveLeftNav("talent");
+    } else if (activeLeftNav === "talent" && !canReviewTalentSubmission(role) && !isAuditorRole(role)) {
+      setActiveLeftNav("dashboard");
     }
     setAuthLoading(false);
     setSelectedOrderId(null);
@@ -2623,6 +2643,7 @@ function CreativeFlowApp() {
     setTeamUsers([]);
     setOrders([]);
     setPreProductionScripts([]);
+    setTalentSubmissions([]);
     setSelectedOrderId(null);
   };
 
@@ -3543,6 +3564,207 @@ function CreativeFlowApp() {
     normalizedRole === "admin" ||
     normalizedRole === "owner";
   const isEditor = !isAuditor && normalizedRole.includes("editor");
+  const isTalent = !isAuditor && isTalentRole(currentUser?.role);
+  const canReviewTalent = isAuditor || canReviewTalentSubmission(currentUser?.role);
+
+  useEffect(() => {
+    if (isTalent && activeLeftNav !== "talent") {
+      setActiveLeftNav("talent");
+    }
+  }, [isTalent, activeLeftNav]);
+
+  const handleCreateTalentSubmission = async (payload) => {
+    const now = Date.now();
+    const newId = `TAL-${now}`;
+    const hasRaw = /^https?:\/\//i.test(String(payload?.rawFootageUrl || "").trim());
+    const record = {
+      docId: newId,
+      id: newId,
+      ...payload,
+      rawFootageUrl: hasRaw ? String(payload.rawFootageUrl).trim() : "",
+      talentNote: "",
+      reviewNote: "",
+      status: hasRaw ? TALENT_SUBMISSION_STATUSES.REVIEW : TALENT_SUBMISSION_STATUSES.ASSIGNED,
+      ...(hasRaw ? { submittedAtMs: now } : {}),
+      createdByName: String(currentUser?.name || currentUser?.email || "Team").trim(),
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setTalentSubmissions((prev) => [record, ...(Array.isArray(prev) ? prev : [])]);
+      if (typeof showSuccessToast === "function") showSuccessToast("Script / Produk berhasil dikirim ke Talent (Mode Lokal).");
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof setDoc === "function") {
+      await setDoc(doc(db, "talentSubmissions", newId), record);
+      if (typeof showSuccessToast === "function") showSuccessToast("Script / Produk berhasil dikirim ke Talent.");
+    }
+  };
+
+  const handleSubmitTalentRaw = async (item, { rawFootageUrl, talentNote }) => {
+    const targetId = String(item?.docId || item?.id || "").trim();
+    if (!targetId) return;
+    const now = Date.now();
+    const patch = {
+      rawFootageUrl: String(rawFootageUrl || "").trim(),
+      talentNote: String(talentNote || "").trim(),
+      status: TALENT_SUBMISSION_STATUSES.REVIEW,
+      submittedAtMs: now,
+      updatedAtMs: now,
+    };
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setTalentSubmissions((prev) =>
+        (Array.isArray(prev) ? prev : []).map((t) =>
+          String(t.docId || t.id || "").trim() === targetId ? { ...t, ...patch } : t
+        )
+      );
+      if (typeof showSuccessToast === "function") showSuccessToast("RAW berhasil dikirim! Status: Menunggu Review (Mode Lokal).");
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+      await updateDoc(doc(db, "talentSubmissions", targetId), patch);
+      if (typeof showSuccessToast === "function") showSuccessToast("RAW berhasil dikirim! Status: Menunggu Review.");
+    }
+  };
+
+  const handleReviewTalentSubmission = async (item, { status, reviewNote }) => {
+    const targetId = String(item?.docId || item?.id || "").trim();
+    if (!targetId) return;
+    const now = Date.now();
+    const patch = {
+      status,
+      reviewNote: String(reviewNote || "").trim(),
+      reviewedByName: String(currentUser?.name || currentUser?.email || "Reviewer").trim(),
+      reviewedAtMs: now,
+      updatedAtMs: now,
+    };
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setTalentSubmissions((prev) =>
+        (Array.isArray(prev) ? prev : []).map((t) =>
+          String(t.docId || t.id || "").trim() === targetId ? { ...t, ...patch } : t
+        )
+      );
+      if (typeof showSuccessToast === "function") {
+        showSuccessToast(
+          status === TALENT_SUBMISSION_STATUSES.APPROVED
+            ? "RAW Talent disetujui (ACC)."
+            : "Catatan revisi berhasil dikirim ke Talent."
+        );
+      }
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof updateDoc === "function") {
+      await updateDoc(doc(db, "talentSubmissions", targetId), patch);
+      if (typeof showSuccessToast === "function") {
+        showSuccessToast(
+          status === TALENT_SUBMISSION_STATUSES.APPROVED
+            ? "RAW Talent disetujui (ACC)."
+            : "Catatan revisi berhasil dikirim ke Talent."
+        );
+      }
+    }
+  };
+
+  const handleSendTalentToEditor = async (item, { deadline = "", priority = "Normal", assignedEditor = "" } = {}) => {
+    if (!item || item.isOrdered) return;
+    const rawUrl = String(item.rawFootageUrl || "").trim();
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+      alert("Link RAW hasil shoot belum valid sebelum dikirim ke Editor.");
+      return;
+    }
+    const nowMs = Date.now();
+    const orderId = `ORD-${nowMs}-1`;
+    const metaLines = [
+      item.pillar ? `Pilar: ${item.pillar}` : "",
+      item.location ? `Lokasi: ${item.location}` : "",
+      `Talent: ${item.talentCount || 1} orang`,
+      item.shootDate ? `Tanggal Take: ${item.shootDate}` : "",
+    ].filter(Boolean).join(" | ");
+    const brief = [metaLines, String(item.scriptText || "").trim()].filter(Boolean).join("\n\n");
+    const accName = String(item.accountName || item.brand || "").trim();
+    const bn = String(item.brand || accName).trim();
+    const isYellow = item.yellowBasketType === "dengan_keranjang";
+    const newOrder = {
+      id: orderId,
+      batchId: "",
+      batchGroupId: "",
+      batchIndex: 1,
+      batchTotal: 1,
+      title: `${item.title} (${bn})`,
+      baseTitle: item.title,
+      brand: bn,
+      brandCategory: bn,
+      contentCategory: item.contentType || "",
+      accountName: accName,
+      platform: "TikTok",
+      contentType: item.contentType || "",
+      type: item.contentType || "",
+      pillar: item.pillar || "",
+      yellowBasketType: isYellow ? "dengan_keranjang" : "tanpa_keranjang",
+      hasYellowBasket: isYellow,
+      brief,
+      rawFootageUrl: rawUrl,
+      storyboardUrl: String(item.storyboardUrl || "").trim(),
+      referenceUrl: String(item.referenceUrl || "").trim(),
+      deadline: String(deadline || "").trim(),
+      priority: String(priority || "Normal").trim(),
+      assignedEditor: String(assignedEditor || "").trim(),
+      status: "Antrean",
+      isPosted: false,
+      sourceTalentId: String(item.docId || item.id || ""),
+      requestedByUid: currentUser?.uid || currentUser?.id || "",
+      requestedByEmail: String(currentUser?.email || "").trim().toLowerCase(),
+      requestedBy: currentUser?.name || currentUser?.email || "Brand Manager",
+      requestedByRole: currentUser?.role || WORKFLOW_ROLES.BRAND_MANAGER,
+      createdAt: new Date().toISOString(),
+    };
+    const targetId = String(item.docId || item.id || "").trim();
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      newOrder.docId = `dev-${orderId}`;
+      setOrders((prev) => [newOrder, ...(Array.isArray(prev) ? prev : [])]);
+      setTalentSubmissions((prev) =>
+        (Array.isArray(prev) ? prev : []).map((t) =>
+          String(t.docId || t.id || "").trim() === targetId
+            ? { ...t, isOrdered: true, orderedOrderId: orderId, updatedAtMs: nowMs }
+            : t
+        )
+      );
+      if (typeof showSuccessToast === "function") showSuccessToast("Order berhasil dikirim ke antrean Editor (Mode Lokal)!");
+      return;
+    }
+    if (typeof db !== "undefined" && typeof addDoc === "function" && typeof collection === "function") {
+      const docRef = await addDoc(collection(db, "orders"), newOrder);
+      newOrder.docId = docRef.id;
+      await updateDoc(doc(db, "talentSubmissions", targetId), {
+        isOrdered: true,
+        orderedOrderId: docRef.id,
+        updatedAtMs: nowMs,
+      });
+      await dispatchWorkflowWaNotifications({
+        eventType: "order_created",
+        order: newOrder,
+        teamMembers: waRoutingMembersRef.current.length ? waRoutingMembersRef.current : (typeof teamUsers !== "undefined" ? teamUsers : []),
+        actor: typeof currentUser !== "undefined" ? currentUser : {},
+        note: brief,
+        sendFn: sendWorkflowWaViaApi,
+      });
+      if (typeof showSuccessToast === "function") showSuccessToast("Order berhasil dikirim ke antrean Editor!");
+    }
+  };
+
+  const handleDeleteTalentSubmission = async (item) => {
+    const targetId = String(item?.docId || item?.id || "").trim();
+    if (!targetId) return;
+    if (import.meta.env.DEV && currentUser?.isDevPreview) {
+      setTalentSubmissions((prev) =>
+        (Array.isArray(prev) ? prev : []).filter((t) => String(t.docId || t.id || "").trim() !== targetId)
+      );
+      return;
+    }
+    if (typeof db !== "undefined" && typeof doc === "function" && typeof deleteDoc === "function") {
+      await deleteDoc(doc(db, "talentSubmissions", targetId));
+    }
+  };
 
     const scopedOrdersForStats = useMemo(
     () => (Array.isArray(orders) ? orders.filter((o) => isOrderOwnedByCurrentAccount(o)) : []),
@@ -4354,6 +4576,27 @@ function CreativeFlowApp() {
       console.error("Gagal pasang listener preProductionScripts:", err);
     }
 
+    let unsubTalent = null;
+    try {
+      unsubTalent = onSnapshot(
+        collection(db, "talentSubmissions"),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => ({ docId: d.id, id: d.id, ...d.data() }))
+            .sort((a, b) => Number(b.updatedAtMs || b.createdAtMs || 0) - Number(a.updatedAtMs || a.createdAtMs || 0));
+          setTalentSubmissions(rows);
+          try {
+            localStorage.setItem("cf_cache_talent_submissions_v1", JSON.stringify(rows));
+          } catch {}
+        },
+        (err) => {
+          console.error("Listener talentSubmissions error:", err);
+        }
+      );
+    } catch (err) {
+      console.error("Gagal pasang listener talentSubmissions:", err);
+    }
+
     let unsubProfileCache = null;
     try {
       unsubProfileCache = onSnapshot(
@@ -4384,6 +4627,7 @@ function CreativeFlowApp() {
       if (typeof unsubTiktok === "function") unsubTiktok();
       if (typeof usersUnsub === "function") usersUnsub();
       if (typeof unsubScripts === "function") unsubScripts();
+      if (typeof unsubTalent === "function") unsubTalent();
       if (typeof unsubProfileCache === "function") unsubProfileCache();
     };
   }, [currentUser, devPreviewUseRealtime]);
@@ -5828,7 +6072,7 @@ function CreativeFlowApp() {
                 </div>
               </div>
 
-              {(() => {
+              {!isTalent && (() => {
                 const ordersList = Array.isArray(orders) ? orders : [];
                 const roleKey = normalizeWorkflowRole(currentUser?.role);
                 const isEditorRole = roleKey === WORKFLOW_ROLES.EDITOR;
@@ -5895,7 +6139,7 @@ function CreativeFlowApp() {
                 );
               })()}
 
-              {(() => {
+              {!isTalent && (() => {
                 const scriptsList = Array.isArray(preProductionScripts) ? preProductionScripts : [];
                 const readyTakeCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.APPROVED_SHOOT).length;
                 const revisionCount = scriptsList.filter((s) => s.status === SCRIPT_STATUSES.REVISION).length;
@@ -5931,6 +6175,29 @@ function CreativeFlowApp() {
                 );
               })()}
 
+              {(isTalent || canReviewTalent) && (() => {
+                const pendingTalentCount = (Array.isArray(talentSubmissions) ? talentSubmissions : []).filter((t) =>
+                  isTalent
+                    ? t.status === TALENT_SUBMISSION_STATUSES.ASSIGNED || t.status === TALENT_SUBMISSION_STATUSES.REVISION
+                    : t.status === TALENT_SUBMISSION_STATUSES.REVIEW
+                ).length;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActiveLeftNav("talent")}
+                    className={`relative w-full px-3.5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer hover:-translate-y-0.5 active:translate-y-0 ${ activeLeftNav === "talent" ? "bg-slate-900 hover:bg-slate-800 text-white shadow-2xs hover:shadow-sm" : "bg-fuchsia-50/90 hover:bg-fuchsia-100/90 text-fuchsia-900 border border-fuchsia-200/80 hover:shadow-2xs" } inline-flex items-center justify-center text-center`}
+                  >
+                    <span>{isTalent ? "Tugas Talent" : "Talent (Review)"}</span>
+                    {pendingTalentCount > 0 && (
+                      <span className={`absolute -top-2 right-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-black shadow-sm border ${isTalent ? "bg-sky-500 text-white border-sky-300" : "bg-amber-400 text-slate-950 border-amber-200"}`}>
+                        {pendingTalentCount} {isTalent ? "Tugas" : "Review"}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
+
+              {!isTalent && (
               <button
                 type="button"
                 onClick={() => setActiveLeftNav("analytics")}
@@ -5938,7 +6205,10 @@ function CreativeFlowApp() {
               >
                 Analytic Performa
               </button>
+              )}
 
+              {!isTalent && (
+              <>
               <div className="border-t border-amber-300/80 my-0.5" />
 
               <button
@@ -5966,6 +6236,8 @@ function CreativeFlowApp() {
               >
                 Anggota Tim
               </button>
+              </>
+              )}
             </div>
 
             <div
@@ -6277,6 +6549,27 @@ function CreativeFlowApp() {
               <div className="min-h-full bg-transparent shadow-none text-slate-800">
 
                 <main className="bg-transparent w-full max-w-none p-0 space-y-3 shadow-none overflow-x-clip">
+            {activeLeftNav === "talent" && (isTalent || canReviewTalent) && (
+              <TalentPanel
+                submissions={talentSubmissions}
+                tiktokAccounts={tiktokAccounts}
+                teamUsers={teamUsers}
+                pilarTypes={PILAR_KONTEN_TYPES}
+                formatTypes={FORMAT_KONTEN_TYPES}
+                currentUser={currentUser}
+                isTalent={isTalent}
+                canReview={canReviewTalent}
+                isAuditor={isAuditor}
+                onAuditorLocked={triggerAuditorLockToast}
+                onCreateSubmission={handleCreateTalentSubmission}
+                onSubmitRaw={handleSubmitTalentRaw}
+                onReviewSubmission={handleReviewTalentSubmission}
+                onSendToEditor={handleSendTalentToEditor}
+                onDeleteSubmission={handleDeleteTalentSubmission}
+                externalOpenId={talentCalendarOpenId}
+                onClearExternalOpenId={() => setTalentCalendarOpenId(null)}
+              />
+            )}
             {activeLeftNav === "preproduction" && (
               <PreProductionPanel
                 scripts={preProductionScripts}
@@ -11989,6 +12282,16 @@ function CreativeFlowApp() {
             </button>
           </div>
           <div className="w-full flex-1 min-h-0 flex flex-col">
+          {isTalent ? (
+            <TalentScheduleCalendar
+              submissions={talentSubmissions}
+              currentUser={currentUser}
+              onSelectSubmission={(item) => {
+                setActiveLeftNav("talent");
+                setTalentCalendarOpenId(item?.docId || item?.id || null);
+              }}
+            />
+          ) : (
           <PostingSchedulePanel
             orders={typeof orders !== "undefined" ? orders : []}
             canEditSchedule={Boolean(!isAuditor && (isBrandManager || (typeof canCurateOrder === "function" && canCurateOrder(currentUser?.role))))}
@@ -12000,6 +12303,7 @@ function CreativeFlowApp() {
               if (typeof setSelectedOrderId === "function") setSelectedOrderId(targetOrderId);
             }}
           />
+          )}
           </div>
           </div>
         </div>
