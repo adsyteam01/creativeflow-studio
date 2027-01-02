@@ -125,7 +125,7 @@
   border-color: rgba(148, 163, 184, 0.50) !important;
 }
 
-/* Lightweight translucent modal backdrop (zero GPU blur lag when opening/closing popups!) */
+/* Lightweight translucent modal backdrop WITH crisp blur (only 1 blur layer while popup is open!) */
 :root[data-theme="liquidglass"] .bg-slate-900\/35,
 :root[data-theme="liquidglass"] .bg-slate-900\/40,
 :root[data-theme="liquidglass"] .bg-slate-900\/45,
@@ -133,27 +133,27 @@
 :root[data-theme="liquidglass"] .bg-slate-900\/60,
 :root[data-theme="liquidglass"] .bg-slate-950\/50,
 :root[data-theme="liquidglass"] .bg-slate-950\/60 {
-  background-color: rgba(15, 23, 42, 0.42) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  background-color: rgba(15, 23, 42, 0.36) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
 }
 
-/* Modal cards: glossy Liquid Glass translucent styling WITHOUT backdrop-filter
-   on the card itself (prevents Android WebView collapse bug & Chrome video lag;
-   the outer modal backdrop already provides the smooth blur). */
+/* Modal cards: crisp high-opacity frosted glass so text NEVER bleeds through from behind */
 :root[data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
+:root[data-theme="liquidglass"] .fixed .bg-white.rounded-3xl:not(.border-amber-300),
 :root[data-theme="liquidglass"] form.fixed.bg-white {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(241, 247, 255, 0.86) 100%
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(244, 248, 255, 0.92) 100%
   ) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  border-color: rgba(255, 255, 255, 0.90) !important;
+  border-color: rgba(255, 255, 255, 0.95) !important;
   box-shadow:
-    0 24px 60px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+    0 24px 60px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 1) !important;
 }
 
 /* Yellow Basket Order Modal stays unmistakably warm amber Liquid Glass */
@@ -369,15 +369,15 @@ html, body {
   background-attachment: scroll !important;
 }
 
-/* Keep modal surfaces crisper/more legible over blurred backdrop */
+/* Keep modal surfaces crisp/legible over blurred backdrop */
 :root[data-mode="dark"][data-theme="liquidglass"] .fixed .bg-white.rounded-2xl:not(.border-amber-300),
 :root[data-mode="dark"][data-theme="liquidglass"] .fixed .bg-white.rounded-3xl,
 :root[data-mode="dark"][data-theme="liquidglass"] form.fixed.bg-white {
-  background-color: #242426 !important;
+  background-color: rgba(36, 36, 38, 0.95) !important;
   background-image: linear-gradient(
     180deg,
-    rgba(62, 62, 60, 0.94) 0%,
-    rgba(40, 40, 42, 0.94) 100%
+    rgba(56, 56, 58, 0.96) 0%,
+    rgba(36, 36, 38, 0.95) 100%
   ) !important;
   background-attachment: scroll !important;
 }
